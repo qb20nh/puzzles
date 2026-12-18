@@ -1,0 +1,303 @@
+// 14. 같은 숫자 잇기 (넘버링크, 모든 칸을 지나야 함)
+// 문제: { h, w, pairs: [[r1,c1,r2,c2], ...] }  (k번째 쌍 = 숫자 k+1)
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const PZ = G.PZ;
+
+  function neighbors(h, w) {
+    const nb = [];
+    for (let c = 0; c < h * w; c++) {
+      const y = (c / w) | 0, x = c % w, a = [];
+      if (y > 0) a.push(c - w);
+      if (x < w - 1) a.push(c + 1);
+      if (y < h - 1) a.push(c + w);
+      if (x > 0) a.push(c - 1);
+      nb.push(a);
+    }
+    return nb;
+  }
+
+  // 쌍을 하나씩 잇는 깊이 우선 탐색. 남은 칸/쌍이 여전히 풀릴 수 있는지 매 걸음 가지치기.
+  function solveCount(p, limit = 2, budget = 2e6) {
+    const { h, w } = p, N = h * w, K = p.pairs.length;
+    const nb = neighbors(h, w);
+    const own = new Int32Array(N).fill(-1);
+    const A = [], B = [];
+    p.pairs.forEach(([a, b, c, d], k) => {
+      A[k] = a * w + b; B[k] = c * w + d;
+      own[A[k]] = k; own[B[k]] = k;
+    });
+    const done = new Uint8Array(K);
+    const comp = new Int32Array(N);
+    const stack = new Int32Array(N);
+    // 상태 검사: cur = 지금 잇는 쌍, head = 그 쌍의 머리
+    const feasible = (cur, head) => {
+      // 빈칸 + 아직 못 이은 쌍의 끝을 묶어 연결 요소를 만든다
+      comp.fill(-1);
+      let nc = 0;
+      const open = (c) => own[c] === -1;
+      for (let s = 0; s < N; s++) {
+        if (!open(s) || comp[s] >= 0) continue;
+        let sp = 0;
+        stack[sp++] = s; comp[s] = nc;
+        while (sp) {
+          const c = stack[--sp];
+          for (const d of nb[c]) if (open(d) && comp[d] < 0) { comp[d] = nc; stack[sp++] = d; }
+        }
+        nc++;
+      }
+      // 각 빈 요소는 남은 쌍 하나가 양 끝 모두 닿아야 채울 수 있다
+      const used = new Uint8Array(nc);
+      const touches = (c, x) => { for (const d of nb[c]) if (comp[d] === x) return true; return false; };
+      const ends = (k) => (k === cur ? [head, B[k]] : [A[k], B[k]]);
+      for (let k = 0; k < K; k++) {
+        if (done[k]) continue;
+        const [e1, e2] = ends(k);
+        if (nb[e1].includes(e2)) { // 이미 붙어 있음
+          for (const d of nb[e1]) if (comp[d] >= 0 && touches(e2, comp[d])) used[comp[d]] = 1;
+          continue;
+        }
+        let ok = false;
+        for (const d of nb[e1]) {
+          const x = comp[d];
+          if (x >= 0 && touches(e2, x)) { ok = true; used[x] = 1; }
+        }
+        if (!ok) return false;
+      }
+      for (let x = 0; x < nc; x++) if (!used[x]) return false;
+      // 막다른 빈칸: 빈칸은 경로 가운데에 놓이므로 열린 이웃이 둘 이상 있어야 한다
+      for (let c = 0; c < N; c++) {
+        if (own[c] !== -1) continue;
+        let deg = 0;
+        for (const d of nb[c]) {
+          if (own[d] === -1) deg++;
+          else {
+            const k = own[d];
+            if (!done[k] && (d === B[k] || (k === cur ? d === head : d === A[k]))) deg++;
+          }
+        }
+        if (deg < 2) return false;
+      }
+      return true;
+    };
+    let count = 0, nodes = 0;
+    const order = PZ.range(K).sort((a, b) => {
+      const da = Math.abs(((A[a] / w) | 0) - ((B[a] / w) | 0)) + Math.abs((A[a] % w) - (B[a] % w));
+      const db = Math.abs(((A[b] / w) | 0) - ((B[b] / w) | 0)) + Math.abs((A[b] % w) - (B[b] % w));
+      return da - db;
+    });
+    const solvePair = (oi) => {
+      if (oi === K) {
+        for (let c = 0; c < N; c++) if (own[c] === -1) return false;
+        count++;
+        return count >= limit;
+      }
+      const k = order[oi];
+      const walk = (head) => {
+        if (++nodes > budget) return true;
+        for (const d of nb[head]) {
+          if (d === B[k]) {
+            done[k] = 1;
+            const stop = (oi + 1 === K || feasible(-1, -1)) && solvePair(oi + 1);
+            done[k] = 0;
+            if (stop) return true;
+            continue;
+          }
+          if (own[d] !== -1) continue;
+          own[d] = k;
+          const stop = feasible(k, d) && walk(d);
+          own[d] = -1;
+          if (stop) return true;
+        }
+        return false;
+      };
+      return walk(A[k]);
+    };
+    if (feasible(-1, -1)) solvePair(0);
+    return nodes > budget ? -1 : count;
+  }
+
+  const DIFF = {
+    easy: { h: 5, w: 5, minLen: 3, maxLen: 8 },
+    normal: { h: 6, w: 6, minLen: 3, maxLen: 10 },
+    hard: { h: 7, w: 7, minLen: 3, maxLen: 11 },
+  };
+
+  // 해밀턴 경로를 여러 토막으로 잘라 쌍을 만들고, 답이 하나인 것을 고른다
+  function generate(diff, r) {
+    const { h, w, minLen, maxLen } = DIFF[diff];
+    const late = PZ.deadline(2500);
+    for (let attempt = 0; ; attempt++) {
+      const path = PZ.hamPath(h, w, r);
+      const segs = [];
+      let i = 0;
+      const relax = late() ? 1 : 0; // 시간이 오래 걸리면 토막을 조금 짧게
+      while (i < path.length) {
+        let len = minLen + PZ.randInt(r, maxLen - minLen + 1 - relax * 2);
+        if (path.length - (i + len) < minLen) len = path.length - i;
+        segs.push(path.slice(i, i + len));
+        i += len;
+      }
+      if (segs.some((s) => s.length < 2)) continue;
+      const pairs = PZ.shuffle(r, segs).map((s) => {
+        const a = s[0], b = s[s.length - 1];
+        return [(a / w) | 0, a % w, (b / w) | 0, b % w];
+      });
+      const q = { h, w, pairs };
+      if (solveCount(q, 2, 4e5) === 1) return q;
+    }
+  }
+
+  // 규칙 검사: 쌍마다 끝과 끝이 가로·세로 이웃 칸으로 이어졌는지, 모든 칸을 지났는지
+  function evaluate(p, paths) {
+    const { h, w } = p;
+    let connected = 0;
+    const cover = new Uint8Array(h * w);
+    paths.forEach((pt, k) => {
+      for (const c of pt) cover[c] = 1;
+      const [a, b, c2, d] = p.pairs[k];
+      const s = a * w + b, e = c2 * w + d;
+      if (pt.length >= 2 && ((pt[0] === s && pt[pt.length - 1] === e) || (pt[0] === e && pt[pt.length - 1] === s))) connected++;
+    });
+    p.pairs.forEach(([a, b, c, d]) => { cover[a * w + b] = 1; cover[c * w + d] = 1; });
+    const empty = cover.reduce((s, v) => s + (v ? 0 : 1), 0);
+    return { connected, empty, done: connected === p.pairs.length && empty === 0 };
+  }
+
+  function mount(root, p, api) {
+    const { h, w } = p, S = 10, M = 1, K = p.pairs.length;
+    const svg = PZ.el('svg', { viewBox: `0 0 ${w * S + 2 * M} ${h * S + 2 * M}`, class: 'board' }, root);
+    const endOf = new Map();
+    p.pairs.forEach(([a, b, c, d], k) => { endOf.set(a * w + b, k); endOf.set(c * w + d, k); });
+    const otherEnd = (k, c) => { const [a, b, c2, d] = p.pairs[k]; return c === a * w + b ? c2 * w + d : a * w + b; };
+    let paths = PZ.range(K).map(() => []);
+    let drag = null; // { k }
+    const ownerOf = (c) => paths.findIndex((pt) => pt.includes(c));
+    const complete = (k) => { const pt = paths[k]; return pt.length >= 2 && endOf.get(pt[pt.length - 1]) === k && pt[pt.length - 1] !== pt[0]; };
+    const cellAt = (ev) => {
+      const pt = PZ.svgPoint(svg, ev);
+      const c = Math.floor((pt.x - M) / S), r = Math.floor((pt.y - M) / S);
+      return r >= 0 && r < h && c >= 0 && c < w ? r * w + c : -1;
+    };
+    const adj = (a, b) => Math.abs(((a / w) | 0) - ((b / w) | 0)) + Math.abs((a % w) - (b % w)) === 1;
+
+    svg.addEventListener('pointerdown', (ev) => {
+      const c = cellAt(ev);
+      if (c < 0) return;
+      ev.preventDefault();
+      if (endOf.has(c)) {
+        const k = endOf.get(c);
+        paths[k] = [c];
+        drag = { k };
+      } else {
+        const k = ownerOf(c);
+        if (k < 0) return;
+        paths[k] = paths[k].slice(0, paths[k].indexOf(c) + 1);
+        drag = { k };
+      }
+      svg.setPointerCapture(ev.pointerId);
+      draw();
+    });
+    svg.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      const c = cellAt(ev);
+      if (c < 0) return;
+      const k = drag.k, pt = paths[k];
+      const head = pt[pt.length - 1];
+      if (c === head) return;
+      // 빨리 끌어서 칸을 건너뛰었으면 한 칸씩 따라간다
+      let steps = [c];
+      if (!adj(head, c)) {
+        const hy = (head / w) | 0, hx = head % w, cy = (c / w) | 0, cx = c % w;
+        if (hy !== cy && hx !== cx) return;
+        steps = [];
+        const dy = Math.sign(cy - hy), dx = Math.sign(cx - hx);
+        for (let y = hy + dy, x = hx + dx; ; y += dy, x += dx) { steps.push(y * w + x); if (y === cy && x === cx) break; }
+      }
+      for (const s of steps) if (!stepTo(k, s)) break;
+      draw();
+    });
+    const stepTo = (k, c) => {
+      const pt = paths[k];
+      const i = pt.indexOf(c);
+      if (i >= 0) { paths[k] = pt.slice(0, i + 1); return true; } // 되돌아가기
+      if (complete(k)) return false;
+      if (endOf.has(c)) {
+        if (endOf.get(c) !== k || c === pt[0]) return false;
+        pt.push(c);
+        return true;
+      }
+      const o = ownerOf(c);
+      if (o >= 0) paths[o] = paths[o].slice(0, paths[o].indexOf(c)); // 다른 선을 끊고 지나감
+      pt.push(c);
+      return true;
+    };
+    const end = () => {
+      if (!drag) return;
+      const k = drag.k;
+      if (paths[k].length === 1) paths[k] = [];
+      drag = null;
+      draw();
+      api.changed();
+    };
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+
+    const center = (c) => [M + (c % w) * S + S / 2, M + ((c / w) | 0) * S + S / 2];
+    function draw() {
+      svg.textContent = '';
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++) {
+          const k = ownerOf(r * w + c);
+          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell', style: k >= 0 ? `fill:${PZ.COLORS[k % PZ.COLORS.length]}22` : undefined }, svg);
+        }
+      PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'frame' }, svg);
+      paths.forEach((pt, k) => {
+        if (pt.length < 2) return;
+        PZ.el('polyline', { points: pt.map((c) => center(c).join(',')).join(' '), class: 'path', style: `stroke:${PZ.COLORS[k % PZ.COLORS.length]}` }, svg);
+      });
+      p.pairs.forEach(([a, b, c, d], k) => {
+        for (const cell of [a * w + b, c * w + d]) {
+          const [x, y] = center(cell);
+          PZ.el('circle', { cx: x, cy: y, r: 3.6, class: 'end' + (complete(k) ? ' ok' : ''), style: `stroke:${PZ.COLORS[k % PZ.COLORS.length]}` }, svg);
+          PZ.el('text', { x, y, class: 'num endnum' }, svg, k + 1);
+        }
+      });
+    }
+    draw();
+    return {
+      reset: () => { paths = PZ.range(K).map(() => []); draw(); api.changed(); },
+      key: () => false,
+      check: () => {
+        const ev = evaluate(p, paths);
+        return { done: ev.done, errors: 0, empty: ev.empty, note: `이은 쌍 ${ev.connected}/${K}` };
+      },
+    };
+  }
+
+  // 화면에 쓰는 문제: 숫자 위치 표 → pairs
+  function fromGrid(rows) {
+    const h = rows.length, w = rows[0].length, at = {};
+    rows.forEach((row, r) => row.forEach((v, c) => { if (v) (at[v] = at[v] || []).push([r, c]); }));
+    const pairs = Object.keys(at).sort((a, b) => a - b).map((k) => [...at[k][0], ...at[k][1]]);
+    return { h, w, pairs };
+  }
+
+  PZ.register({
+    id: 'numberlink',
+    title: '같은 숫자 잇기',
+    source: '3일째 14번',
+    rules: '같은 숫자끼리 <b>가로·세로</b> 선으로 이으십시오. 선끼리 만나거나 엇갈리면 안 되고, <b>모든 칸</b>을 빠짐없이 지나야 합니다.',
+    howto: '숫자에서 시작해 손가락(마우스)으로 끌어 선을 그립니다. 그어 둔 선의 칸을 누르면 그 뒤를 지우고 이어 그릴 수 있습니다. 숫자를 누르면 그 선이 지워집니다.',
+    diffs: { easy: '5×5', normal: '6×6', hard: '7×7' },
+    a4: fromGrid([
+      [1, 0, 0, 0, 0, 0],
+      [5, 0, 1, 3, 2, 0],
+      [0, 0, 2, 0, 0, 0],
+      [0, 4, 3, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 5, 4, 0],
+    ]),
+    generate, solveCount, evaluate, mount,
+  });
+})();

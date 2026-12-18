@@ -1,0 +1,73 @@
+// 숫자를 써넣는 퍼즐(빌딩·부등호·1부터 N까지)이 함께 쓰는 입력 상태
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const PZ = G.PZ;
+
+  // givens: h×w (0 = 빈칸). max: 넣을 수 있는 가장 큰 수.
+  PZ.makeEntry = ({ h, w, max, givens, onChange }) => {
+    const multi = max > 9;
+    const st = {
+      vals: givens.map((r) => r.slice()),
+      sel: null,
+      typed: '',
+      fixed: (r, c) => givens[r][c] > 0,
+      select(r, c) {
+        st.sel = [r, c];
+        st.typed = '';
+        onChange();
+      },
+      reset() {
+        st.vals = givens.map((r) => r.slice());
+        st.typed = '';
+        onChange();
+      },
+      move(dr, dc) {
+        if (!st.sel) st.sel = [0, 0];
+        else st.sel = [(st.sel[0] + dr + h) % h, (st.sel[1] + dc + w) % w];
+        st.typed = '';
+        onChange();
+      },
+      put(v) {
+        if (!st.sel) return;
+        const [r, c] = st.sel;
+        if (st.fixed(r, c)) return;
+        if (v === 'del') {
+          st.vals[r][c] = 0;
+          st.typed = '';
+        } else if (multi) {
+          let t = st.typed + String(v);
+          if (+t > max || t.length > String(max).length) t = String(v);
+          if (+t === 0) t = '';
+          st.typed = t;
+          st.vals[r][c] = t ? +t : 0;
+        } else {
+          if (v < 1 || v > max) return;
+          st.vals[r][c] = v;
+        }
+        onChange(true);
+      },
+      // 키보드
+      key(ev) {
+        const k = ev.key;
+        if (/^[0-9]$/.test(k)) st.put(+k);
+        else if (k === 'Backspace' || k === 'Delete' || k === ' ') st.put('del');
+        else if (k === 'ArrowUp') st.move(-1, 0);
+        else if (k === 'ArrowDown') st.move(1, 0);
+        else if (k === 'ArrowLeft') st.move(0, -1);
+        else if (k === 'ArrowRight') st.move(0, 1);
+        else return false;
+        ev.preventDefault();
+        return true;
+      },
+    };
+    return st;
+  };
+
+  PZ.digitKeys = (max) => {
+    const keys = [];
+    if (max <= 9) for (let i = 1; i <= max; i++) keys.push({ label: String(i), value: i });
+    else for (let i = 1; i <= 10; i++) keys.push({ label: String(i % 10), value: i % 10 });
+    keys.push({ label: '지우기', value: 'del', cls: 'wide' });
+    return keys;
+  };
+})();

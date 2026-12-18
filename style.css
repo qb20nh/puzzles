@@ -1,0 +1,162 @@
+:root {
+  --paper: #faf8f3;
+  --ink: #1d1d1b;
+  --muted: #6b675f;
+  --line: #c9c4b8;
+  --accent: #2e6fbf;
+  --good: #2f8a4c;
+  --bad: #c8343b;
+  --sel: #ffe9a8;
+  --card: #fff;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+a { color: inherit; }
+
+.top { padding: 14px 20px; border-bottom: 2px solid var(--ink); background: var(--paper); }
+.brand { font-size: 1.35rem; font-weight: 800; text-decoration: none; letter-spacing: -0.02em; }
+
+/* 메뉴 */
+.menu { max-width: 900px; margin: 0 auto; padding: 20px; }
+.lead { font-size: 1.1rem; color: var(--muted); margin: 6px 0 20px; line-height: 1.6; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.card {
+  position: relative; display: flex; flex-direction: column; gap: 6px;
+  background: var(--card); border: 1.5px solid var(--ink); border-radius: 10px;
+  padding: 18px 18px 16px; text-decoration: none; min-height: 140px;
+  transition: transform .12s, box-shadow .12s;
+}
+.card:hover, .card:focus-visible { transform: translateY(-2px); box-shadow: 4px 4px 0 var(--ink); outline: none; }
+.cardtag {
+  align-self: flex-start; font-weight: 700; font-size: .8rem; color: var(--muted); border: 1px solid var(--line);
+  border-radius: 6px; padding: 2px 8px;
+}
+.cardtitle { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
+.cardsub { color: var(--muted); line-height: 1.5; font-size: .98rem; }
+.cardbadge { position: absolute; top: 16px; right: 16px; font-size: .85rem; color: var(--good); font-weight: 700; }
+
+/* 퍼즐 화면 */
+.play { max-width: 760px; margin: 0 auto; padding: 12px 16px 40px; }
+.titlebar { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
+.titlebar h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+.back { text-decoration: none; font-size: 1.1rem; padding: 8px 12px; border: 1.5px solid var(--ink); border-radius: 8px; background: var(--card); white-space: nowrap; }
+.rules { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
+.rules summary { font-weight: 700; cursor: pointer; font-size: 1.05rem; }
+.rules p { margin: 8px 0 2px; line-height: 1.65; font-size: 1.05rem; }
+.rules .howto { color: var(--muted); font-size: .98rem; }
+
+.choose { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.chip {
+  display: flex; flex-direction: column; align-items: center; text-decoration: none;
+  border: 1.5px solid var(--ink); border-radius: 8px; padding: 6px 14px; background: var(--card);
+  font-weight: 700; font-size: 1.02rem; min-width: 84px;
+}
+.chip small { font-weight: 500; color: var(--muted); font-size: .8rem; }
+.chip.on { background: var(--ink); color: #fff; }
+.chip.on small { color: #ddd; }
+
+.status { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 1rem; min-height: 1.5em; margin: 4px 2px 8px; }
+.time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.boardwrap { width: 100%; display: flex; justify-content: center; }
+.board { width: min(100%, 560px, 68vh); height: auto; touch-action: none; user-select: none; -webkit-user-select: none; display: block; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+.btn {
+  font: inherit; font-size: 1.1rem; font-weight: 700; padding: 10px 22px; border-radius: 9px; cursor: pointer;
+  border: 1.5px solid var(--ink); background: var(--card); color: var(--ink); min-height: 48px;
+}
+.btn.primary { background: var(--ink); color: #fff; }
+.btn:active { transform: translateY(1px); }
+.msg { text-align: center; font-size: 1.08rem; min-height: 1.6em; margin: 12px 0 0; font-weight: 600; }
+
+/* 숫자판 */
+.pad { width: 100%; display: flex; justify-content: center; }
+.keypad { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 8px; width: min(100%, 560px); }
+.key {
+  font: inherit; font-size: 1.45rem; font-weight: 700; min-height: 54px; border-radius: 9px; cursor: pointer;
+  border: 1.5px solid var(--ink); background: var(--card); color: var(--ink);
+}
+.key.wide { font-size: 1.05rem; grid-column: span 2; }
+.key:active { background: var(--sel); }
+
+/* 판 그림 (SVG) */
+.board text { dominant-baseline: central; text-anchor: middle; font-family: inherit; pointer-events: none; }
+.cell { fill: #fff; stroke: var(--line); stroke-width: .35; }
+.cell.boxed { stroke: var(--ink); stroke-width: .5; }
+.cell.sel { fill: var(--sel); }
+.frame { fill: none; stroke: var(--ink); stroke-width: .9; pointer-events: none; }
+.num { font-size: 6px; font-weight: 700; }
+.num.small { font-size: 4.6px; }
+.num.given { fill: var(--ink); font-weight: 800; }
+.num.user { fill: var(--accent); }
+.num.err, .clue.err, .op.err { fill: var(--bad); }
+.clue { font-size: 5.4px; font-weight: 800; fill: var(--ink); }
+.op { font-size: 4.6px; font-weight: 800; fill: var(--ink); }
+.link { stroke: var(--accent); stroke-opacity: .28; stroke-width: 2.2; stroke-linecap: round; }
+
+/* 같은 숫자 잇기 */
+.path { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .9; }
+.end { fill: #fff; stroke-width: 1; }
+.end.ok { stroke-width: 1.6; }
+.endnum { font-size: 4.6px; }
+
+/* 칸 나누기 */
+.piece { fill: rgba(46, 111, 191, .08); stroke: var(--ink); stroke-width: .9; }
+.piece.good { fill: rgba(47, 138, 76, .16); stroke: var(--good); }
+.piece.bad { fill: rgba(200, 52, 59, .10); stroke: var(--bad); }
+.piece.drag { fill: rgba(255, 200, 60, .35); stroke: #b98a00; stroke-dasharray: 1.4 .8; }
+.dragsize { font-size: 4px; font-weight: 800; fill: #8a6600; }
+
+/* 섬 잇기 */
+.dot { fill: #c4beb2; }
+.bridge { stroke: var(--ink); stroke-width: .8; }
+.dragline { stroke: var(--accent); stroke-width: .7; stroke-dasharray: 1.2 .8; }
+.island { fill: #fff; stroke: var(--ink); stroke-width: .7; cursor: pointer; }
+.island.sel { fill: var(--sel); stroke-width: 1.1; }
+.island.ok { fill: #dff1e4; stroke: var(--good); }
+.island.err { fill: #fbe1e1; stroke: var(--bad); }
+.islandnum { font-size: 4.8px; }
+
+/* 완료 */
+.done { position: fixed; inset: 0; background: rgba(29, 29, 27, .35); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+.donecard { background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 26px 30px; text-align: center; box-shadow: 6px 6px 0 var(--ink); animation: pop .25s ease-out; }
+.donebig { font-size: 2rem; font-weight: 900; letter-spacing: -0.03em; }
+.donetime { color: var(--muted); font-size: 1.1rem; margin-top: 6px; }
+@keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 9px; font-size: 1rem; z-index: 11; }
+
+@media (max-width: 520px) {
+  .titlebar h1 { font-size: 1.3rem; }
+  .chip { min-width: 0; flex: 1; padding: 6px 4px; font-size: .92rem; white-space: nowrap; }
+  .btn { padding: 10px 14px; }
+}
+
+/* 두 색 채우기 */
+.bin { stroke: transparent; stroke-width: .9; }
+.bin.v0 { fill: #e9e5db; }
+.bin.v1 { fill: #f2b632; }
+.bin.v2 { fill: #2f4b7c; }
+.bin.err { stroke: var(--bad); stroke-width: 1.1; }
+.pin { fill: rgba(0, 0, 0, .35); pointer-events: none; }
+.pin.light { fill: rgba(255, 255, 255, .55); }
+
+/* 보이는 칸 세기 */
+.seen.v0 { fill: #e9e5db; }
+.seen.v1 { fill: var(--accent); }
+.seen.v2 { fill: #6d6a64; }
+.seennum { fill: #fff; font-size: 5px; }
+.seennum.err { fill: #ffc2c2; font-size: 5.6px; }
+.seen.v1.err { stroke: var(--bad); stroke-width: 1.2; }
+
+/* 왕관 놓기 */
+.qcell { stroke: rgba(0, 0, 0, .18); stroke-width: .3; }
+.qwall { stroke: var(--ink); stroke-width: .8; stroke-linecap: square; pointer-events: none; }
+.qx { stroke: rgba(0, 0, 0, .45); stroke-width: .6; stroke-linecap: round; pointer-events: none; }
+.crown { fill: var(--ink); pointer-events: none; }
+.crown.err { fill: var(--bad); }

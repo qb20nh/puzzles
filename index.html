@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>심심풀이 퍼즐</title>
+  <meta name="description" content="빌딩 세우기, 같은 숫자 잇기, 칸 나누기, 섬 잇기, 부등호 퍼즐, 1부터 36까지 잇기, 두 색 채우기, 보이는 칸 세기, 왕관 놓기">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#">심심풀이 퍼즐</a>
+  </header>
+
+  <main id="menu" class="menu" hidden>
+    <p class="lead">풀고 싶은 퍼즐을 고르십시오. 종이에 나온 문제도, 새로 만든 문제도 풀 수 있습니다.</p>
+    <div id="cards" class="cards"></div>
+  </main>
+
+  <main id="play" class="play" hidden>
+    <div class="titlebar">
+      <a class="back" href="#">‹ 목록</a>
+      <h1 id="ptitle"></h1>
+    </div>
+    <details class="rules" open>
+      <summary>규칙</summary>
+      <p id="prules"></p>
+      <p id="phowto" class="howto"></p>
+    </details>
+    <div class="choose" id="choose" role="group" aria-label="문제 고르기"></div>
+    <div class="status"><span id="pinfo"></span><span id="ptime" class="time"></span></div>
+    <div class="stage">
+      <div id="board" class="boardwrap"></div>
+      <div id="pad" class="pad"></div>
+    </div>
+    <div class="actions">
+      <button type="button" id="bcheck" class="btn primary">확인</button>
+      <button type="button" id="breset" class="btn">처음부터</button>
+      <button type="button" id="bnew" class="btn">새 문제</button>
+    </div>
+    <p id="msg" class="msg" aria-live="polite"></p>
+  </main>
+
+  <div id="done" class="done" hidden>
+    <div class="donecard">
+      <div class="donebig">다 맞았습니다!</div>
+      <div id="donetime" class="donetime"></div>
+      <div class="actions">
+        <button type="button" id="dnew" class="btn primary">새 문제</button>
+        <button type="button" id="dclose" class="btn">판 보기</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/common.js"></script>
+  <script src="js/entry.js"></script>
+  <script src="js/skyscraper.js"></script>
+  <script src="js/numberlink.js"></script>
+  <script src="js/shikaku.js"></script>
+  <script src="js/hashi.js"></script>
+  <script src="js/futoshiki.js"></script>
+  <script src="js/numbrix.js"></script>
+  <script src="js/binairo.js"></script>
+  <script src="js/seen.js"></script>
+  <script src="js/queens.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -156,3 +156,21 @@ a { color: inherit; }
 .qx { stroke: rgba(0, 0, 0, .45); stroke-width: .6; stroke-linecap: round; pointer-events: none; }
 .crown { fill: var(--ink); pointer-events: none; }
 .crown.err { fill: var(--bad); }
+
+/* 조각 스도쿠 */
+.cell.same { fill: #e3eefb; }
+
+/* 네모 로직 */
+.board.wide { width: min(100%, 640px, 76vh); }
+.ncell { fill: #fff; stroke: var(--line); stroke-width: .35; }
+.ncell.on { fill: var(--ink); stroke: #555; }
+.nfive { stroke: var(--ink); stroke-width: .6; pointer-events: none; }
+.nclue { font-size: 4.4px; font-weight: 700; fill: var(--ink); }
+.nclue.ok { fill: #b3ada0; }
+.nclue.err { fill: var(--bad); }
+
+/* 가쿠로 */
+.kblack { fill: #3a3a37; stroke: #3a3a37; stroke-width: .35; }
+.kdiag { stroke: #8a877e; stroke-width: .35; pointer-events: none; }
+.kclue { font-size: 3.4px; font-weight: 700; fill: #fff; }
+.kclue.err { fill: #ff9a9a; }

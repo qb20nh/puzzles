@@ -6,7 +6,7 @@ const vm = require('vm');
 
 const dir = path.join(__dirname, '..', 'js');
 const ctx = vm.createContext({ console, Date, Math, JSON });
-for (const f of ['common.js', 'entry.js', 'skyscraper.js', 'numberlink.js', 'shikaku.js', 'hashi.js', 'futoshiki.js', 'numbrix.js', 'binairo.js', 'seen.js', 'queens.js']) {
+for (const f of ['common.js', 'entry.js', 'skyscraper.js', 'numberlink.js', 'shikaku.js', 'hashi.js', 'futoshiki.js', 'numbrix.js', 'binairo.js', 'seen.js', 'queens.js', 'jigsaw.js', 'nonogram.js', 'kakuro.js']) {
   const file = path.join(dir, f);
   if (fs.existsSync(file)) vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: f });
 }

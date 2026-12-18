@@ -1,0 +1,254 @@
+// 가쿠로 (더하기 십자말)
+// 문제: { h, w, white: h×w (true = 숫자 칸), runs: [{ cells: [[r,c]...], sum, dir: 'a'|'d', clue: [r,c] }] }
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const PZ = G.PZ;
+
+  // subsets[k][s] = 1~9 가운데 서로 다른 k개로 합 s를 만드는 숫자 묶음(비트마스크)들
+  const subsets = Array.from({ length: 10 }, () => Array.from({ length: 46 }, () => []));
+  for (let m = 0; m < 1024; m += 2) {
+    let k = 0, s = 0;
+    for (let d = 1; d <= 9; d++) if (m & (1 << d)) { k++; s += d; }
+    subsets[k][s].push(m);
+  }
+
+  // 흰 칸 배치에서 가로·세로 묶음(run)을 찾는다
+  function findRuns(white, h, w) {
+    const runs = [];
+    for (let r = 0; r < h; r++)
+      for (let c = 0; c < w; c++) {
+        if (!white[r][c]) continue;
+        if (c === 0 || !white[r][c - 1]) {
+          const cells = [];
+          for (let x = c; x < w && white[r][x]; x++) cells.push([r, x]);
+          runs.push({ cells, dir: 'a', clue: [r, c - 1] });
+        }
+        if (r === 0 || !white[r - 1][c]) {
+          const cells = [];
+          for (let y = r; y < h && white[y][c]; y++) cells.push([y, c]);
+          runs.push({ cells, dir: 'd', clue: [r - 1, c] });
+        }
+      }
+    return runs;
+  }
+
+  function solveCount(p, limit = 2, budget = 2e5, out) {
+    const { h, w } = p;
+    const runs = p.runs;
+    const cellRuns = PZ.grid(h, w, null).map((row) => row.map(() => []));
+    runs.forEach((ru, i) => ru.cells.forEach(([r, c]) => cellRuns[r][c].push(i)));
+    const cells = [];
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (p.white[r][c]) cells.push([r, c]);
+    const val = PZ.grid(h, w, 0);
+    const used = new Int32Array(runs.length), left = runs.map((ru) => ru.cells.length), rest = runs.map((ru) => ru.sum);
+    const allowed = (i) => {
+      let m = 0;
+      for (const s of subsets[left[i]][rest[i]] || []) if (!(s & used[i])) m |= s;
+      return m;
+    };
+    let count = 0, nodes = 0;
+    const rec = (filled) => {
+      if (++nodes > budget) return true;
+      if (filled === cells.length) {
+        count++;
+        if (out) out.push(val.map((r) => r.slice()));
+        return count >= limit;
+      }
+      let best = null, bestMask = 0, bestN = 99;
+      for (const [r, c] of cells) {
+        if (val[r][c]) continue;
+        let m = 0x3fe;
+        for (const i of cellRuns[r][c]) m &= allowed(i);
+        let k = 0;
+        for (let x = m; x; x &= x - 1) k++;
+        if (k < bestN) { bestN = k; best = [r, c]; bestMask = m; if (k <= 1) break; }
+      }
+      if (!bestN) return false;
+      const [r, c] = best;
+      for (let d = 1; d <= 9; d++) {
+        if (!(bestMask & (1 << d))) continue;
+        val[r][c] = d;
+        for (const i of cellRuns[r][c]) { used[i] |= 1 << d; left[i]--; rest[i] -= d; }
+        const stop = rec(filled + 1);
+        for (const i of cellRuns[r][c]) { used[i] &= ~(1 << d); left[i]++; rest[i] += d; }
+        val[r][c] = 0;
+        if (stop) return true;
+      }
+      return false;
+    };
+    rec(0);
+    return nodes > budget ? -1 : count;
+  }
+
+  const DIFF = { easy: { n: 6, black: 0.12 }, normal: { n: 8, black: 0.2 }, hard: { n: 10, black: 0.22 } };
+
+  // 흰 칸 배치: 첫 줄·첫 칸은 단서 자리. 가운데를 점대칭으로 막고, 길이 1인 묶음과 9칸 넘는 묶음을 없앤다.
+  function layout(n, black, r) {
+    const white = PZ.grid(n, n, false);
+    for (let i = 1; i < n; i++) for (let j = 1; j < n; j++) white[i][j] = true;
+    for (let i = 1; i < n; i++)
+      for (let j = 1; j < n; j++) {
+        const oi = n - i, oj = n - j; // (1..n-1) 안에서 점대칭
+        if ((i < oi || (i === oi && j <= oj)) && r() < black) { white[i][j] = false; white[oi][oj] = false; }
+      }
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const ru of findRuns(white, n, n))
+        if (ru.cells.length === 1 || ru.cells.length > 9) {
+          const [y, x] = ru.cells[ru.cells.length === 1 ? 0 : PZ.randInt(r, ru.cells.length)];
+          if (white[y][x]) { white[y][x] = false; changed = true; }
+        }
+    }
+    return layoutOk(white, n) ? white : null;
+  }
+
+  // 길이 1 묶음이 없고, 흰 칸이 충분하며 모두 이어져 있는지
+  function layoutOk(white, n) {
+    if (findRuns(white, n, n).some((ru) => ru.cells.length < 2 || ru.cells.length > 9)) return false;
+    const all = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (white[i][j]) all.push([i, j]);
+    if (all.length < (n - 1) * (n - 1) * 0.5) return false;
+    const seen = new Set([all[0].join()]), st = [all[0]];
+    while (st.length) {
+      const [y, x] = st.pop();
+      for (const [dy, dx] of PZ.DIRS) {
+        const a = y + dy, b = x + dx;
+        if (a >= 0 && a < n && b >= 0 && b < n && white[a][b] && !seen.has(a + ',' + b)) { seen.add(a + ',' + b); st.push([a, b]); }
+      }
+    }
+    return seen.size === all.length;
+  }
+
+  function generate(diff, r) {
+    const { n, black } = DIFF[diff];
+    for (;;) {
+      const white = layout(n, black, r);
+      if (!white) continue;
+      // 무작위로 숫자를 채운 뒤 합을 단서로
+      const fill = [];
+      if (!fillRandom({ h: n, w: n, white, runs: findRuns(white, n, n) }, r, fill)) continue;
+      const make = () => ({ h: n, w: n, white, runs: findRuns(white, n, n).map((ru) => ({ ...ru, sum: ru.cells.reduce((s, [y, x]) => s + fill[y][x], 0) })) });
+      // 답이 둘 이상이면, 두 답이 다른 칸 하나를 검은 칸으로 바꿔 다시 본다
+      for (let it = 0; it < 40; it++) {
+        const q = make();
+        const sols = [];
+        const cnt = solveCount(q, 2, 3e4, sols);
+        if (cnt === 1) return q;
+        if (cnt < 0) break;
+        const alt = sols.find((s) => s.some((row, y) => row.some((v, x) => white[y][x] && v !== fill[y][x])));
+        const diffCells = [];
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (white[y][x] && alt[y][x] !== fill[y][x]) diffCells.push([y, x]);
+        let moved = false;
+        for (const [y, x] of PZ.shuffle(r, diffCells)) {
+          white[y][x] = false;
+          if (layoutOk(white, n)) { moved = true; break; }
+          white[y][x] = true;
+        }
+        if (!moved) break;
+      }
+    }
+  }
+
+  // 같은 묶음에 같은 숫자가 없도록 무작위로 채움
+  function fillRandom(p, r, out) {
+    const { h, w } = p;
+    const cellRuns = PZ.grid(h, w, null).map((row) => row.map(() => []));
+    p.runs.forEach((ru, i) => ru.cells.forEach(([y, x]) => cellRuns[y][x].push(i)));
+    const cells = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (p.white[y][x]) cells.push([y, x]);
+    const used = new Int32Array(p.runs.length), val = PZ.grid(h, w, 0);
+    // 묶음마다 '작은 수 위주' 또는 '큰 수 위주'로 채우면 합을 만드는 조합이 적어져 답이 하나로 정해지기 쉽다
+    const lean = p.runs.map(() => (r() < 0.5 ? -1 : 1));
+    let nodes = 0;
+    const rec = (k) => {
+      if (++nodes > 2e4) return false;
+      if (k === cells.length) return true;
+      const [y, x] = cells[k];
+      const pref = cellRuns[y][x].reduce((s, i) => s + lean[i], 0);
+      const order = PZ.range(9, 1).map((d) => [d, (d - 5) * pref + (r() - 0.5) * 6]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+      for (const d of order) {
+        if (cellRuns[y][x].some((i) => used[i] & (1 << d))) continue;
+        val[y][x] = d;
+        for (const i of cellRuns[y][x]) used[i] |= 1 << d;
+        if (rec(k + 1)) return true;
+        for (const i of cellRuns[y][x]) used[i] &= ~(1 << d);
+      }
+      val[y][x] = 0;
+      return false;
+    };
+    if (!rec(0)) return false;
+    out.push(...val);
+    return true;
+  }
+
+  // 규칙 검사: 묶음 안에 같은 숫자 없음, 다 채운 묶음의 합이 단서와 같음, 채우는 중에 합을 넘지 않음
+  function evaluate(p, g) {
+    const { h, w } = p;
+    const bad = PZ.grid(h, w, false);
+    const badRun = p.runs.map(() => false);
+    let filled = 0, total = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (p.white[y][x]) { total++; if (g[y][x]) filled++; }
+    p.runs.forEach((ru, i) => {
+      const vs = ru.cells.map(([y, x]) => g[y][x]);
+      ru.cells.forEach(([y, x], t) => { if (vs[t] && vs.indexOf(vs[t]) !== vs.lastIndexOf(vs[t])) bad[y][x] = true; });
+      const s = vs.reduce((a, b) => a + b, 0);
+      if (vs.every(Boolean) ? s !== ru.sum : s >= ru.sum) badRun[i] = true;
+    });
+    const errors = bad.flat().filter(Boolean).length + badRun.filter(Boolean).length;
+    return { bad, badRun, filled, total, errors, done: filled === total && errors === 0 };
+  }
+
+  function mount(root, p, api) {
+    const { h, w } = p, S = 10, M = 1;
+    const svg = PZ.el('svg', { viewBox: `0 0 ${w * S + 2 * M} ${h * S + 2 * M}`, class: 'board' }, root);
+    const entry = PZ.makeEntry({ h, w, max: 9, givens: PZ.grid(h, w, 0), blocked: (r, c) => !p.white[r][c], onChange: (edit) => { draw(); if (edit) api.changed(); } });
+    PZ.keypad(api.pad, PZ.digitKeys(9), (v) => entry.put(v));
+    svg.addEventListener('pointerdown', (ev) => {
+      const pt = PZ.svgPoint(svg, ev);
+      const c = Math.floor((pt.x - M) / S), r = Math.floor((pt.y - M) / S);
+      if (r >= 0 && r < h && c >= 0 && c < w) entry.select(r, c);
+    });
+    const clueAt = {};
+    p.runs.forEach((ru, i) => { const k = ru.clue.join(); (clueAt[k] = clueAt[k] || {})[ru.dir] = i; });
+    function draw() {
+      svg.textContent = '';
+      const ev = evaluate(p, entry.vals);
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++) {
+          const x = M + c * S, y = M + r * S;
+          if (p.white[r][c]) {
+            const sel = entry.sel && entry.sel[0] === r && entry.sel[1] === c;
+            PZ.el('rect', { x, y, width: S, height: S, class: 'cell boxed' + (sel ? ' sel' : '') }, svg);
+            const v = entry.vals[r][c];
+            if (v) PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'num user' + (ev.bad[r][c] ? ' err' : '') }, svg, v);
+            continue;
+          }
+          PZ.el('rect', { x, y, width: S, height: S, class: 'kblack' }, svg);
+          const cl = clueAt[r + ',' + c];
+          if (!cl) continue;
+          PZ.el('line', { x1: x, y1: y, x2: x + S, y2: y + S, class: 'kdiag' }, svg);
+          if (cl.a !== undefined) PZ.el('text', { x: x + S * 0.7, y: y + S * 0.3, class: 'kclue' + (ev.badRun[cl.a] ? ' err' : '') }, svg, p.runs[cl.a].sum);
+          if (cl.d !== undefined) PZ.el('text', { x: x + S * 0.3, y: y + S * 0.72, class: 'kclue' + (ev.badRun[cl.d] ? ' err' : '') }, svg, p.runs[cl.d].sum);
+        }
+      PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'frame' }, svg);
+    }
+    draw();
+    return {
+      reset: () => entry.reset(),
+      key: (e) => entry.key(e),
+      check: () => {
+        const ev = evaluate(p, entry.vals);
+        return { done: ev.done, errors: ev.errors, empty: ev.total - ev.filled };
+      },
+    };
+  }
+
+  PZ.register({
+    id: 'kakuro',
+    title: '가쿠로',
+    rules: '흰 칸에 <b>1~9</b>를 넣으십시오. 검은 칸의 숫자는 <b>합계</b>입니다. 대각선 위쪽 숫자는 오른쪽으로 이어진 흰 칸들의 합, 아래쪽 숫자는 아래로 이어진 흰 칸들의 합입니다. 한 묶음 안에서는 <b>같은 숫자를 두 번 쓸 수 없습니다.</b>',
+    howto: '흰 칸을 누르고 아래 숫자 단추(또는 키보드 숫자)로 수를 넣습니다. 합이 틀린 묶음의 합계 숫자는 빨갛게 보입니다.',
+    diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
+    generate, solveCount, evaluate, mount,
+  });
+})();

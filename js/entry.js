@@ -3,15 +3,16 @@
   const G = typeof window !== 'undefined' ? window : globalThis;
   const PZ = G.PZ;
 
-  // givens: h×w (0 = 빈칸). max: 넣을 수 있는 가장 큰 수.
-  PZ.makeEntry = ({ h, w, max, givens, onChange }) => {
+  // givens: h×w (0 = 빈칸). max: 넣을 수 있는 가장 큰 수. blocked(r,c): 고를 수 없는 칸 (가쿠로의 검은 칸)
+  PZ.makeEntry = ({ h, w, max, givens, onChange, blocked = () => false }) => {
     const multi = max > 9;
     const st = {
       vals: givens.map((r) => r.slice()),
       sel: null,
       typed: '',
-      fixed: (r, c) => givens[r][c] > 0,
+      fixed: (r, c) => givens[r][c] > 0 || blocked(r, c),
       select(r, c) {
+        if (blocked(r, c)) return;
         st.sel = [r, c];
         st.typed = '';
         onChange();
@@ -23,7 +24,14 @@
       },
       move(dr, dc) {
         if (!st.sel) st.sel = [0, 0];
-        else st.sel = [(st.sel[0] + dr + h) % h, (st.sel[1] + dc + w) % w];
+        else {
+          let [r, c] = st.sel;
+          for (let t = 0; t < h * w; t++) {
+            r = (r + dr + h) % h; c = (c + dc + w) % w;
+            if (!blocked(r, c)) break;
+          }
+          st.sel = [r, c];
+        }
         st.typed = '';
         onChange();
       },

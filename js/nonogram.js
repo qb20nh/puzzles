@@ -1,0 +1,237 @@
+// 네모 로직 (노노그램)
+// 문제: { h, w, rows: [[블록 길이...]...], cols: [...] }
+// 칸 값: -1 모름, 0 빈칸(×), 1 칠함
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const PZ = G.PZ;
+
+  const blocksOf = (line) => {
+    const out = [];
+    let run = 0;
+    for (const v of line) {
+      if (v === 1) run++;
+      else if (run) { out.push(run); run = 0; }
+    }
+    if (run) out.push(run);
+    return out;
+  };
+
+  // 한 줄 풀기: 단서와 지금 아는 칸으로, 칸마다 칠할 수 있는지/비울 수 있는지 구한다.
+  // 모순이면 null, 아니면 새 줄을 돌려준다.
+  function solveLine(clue, cells) {
+    const L = cells.length, k = clue.length;
+    const emptyPre = new Int32Array(L + 1); // 앞에서부터 확실한 빈칸 수
+    for (let i = 0; i < L; i++) emptyPre[i + 1] = emptyPre[i] + (cells[i] === 0 ? 1 : 0);
+    const fits = (s, len) => s + len <= L && emptyPre[s + len] - emptyPre[s] === 0 && (s + len === L || cells[s + len] !== 1);
+    const next = (s, len) => (s + len === L ? L : s + len + 1);
+    // f[i][j]: 앞 j개 블록을 [0,i)에 놓을 수 있음 (i는 다음 칸이 자유로운 자리)
+    const f = Array.from({ length: L + 2 }, () => new Uint8Array(k + 1));
+    f[0][0] = 1;
+    for (let i = 0; i <= L; i++)
+      for (let j = 0; j <= k; j++) {
+        if (!f[i][j] || i === L) continue;
+        if (cells[i] !== 1) f[i + 1][j] = 1;
+        if (j < k && fits(i, clue[j])) f[next(i, clue[j])][j + 1] = 1;
+      }
+    if (!f[L][k]) return null;
+    // g[i][j]: j번째부터의 블록을 [i,L)에 놓을 수 있음
+    const g = Array.from({ length: L + 2 }, () => new Uint8Array(k + 1));
+    g[L][k] = 1;
+    for (let i = L - 1; i >= 0; i--)
+      for (let j = k; j >= 0; j--) {
+        if (cells[i] !== 1 && g[i + 1][j]) g[i][j] = 1;
+        if (j < k && fits(i, clue[j]) && g[next(i, clue[j])][j + 1]) g[i][j] = 1;
+      }
+    const canEmpty = new Uint8Array(L), fillDiff = new Int32Array(L + 1);
+    for (let i = 0; i < L; i++)
+      for (let j = 0; j <= k; j++) {
+        if (f[i][j] && cells[i] !== 1 && g[i + 1][j]) canEmpty[i] = 1;
+        if (j < k && f[i][j] && fits(i, clue[j]) && g[next(i, clue[j])][j + 1]) {
+          fillDiff[i]++; fillDiff[i + clue[j]]--;
+          if (i + clue[j] < L) canEmpty[i + clue[j]] = 1; // 블록 뒤 띄우는 칸
+        }
+      }
+    const out = cells.slice();
+    let acc = 0;
+    for (let i = 0; i < L; i++) {
+      acc += fillDiff[i];
+      const canFill = acc > 0;
+      if (!canFill && !canEmpty[i]) return null;
+      if (canFill && !canEmpty[i]) out[i] = 1;
+      else if (!canFill && canEmpty[i]) out[i] = 0;
+    }
+    return out;
+  }
+
+  // 줄 풀기를 되풀이. 모순이면 false
+  function propagate(p, g) {
+    const { h, w } = p;
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (let i = 0; i < h; i++) {
+        const row = g.slice(i * w, i * w + w);
+        if (!row.includes(-1)) { if (blocksOf(row).join() !== p.rows[i].join()) return false; continue; }
+        const res = solveLine(p.rows[i], row);
+        if (!res) return false;
+        for (let j = 0; j < w; j++) if (res[j] !== row[j]) { g[i * w + j] = res[j]; changed = true; }
+      }
+      for (let j = 0; j < w; j++) {
+        const col = [];
+        for (let i = 0; i < h; i++) col.push(g[i * w + j]);
+        if (!col.includes(-1)) { if (blocksOf(col).join() !== p.cols[j].join()) return false; continue; }
+        const res = solveLine(p.cols[j], col);
+        if (!res) return false;
+        for (let i = 0; i < h; i++) if (res[i] !== col[i]) { g[i * w + j] = res[i]; changed = true; }
+      }
+    }
+    return true;
+  }
+
+  function solveCount(p, limit = 2, budget = 2e4) {
+    let count = 0, nodes = 0;
+    const rec = (g) => {
+      if (++nodes > budget) return true;
+      if (!propagate(p, g)) return false;
+      const k = g.indexOf(-1);
+      if (k < 0) { count++; return count >= limit; }
+      for (const v of [1, 0]) {
+        const h = g.slice();
+        h[k] = v;
+        if (rec(h)) return true;
+      }
+      return false;
+    };
+    rec(new Array(p.h * p.w).fill(-1));
+    return nodes > budget ? -1 : count;
+  }
+
+  // 줄 풀기만으로 끝까지 풀리는지 (= 찍지 않고 풀 수 있고 답이 하나)
+  function lineSolvable(p) {
+    const g = new Array(p.h * p.w).fill(-1);
+    return propagate(p, g) && !g.includes(-1);
+  }
+
+  const DIFF = { easy: { n: 5, fill: 0.6 }, normal: { n: 10, fill: 0.58 }, hard: { n: 15, fill: 0.56 } };
+
+  function clues(grid, h, w) {
+    const rows = [], cols = [];
+    for (let i = 0; i < h; i++) rows.push(blocksOf(grid.slice(i * w, i * w + w)));
+    for (let j = 0; j < w; j++) cols.push(blocksOf(PZ.range(h).map((i) => grid[i * w + j])));
+    return { rows, cols };
+  }
+
+  // 무작위 그림을 만들고, 이웃을 보고 한 번 다듬어 덩어리지게 한 뒤, 찍지 않고 풀리는 것만 낸다
+  function generate(diff, r) {
+    const { n, fill } = DIFF[diff];
+    for (;;) {
+      let grid = PZ.range(n * n).map(() => (r() < fill ? 1 : 0));
+      grid = grid.map((v, c) => {
+        const y = (c / n) | 0, x = c % n;
+        let s = 0, t = 0;
+        for (const [dy, dx] of PZ.DIRS) {
+          const a = y + dy, b = x + dx;
+          if (a >= 0 && a < n && b >= 0 && b < n) { t++; s += grid[a * n + b]; }
+        }
+        return r() < 0.35 ? (s * 2 > t ? 1 : s * 2 < t ? 0 : v) : v;
+      });
+      const p = { h: n, w: n, ...clues(grid, n, n) };
+      if (lineSolvable(p)) return p;
+    }
+  }
+
+  // 규칙 검사: 줄마다 칠한 칸의 묶음이 단서와 같은지. 칠한 칸만으로 이미 단서에 맞출 수 없으면 오류.
+  function evaluate(p, g) {
+    const { h, w } = p;
+    const rowOk = [], colOk = [], rowBad = [], colBad = [];
+    const line = (idx) => idx.map((k) => (g[k] === 1 ? 1 : g[k] === 2 ? 0 : -1));
+    for (let i = 0; i < h; i++) {
+      const idx = PZ.range(w).map((j) => i * w + j);
+      rowOk[i] = blocksOf(idx.map((k) => (g[k] === 1 ? 1 : 0))).join() === p.rows[i].join();
+      rowBad[i] = !rowOk[i] && !solveLine(p.rows[i], line(idx));
+    }
+    for (let j = 0; j < w; j++) {
+      const idx = PZ.range(h).map((i) => i * w + j);
+      colOk[j] = blocksOf(idx.map((k) => (g[k] === 1 ? 1 : 0))).join() === p.cols[j].join();
+      colBad[j] = !colOk[j] && !solveLine(p.cols[j], line(idx));
+    }
+    const errors = rowBad.filter(Boolean).length + colBad.filter(Boolean).length;
+    const left = rowOk.filter((x) => !x).length + colOk.filter((x) => !x).length;
+    return { rowOk, colOk, rowBad, colBad, errors, left, done: left === 0 };
+  }
+
+  function mount(root, p, api) {
+    const { h, w } = p, S = 10, CS = 5.2;
+    const maxR = Math.max(1, ...p.rows.map((x) => x.length)), maxC = Math.max(1, ...p.cols.map((x) => x.length));
+    const OX = maxR * CS + 2, OY = maxC * CS + 2;
+    const svg = PZ.el('svg', { viewBox: `0 0 ${OX + w * S + 1} ${OY + h * S + 1}`, class: 'board wide' }, root);
+    // 값: 0 빈칸, 1 칠함, 2 ×표
+    let g = new Array(h * w).fill(0);
+    let paint = null;
+    const cellAt = (ev) => {
+      const pt = PZ.svgPoint(svg, ev);
+      const c = Math.floor((pt.x - OX) / S), r = Math.floor((pt.y - OY) / S);
+      return r >= 0 && r < h && c >= 0 && c < w ? [r, c] : null;
+    };
+    svg.addEventListener('pointerdown', (ev) => {
+      const c = cellAt(ev);
+      if (!c) return;
+      ev.preventDefault();
+      const k = c[0] * w + c[1];
+      g[k] = (g[k] + 1) % 3; // 빈칸 → 칠함 → × → 빈칸
+      paint = { v: g[k], last: c };
+      svg.setPointerCapture(ev.pointerId);
+      draw();
+    });
+    svg.addEventListener('pointermove', (ev) => {
+      if (!paint) return;
+      const c = cellAt(ev);
+      if (!c || c.join() === paint.last.join()) return;
+      for (const [a, b] of PZ.cellsBetween(paint.last, c)) g[a * w + b] = paint.v;
+      paint.last = c;
+      draw();
+    });
+    const end = () => { if (paint) { paint = null; api.changed(); } };
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+    function draw() {
+      svg.textContent = '';
+      const ev = evaluate(p, g);
+      p.rows.forEach((cl, i) => {
+        const nums = cl.length ? cl : [0];
+        nums.forEach((v, t) => PZ.el('text', { x: OX - 2 - (nums.length - t - 0.5) * CS, y: OY + i * S + S / 2, class: 'nclue' + (ev.rowOk[i] ? ' ok' : ev.rowBad[i] ? ' err' : '') }, svg, v));
+      });
+      p.cols.forEach((cl, j) => {
+        const nums = cl.length ? cl : [0];
+        nums.forEach((v, t) => PZ.el('text', { x: OX + j * S + S / 2, y: OY - 2 - (nums.length - t - 0.5) * CS, class: 'nclue' + (ev.colOk[j] ? ' ok' : ev.colBad[j] ? ' err' : '') }, svg, v));
+      });
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++) {
+          const v = g[r * w + c], x = OX + c * S, y = OY + r * S;
+          PZ.el('rect', { x, y, width: S, height: S, class: 'ncell' + (v === 1 ? ' on' : '') }, svg);
+          if (v === 2) PZ.el('path', { d: `M${x + 3.4},${y + 3.4}L${x + 6.6},${y + 6.6}M${x + 6.6},${y + 3.4}L${x + 3.4},${y + 6.6}`, class: 'qx' }, svg);
+        }
+      // 5칸마다 굵은 선
+      for (let t = 5; t < w; t += 5) PZ.el('line', { x1: OX + t * S, y1: OY, x2: OX + t * S, y2: OY + h * S, class: 'nfive' }, svg);
+      for (let t = 5; t < h; t += 5) PZ.el('line', { x1: OX, y1: OY + t * S, x2: OX + w * S, y2: OY + t * S, class: 'nfive' }, svg);
+      PZ.el('rect', { x: OX, y: OY, width: w * S, height: h * S, class: 'frame' }, svg);
+    }
+    draw();
+    return {
+      reset: () => { g = new Array(h * w).fill(0); draw(); api.changed(); },
+      key: () => false,
+      check: () => {
+        const ev = evaluate(p, g);
+        return { done: ev.done, errors: ev.errors, empty: ev.left, unit: '줄' };
+      },
+    };
+  }
+
+  PZ.register({
+    id: 'nonogram',
+    title: '네모 로직',
+    rules: '줄 옆과 위의 숫자는 그 줄에서 <b>칠해진 칸이 이어진 길이</b>를 차례대로 적은 것입니다. 묶음 사이에는 빈칸이 <b>하나 이상</b> 있습니다. 숫자에 맞게 칸을 칠해 그림을 완성하십시오.',
+    howto: '칸을 누를 때마다 칠함 → × → 빈칸으로 바뀝니다. ×는 "여기는 비어 있다"는 메모입니다. 누른 채 끌면 이어서 칠합니다. 맞춘 줄의 숫자는 흐려집니다.',
+    diffs: { easy: '5×5', normal: '10×10', hard: '15×15' },
+    generate, solveCount, evaluate, mount,
+  });
+})();

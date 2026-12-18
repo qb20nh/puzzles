@@ -194,3 +194,4 @@ a { color: inherit; }
 .pearl.err { stroke: var(--bad); stroke-width: 1.1; }
 .pearl.black.err { fill: var(--bad); }
 .mdot.err { fill: var(--bad); pointer-events: none; }
+.mend { fill: #fff; stroke: var(--accent); stroke-width: .8; pointer-events: none; }

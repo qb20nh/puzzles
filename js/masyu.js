@@ -357,16 +357,16 @@
     const { h, w } = p, S = 10, M = 1, ed = edges(h, w);
     const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
     let on = new Uint8Array(ed.E);
-    let prev = null, mode = -1;
+    let prev = null;
     PZ.dragCells(board, {
-      down: (c) => { prev = c; mode = -1; },
+      down: (c) => { prev = c; },
+      // 한 칸 옮길 때마다: 이미 선이 있으면 지우고(되짚어 가기), 없으면 긋는다
       over: (c) => {
         const dr = c[0] - prev[0], dc = c[1] - prev[1];
         const d = PZ.DIRS.findIndex(([y, x]) => y === dr && x === dc);
         if (d >= 0) {
           const id = ed.at(prev[0], prev[1], d);
-          if (mode < 0) mode = on[id] ? 0 : 1; // 첫 칸이 이미 이어져 있으면 지우며 끈다
-          on[id] = mode;
+          on[id] ^= 1;
           draw();
         }
         prev = c;
@@ -379,6 +379,12 @@
       const ev = evaluate(p, on);
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' }, svg);
+      // 진주 → 선 → 선 끝 손잡이 순서로 그려 선이 진주 위에 보이게
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++) {
+          const k = p.pearls[r][c];
+          if (k) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.3, class: 'pearl ' + (k === 2 ? 'black' : 'white') + (ev.bad[r][c] ? ' err' : '') }, svg);
+        }
       for (let id = 0; id < ed.E; id++) {
         if (!on[id]) continue;
         const [[r1, c1], [r2, c2]] = ed.ends(id);
@@ -386,9 +392,8 @@
       }
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {
-          const k = p.pearls[r][c];
-          if (k) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.3, class: 'pearl ' + (k === 2 ? 'black' : 'white') + (ev.bad[r][c] ? ' err' : '') }, svg);
-          else if (ev.bad[r][c]) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.14, class: 'mdot err' }, svg);
+          if (ev.deg[r][c] === 1) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.2, class: 'mend' }, svg);
+          else if (ev.deg[r][c] > 2) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.14, class: 'mdot err' }, svg);
         }
       PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'frame' }, svg);
     }
@@ -412,7 +417,7 @@
     rules: '칸 가운데를 가로·세로로 지나는 <b>고리 하나</b>를 그려 <b>모든 진주</b>를 지나게 하십시오. 고리는 스스로 엇갈리거나 갈라지지 않습니다.<br>'
       + '<b>검은 진주</b>에서는 반드시 <b>꺾이고</b>, 꺾이기 전후로 한 칸씩은 곧게 갑니다. '
       + '<b>흰 진주</b>는 <b>곧게</b> 지나고, 바로 앞이나 뒤 칸 가운데 적어도 한 곳에서 꺾입니다.',
-    howto: '칸에서 칸으로 끌어 선을 긋습니다. 이미 그은 선 위를 끌면 지워집니다. 고리가 완성되면 선 색이 바뀝니다.',
+    howto: '칸에서 칸으로 끌어 선을 긋습니다. 그은 선을 따라 되짚어 끌면 그만큼 지워집니다. 선 끝의 동그라미에서 이어 그으면 됩니다. 고리가 완성되면 선 색이 바뀝니다.',
     diffs: { easy: '6×6', normal: '8×8', hard: '10×10' },
     generate, solveCount, evaluate, mount,
   });

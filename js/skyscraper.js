@@ -98,15 +98,12 @@
     const items = [];
     for (const s of SIDES) for (let i = 0; i < n; i++) items.push([s, i]);
     PZ.shuffle(r, items);
-    const maxRemove = Math.floor(items.length * (1 - keep));
-    let removed = 0;
-    for (const [s, i] of items) {
-      if (removed >= maxRemove) break;
-      const old = p[s][i];
-      p[s][i] = 0;
-      if (solveCount(p, 2, 3e5) === 1) removed++;
-      else p[s][i] = old;
-    }
+    PZ.removeClues(items, {
+      get: ([s, i]) => p[s][i],
+      set: ([s, i], v) => (p[s][i] = v),
+      unique: () => solveCount(p, 2, 3e5) === 1,
+      limit: Math.floor(items.length * (1 - keep)),
+    });
     return p;
   }
 
@@ -138,16 +135,10 @@
 
   function mount(root, p, api) {
     const n = p.n, S = 10, O = S;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${(n + 2) * S} ${(n + 2) * S}`, class: 'board' }, root);
-    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens || PZ.grid(n, n, 0), onChange: (edit) => { draw(); if (edit) api.changed(); } });
-    PZ.keypad(api.pad, PZ.digitKeys(n), (v) => entry.put(v));
-    svg.addEventListener('pointerdown', (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
-      const c = Math.floor((pt.x - O) / S), r = Math.floor((pt.y - O) / S);
-      if (r >= 0 && r < n && c >= 0 && c < n) entry.select(r, c);
-    });
+    const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: O }), { svg } = board;
+    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens || PZ.grid(n, n, 0), board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, entry.vals);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {

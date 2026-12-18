@@ -4,8 +4,6 @@
   const G = typeof window !== 'undefined' ? window : globalThis;
   const PZ = G.PZ;
 
-  const popcount = (x) => { let c = 0; while (x) { x &= x - 1; c++; } return c; };
-
   // 행·열·구역 비트마스크로 가장 후보가 적은 칸부터 채우는 탐색
   function search(p, limit, budget, r, out) {
     const n = p.n, N = n * n, full = ((1 << n) - 1) << 1;
@@ -26,7 +24,7 @@
       for (let c = 0; c < N; c++) {
         if (g[c]) continue;
         const m = full & ~(rowM[(c / n) | 0] | colM[c % n] | regM[reg[c]]);
-        const k = popcount(m);
+        const k = PZ.popcount(m);
         if (k < bestN) { bestN = k; best = c; bestMask = m; if (k <= 1) break; }
       }
       if (best < 0) {
@@ -53,21 +51,6 @@
   }
   const solveCount = (p, limit = 2, budget = 2e5) => search(p, limit, budget);
 
-  function regionConnected(region, n, id) {
-    let start = null, total = 0;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (region[i][j] === id) { total++; if (!start) start = [i, j]; }
-    if (!start) return false;
-    const seen = new Set([start.join()]), st = [start];
-    while (st.length) {
-      const [y, x] = st.pop();
-      for (const [dy, dx] of PZ.DIRS) {
-        const a = y + dy, b = x + dx;
-        if (a >= 0 && a < n && b >= 0 && b < n && region[a][b] === id && !seen.has(a + ',' + b)) { seen.add(a + ',' + b); st.push([a, b]); }
-      }
-    }
-    return seen.size === total;
-  }
-
   // 네모 상자에서 시작해 이웃 구역끼리 칸을 맞바꾸며 모양을 흐트러뜨린다
   function makeRegions(n, r, swaps) {
     const bh = n === 6 ? 2 : 3, bw = n / bh;
@@ -89,7 +72,7 @@
       if (!cands.length) continue;
       const [cy, cx] = cands[PZ.randInt(r, cands.length)];
       region[y][x] = B; region[cy][cx] = A;
-      if (regionConnected(region, n, A) && regionConnected(region, n, B)) done++;
+      if (PZ.connected(n, n, (a, b) => region[a][b] === A) && PZ.connected(n, n, (a, b) => region[a][b] === B)) done++;
       else { region[y][x] = A; region[cy][cx] = B; }
     }
     return region;
@@ -105,15 +88,7 @@
       if (search({ n, region, givens: PZ.grid(n, n, 0) }, 1, 2e5, r, out) !== 1) continue;
       const givens = PZ.range(n).map((i) => out.slice(i * n, i * n + n));
       const p = { n, region, givens };
-      const minKeep = Math.ceil(n * n * keep);
-      let left = n * n;
-      for (const c of PZ.shuffle(r, PZ.range(n * n))) {
-        if (left <= minKeep) break;
-        const i = (c / n) | 0, j = c % n, old = givens[i][j];
-        givens[i][j] = 0;
-        if (solveCount(p, 2, 2e4) === 1) left--;
-        else givens[i][j] = old;
-      }
+      PZ.removeGridClues(r, givens, () => solveCount(p, 2, 2e4) === 1, keep);
       return p;
     }
   }
@@ -159,17 +134,11 @@
 
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${n * S + 2 * M} ${n * S + 2 * M}`, class: 'board' }, root);
-    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens, onChange: (edit) => { draw(); if (edit) api.changed(); } });
-    PZ.keypad(api.pad, PZ.digitKeys(n), (v) => entry.put(v));
+    const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
+    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens, board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
     const colors = tint(p);
-    svg.addEventListener('pointerdown', (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
-      const c = Math.floor((pt.x - M) / S), r = Math.floor((pt.y - M) / S);
-      if (r >= 0 && r < n && c >= 0 && c < n) entry.select(r, c);
-    });
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, entry.vals);
       const sel = entry.sel, sv = sel ? entry.vals[sel[0]][sel[1]] : 0;
       for (let r = 0; r < n; r++)
@@ -180,12 +149,7 @@
           const v = entry.vals[r][c];
           if (v) PZ.el('text', { x: M + c * S + S / 2, y: M + r * S + S / 2, class: 'num' + (entry.fixed(r, c) ? ' given' : ' user') + (ev.bad[r][c] ? ' err' : '') }, svg, v);
         }
-      for (let r = 0; r < n; r++)
-        for (let c = 0; c < n; c++) {
-          const x = M + c * S, y = M + r * S;
-          if (c < n - 1 && p.region[r][c] !== p.region[r][c + 1]) PZ.el('line', { x1: x + S, y1: y, x2: x + S, y2: y + S, class: 'qwall' }, svg);
-          if (r < n - 1 && p.region[r][c] !== p.region[r + 1][c]) PZ.el('line', { x1: x, y1: y + S, x2: x + S, y2: y + S, class: 'qwall' }, svg);
-        }
+      PZ.regionWalls(svg, p.region, S, M);
       PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
     }
     draw();

@@ -163,38 +163,17 @@
     const { h, w } = p, S = 10, CS = 5.2;
     const maxR = Math.max(1, ...p.rows.map((x) => x.length)), maxC = Math.max(1, ...p.cols.map((x) => x.length));
     const OX = maxR * CS + 2, OY = maxC * CS + 2;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${OX + w * S + 1} ${OY + h * S + 1}`, class: 'board wide' }, root);
+    const board = PZ.board(root, { rows: h, cols: w, cell: S, left: OX, top: OY, right: 1, bottom: 1, cls: 'board wide' }), { svg } = board;
     // 값: 0 빈칸, 1 칠함, 2 ×표
     let g = new Array(h * w).fill(0);
-    let paint = null;
-    const cellAt = (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
-      const c = Math.floor((pt.x - OX) / S), r = Math.floor((pt.y - OY) / S);
-      return r >= 0 && r < h && c >= 0 && c < w ? [r, c] : null;
-    };
-    svg.addEventListener('pointerdown', (ev) => {
-      const c = cellAt(ev);
-      if (!c) return;
-      ev.preventDefault();
-      const k = c[0] * w + c[1];
-      g[k] = (g[k] + 1) % 3; // 빈칸 → 칠함 → × → 빈칸
-      paint = { v: g[k], last: c };
-      svg.setPointerCapture(ev.pointerId);
-      draw();
+    let paint = 0;
+    PZ.dragCells(board, {
+      down: ([r, c]) => { paint = g[r * w + c] = (g[r * w + c] + 1) % 3; draw(); }, // 빈칸 → 칠함 → × → 빈칸
+      over: ([r, c]) => { g[r * w + c] = paint; draw(); },
+      up: () => api.changed(),
     });
-    svg.addEventListener('pointermove', (ev) => {
-      if (!paint) return;
-      const c = cellAt(ev);
-      if (!c || c.join() === paint.last.join()) return;
-      for (const [a, b] of PZ.cellsBetween(paint.last, c)) g[a * w + b] = paint.v;
-      paint.last = c;
-      draw();
-    });
-    const end = () => { if (paint) { paint = null; api.changed(); } };
-    svg.addEventListener('pointerup', end);
-    svg.addEventListener('pointercancel', end);
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, g);
       p.rows.forEach((cl, i) => {
         const nums = cl.length ? cl : [0];

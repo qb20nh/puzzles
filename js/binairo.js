@@ -90,15 +90,7 @@
     search({ n, givens: PZ.grid(n, n, 0) }, 1, 1e6, r, out);
     const givens = PZ.range(n).map((i) => out.slice(i * n, i * n + n));
     const p = { n, givens };
-    const minKeep = Math.ceil(n * n * keep);
-    let left = n * n;
-    for (const c of PZ.shuffle(r, PZ.range(n * n))) {
-      if (left <= minKeep) break;
-      const i = (c / n) | 0, j = c % n, old = givens[i][j];
-      givens[i][j] = 0;
-      if (solveCount(p, 2, 2e4) === 1) left--;
-      else givens[i][j] = old;
-    }
+    PZ.removeGridClues(r, givens, () => solveCount(p, 2, 2e4) === 1, keep);
     return p;
   }
 
@@ -133,37 +125,20 @@
 
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${n * S + 2 * M} ${n * S + 2 * M}`, class: 'board' }, root);
+    const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let g = p.givens.map((r) => r.slice());
-    let paint = null; // 끌면서 같은 색으로 칠하기
-    const cellAt = (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
-      const c = Math.floor((pt.x - M) / S), r = Math.floor((pt.y - M) / S);
-      return r >= 0 && r < n && c >= 0 && c < n ? [r, c] : null;
-    };
-    svg.addEventListener('pointerdown', (ev) => {
-      const c = cellAt(ev);
-      if (!c || p.givens[c[0]][c[1]]) return;
-      ev.preventDefault();
-      const v = (g[c[0]][c[1]] + 1) % 3; // 빈칸 → 해 → 바다 → 빈칸
-      g[c[0]][c[1]] = v;
-      paint = { v, last: c };
-      svg.setPointerCapture(ev.pointerId);
-      draw();
+    let paint = 0; // 끌면서 같은 색으로 칠하기
+    PZ.dragCells(board, {
+      down: ([r, c]) => {
+        if (p.givens[r][c]) return false;
+        paint = g[r][c] = (g[r][c] + 1) % 3; // 빈칸 → 해 → 바다 → 빈칸
+        draw();
+      },
+      over: ([r, c]) => { if (!p.givens[r][c]) { g[r][c] = paint; draw(); } },
+      up: () => api.changed(),
     });
-    svg.addEventListener('pointermove', (ev) => {
-      if (!paint) return;
-      const c = cellAt(ev);
-      if (!c || c.join() === paint.last.join()) return;
-      for (const [a, b] of PZ.cellsBetween(paint.last, c)) if (!p.givens[a][b]) g[a][b] = paint.v;
-      paint.last = c;
-      draw();
-    });
-    const end = () => { if (paint) { paint = null; api.changed(); } };
-    svg.addEventListener('pointerup', end);
-    svg.addEventListener('pointercancel', end);
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, g);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {

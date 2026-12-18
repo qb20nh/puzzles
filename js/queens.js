@@ -64,22 +64,6 @@
     return region;
   }
 
-  // 구역이 끊기지 않는지
-  function connectedRegion(region, n, id) {
-    const cells = [];
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (region[i][j] === id) cells.push([i, j]);
-    if (!cells.length) return false;
-    const seen = new Set([cells[0].join()]), st = [cells[0]];
-    while (st.length) {
-      const [y, x] = st.pop();
-      for (const [dy, dx] of PZ.DIRS) {
-        const a = y + dy, b = x + dx, k = a + ',' + b;
-        if (a >= 0 && a < n && b >= 0 && b < n && region[a][b] === id && !seen.has(k)) { seen.add(k); st.push([a, b]); }
-      }
-    }
-    return seen.size === cells.length;
-  }
-
   // 다른 답이 나오면, 그 답의 왕관 칸 하나를 옆 구역에 넘겨 그 답을 막는다
   function generate(diff, r) {
     const { n } = DIFF[diff];
@@ -100,7 +84,7 @@
           const nbr = PZ.shuffle(r, PZ.DIRS.map(([dy, dx]) => [y + dy, x + dx]).filter(([a, b]) => a >= 0 && a < n && b >= 0 && b < n && region[a][b] !== old));
           for (const [a, b] of nbr) {
             region[y][x] = region[a][b];
-            if (connectedRegion(region, n, old)) { moved = true; break; }
+            if (PZ.connected(n, n, (i, j) => region[i][j] === old)) { moved = true; break; }
             region[y][x] = old;
           }
           if (moved) break;
@@ -132,40 +116,25 @@
 
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${n * S + 2 * M} ${n * S + 2 * M}`, class: 'board' }, root);
+    const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let g = PZ.grid(n, n, 0);
     let drag = null; // 빈칸에서 끌면 × 표시를 이어서
-    const cellAt = (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
-      const c = Math.floor((pt.x - M) / S), r = Math.floor((pt.y - M) / S);
-      return r >= 0 && r < n && c >= 0 && c < n ? [r, c] : null;
-    };
-    svg.addEventListener('pointerdown', (ev) => {
-      const c = cellAt(ev);
-      if (!c) return;
-      ev.preventDefault();
-      drag = { start: c, last: c, moved: false, mark: g[c[0]][c[1]] === 0 ? 1 : g[c[0]][c[1]] === 1 ? 0 : -1 };
-      svg.setPointerCapture(ev.pointerId);
+    PZ.dragCells(board, {
+      down: ([r, c]) => { drag = { start: [r, c], painted: false, mark: g[r][c] === 0 ? 1 : g[r][c] === 1 ? 0 : -1 }; },
+      over: ([r, c]) => {
+        if (drag.mark < 0) return;
+        if (!drag.painted) { drag.painted = true; const [a, b] = drag.start; if (g[a][b] !== 2) g[a][b] = drag.mark; }
+        if (g[r][c] !== 2) g[r][c] = drag.mark;
+        draw();
+      },
+      up: (_moved, cancelled) => {
+        if (!drag.painted && !cancelled) { const [a, b] = drag.start; g[a][b] = (g[a][b] + 1) % 3; } // 빈칸 → × → 왕관 → 빈칸
+        draw();
+        api.changed();
+      },
     });
-    svg.addEventListener('pointermove', (ev) => {
-      if (!drag || drag.mark < 0) return;
-      const c = cellAt(ev);
-      if (!c || c.join() === drag.last.join()) return;
-      if (!drag.moved) { drag.moved = true; const [a, b] = drag.start; if (g[a][b] !== 2) g[a][b] = drag.mark; }
-      for (const [a, b] of PZ.cellsBetween(drag.last, c)) if (g[a][b] !== 2) g[a][b] = drag.mark;
-      drag.last = c;
-      draw();
-    });
-    svg.addEventListener('pointerup', () => {
-      if (!drag) return;
-      if (!drag.moved) { const [a, b] = drag.start; g[a][b] = (g[a][b] + 1) % 3; } // 빈칸 → × → 왕관 → 빈칸
-      drag = null;
-      draw();
-      api.changed();
-    });
-    svg.addEventListener('pointercancel', () => { drag = null; draw(); });
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, g);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
@@ -173,12 +142,7 @@
           PZ.el('rect', { x, y, width: S, height: S, class: 'qcell', style: `fill:${REGION_COLORS[p.region[r][c] % REGION_COLORS.length]}` }, svg);
         }
       // 구역 경계는 굵게
-      for (let r = 0; r < n; r++)
-        for (let c = 0; c < n; c++) {
-          const x = M + c * S, y = M + r * S;
-          if (c < n - 1 && p.region[r][c] !== p.region[r][c + 1]) PZ.el('line', { x1: x + S, y1: y, x2: x + S, y2: y + S, class: 'qwall' }, svg);
-          if (r < n - 1 && p.region[r][c] !== p.region[r + 1][c]) PZ.el('line', { x1: x, y1: y + S, x2: x + S, y2: y + S, class: 'qwall' }, svg);
-        }
+      PZ.regionWalls(svg, p.region, S, M);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const cx = M + c * S + S / 2, cy = M + r * S + S / 2;

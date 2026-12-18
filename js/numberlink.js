@@ -166,7 +166,7 @@
 
   function mount(root, p, api) {
     const { h, w } = p, S = 10, M = 1, K = p.pairs.length;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${w * S + 2 * M} ${h * S + 2 * M}`, class: 'board' }, root);
+    const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
     const endOf = new Map();
     p.pairs.forEach(([a, b, c, d], k) => { endOf.set(a * w + b, k); endOf.set(c * w + d, k); });
     const otherEnd = (k, c) => { const [a, b, c2, d] = p.pairs[k]; return c === a * w + b ? c2 * w + d : a * w + b; };
@@ -174,11 +174,7 @@
     let drag = null; // { k }
     const ownerOf = (c) => paths.findIndex((pt) => pt.includes(c));
     const complete = (k) => { const pt = paths[k]; return pt.length >= 2 && endOf.get(pt[pt.length - 1]) === k && pt[pt.length - 1] !== pt[0]; };
-    const cellAt = (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
-      const c = Math.floor((pt.x - M) / S), r = Math.floor((pt.y - M) / S);
-      return r >= 0 && r < h && c >= 0 && c < w ? r * w + c : -1;
-    };
+    const cellAt = (ev) => { const at = board.cellAt(ev); return at ? at[0] * w + at[1] : -1; };
     const adj = (a, b) => Math.abs(((a / w) | 0) - ((b / w) | 0)) + Math.abs((a % w) - (b % w)) === 1;
 
     svg.addEventListener('pointerdown', (ev) => {
@@ -245,7 +241,7 @@
 
     const center = (c) => [M + (c % w) * S + S / 2, M + ((c / w) | 0) * S + S / 2];
     function draw() {
-      svg.textContent = '';
+      board.clear();
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {
           const k = ownerOf(r * w + c);

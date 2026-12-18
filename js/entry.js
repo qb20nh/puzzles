@@ -1,10 +1,11 @@
-// 숫자를 써넣는 퍼즐(빌딩·부등호·1부터 N까지)이 함께 쓰는 입력 상태
+// 숫자를 써넣는 퍼즐(빌딩·부등호·1부터 N까지·조각 스도쿠·가쿠로)이 함께 쓰는 입력 상태
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
   const PZ = G.PZ;
 
   // givens: h×w (0 = 빈칸). max: 넣을 수 있는 가장 큰 수. blocked(r,c): 고를 수 없는 칸 (가쿠로의 검은 칸)
-  PZ.makeEntry = ({ h, w, max, givens, onChange, blocked = () => false }) => {
+  // board(PZ.board)를 주면 칸을 눌러 고르고, pad를 주면 숫자판을 붙인다.
+  PZ.makeEntry = ({ h, w, max, givens, onChange, blocked = () => false, board, pad }) => {
     const multi = max > 9;
     const st = {
       vals: givens.map((r) => r.slice()),
@@ -68,6 +69,8 @@
         return true;
       },
     };
+    if (board) board.svg.addEventListener('pointerdown', (ev) => { const c = board.cellAt(ev); if (c) st.select(c[0], c[1]); });
+    if (pad) PZ.keypad(pad, PZ.digitKeys(max), (v) => st.put(v));
     return st;
   };
 

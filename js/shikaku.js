@@ -136,21 +136,15 @@
 
   function mount(root, p, api) {
     const { h, w } = p, S = 10, M = 1;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${w * S + 2 * M} ${h * S + 2 * M}`, class: 'board' }, root);
+    const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
     let rects = [];
     let drag = null;
-    const cellAt = (ev, clamp) => {
-      const pt = PZ.svgPoint(svg, ev);
-      let c = Math.floor((pt.x - M) / S), r = Math.floor((pt.y - M) / S);
-      if (clamp) { c = Math.max(0, Math.min(w - 1, c)); r = Math.max(0, Math.min(h - 1, r)); }
-      return r >= 0 && r < h && c >= 0 && c < w ? [r, c] : null;
-    };
     const rectOf = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]) + 1, Math.abs(a[1] - b[1]) + 1];
     const hit = ([y, x]) => rects.findIndex(([t, l, rh, rw]) => y >= t && y < t + rh && x >= l && x < l + rw);
     const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 
     svg.addEventListener('pointerdown', (ev) => {
-      const c = cellAt(ev);
+      const c = board.cellAt(ev);
       if (!c) return;
       ev.preventDefault();
       drag = { a: c, b: c, moved: false };
@@ -159,7 +153,7 @@
     });
     svg.addEventListener('pointermove', (ev) => {
       if (!drag) return;
-      const c = cellAt(ev, true);
+      const c = board.cellAt(ev, true);
       if (c[0] !== drag.b[0] || c[1] !== drag.b[1]) { drag.b = c; drag.moved = true; draw(); }
     });
     const end = () => {
@@ -180,7 +174,7 @@
     svg.addEventListener('pointercancel', () => { drag = null; draw(); });
 
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, rects);
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'cell' }, svg);

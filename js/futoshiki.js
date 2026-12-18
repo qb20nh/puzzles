@@ -56,16 +56,13 @@
     // 주어진 수를 먼저 빼고, 그다음 부등호를 뺀다 (부등호 위주의 문제가 되도록)
     PZ.shuffle(r, items);
     items.sort((a, b) => (a[0] === 'g' ? 0 : 1) - (b[0] === 'g' ? 0 : 1));
-    const maxRemove = Math.floor(items.length * (1 - keep));
-    let removed = 0;
-    for (const [t, i, j] of items) {
-      if (removed >= maxRemove) break;
-      const key = t === 'g' ? 'givens' : t;
-      const old = p[key][i][j];
-      p[key][i][j] = 0;
-      if (solveCount(p, 2, 2e5) === 1) removed++;
-      else p[key][i][j] = old;
-    }
+    const cellOf = ([t, i, j]) => [p[t === 'g' ? 'givens' : t], i, j];
+    PZ.removeClues(items, {
+      get: (it) => { const [g, i, j] = cellOf(it); return g[i][j]; },
+      set: (it, v) => { const [g, i, j] = cellOf(it); g[i][j] = v; },
+      unique: () => solveCount(p, 2, 2e5) === 1,
+      limit: Math.floor(items.length * (1 - keep)),
+    });
     return p;
   }
 
@@ -91,17 +88,10 @@
 
   function mount(root, p, api) {
     const n = p.n, S = 10, GAP = 5, STEP = S + GAP, M = 2;
-    const W = n * STEP - GAP + 2 * M;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${W} ${W}`, class: 'board' }, root);
-    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens, onChange: (edit) => { draw(); if (edit) api.changed(); } });
-    PZ.keypad(api.pad, PZ.digitKeys(n), (v) => entry.put(v));
-    svg.addEventListener('pointerdown', (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
-      const c = Math.round((pt.x - M - S / 2) / STEP), r = Math.round((pt.y - M - S / 2) / STEP);
-      if (r >= 0 && r < n && c >= 0 && c < n) entry.select(r, c);
-    });
+    const board = PZ.board(root, { rows: n, cols: n, cell: S, gap: GAP, pad: M }), { svg } = board;
+    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens, board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, entry.vals);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {

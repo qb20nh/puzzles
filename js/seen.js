@@ -91,15 +91,7 @@
       return sol[c] === 2 ? -1 : sight(sol, n, i, j).reduce((a, d) => a + d.run, 0);
     }));
     const p = { n, cells };
-    const minKeep = Math.ceil(n * n * keep);
-    let left = n * n;
-    for (const c of PZ.shuffle(r, PZ.range(n * n))) {
-      if (left <= minKeep) break;
-      const i = (c / n) | 0, j = c % n, old = cells[i][j];
-      cells[i][j] = 0;
-      if (solveCount(p, 2, 2e4) === 1) left--;
-      else cells[i][j] = old;
-    }
+    PZ.removeGridClues(r, cells, () => solveCount(p, 2, 2e4) === 1, keep);
     return p;
   }
 
@@ -119,37 +111,22 @@
 
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${n * S + 2 * M} ${n * S + 2 * M}`, class: 'board' }, root);
+    const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let g = start(p);
     const fixed = (c) => p.cells[(c / n) | 0][c % n] !== 0;
-    let paint = null;
-    const cellAt = (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
-      const c = Math.floor((pt.x - M) / S), r = Math.floor((pt.y - M) / S);
-      return r >= 0 && r < n && c >= 0 && c < n ? r * n + c : -1;
-    };
-    svg.addEventListener('pointerdown', (ev) => {
-      const c = cellAt(ev);
-      if (c < 0 || fixed(c)) return;
-      ev.preventDefault();
-      g[c] = (g[c] + 1) % 3; // 빈칸 → 파랑 → 벽 → 빈칸
-      paint = { v: g[c], last: c };
-      svg.setPointerCapture(ev.pointerId);
-      draw();
+    let paint = 0;
+    PZ.dragCells(board, {
+      down: ([r, c]) => {
+        const k = r * n + c;
+        if (fixed(k)) return false;
+        paint = g[k] = (g[k] + 1) % 3; // 빈칸 → 파랑 → 벽 → 빈칸
+        draw();
+      },
+      over: ([r, c]) => { if (!fixed(r * n + c)) { g[r * n + c] = paint; draw(); } },
+      up: () => api.changed(),
     });
-    svg.addEventListener('pointermove', (ev) => {
-      if (!paint) return;
-      const c = cellAt(ev);
-      if (c < 0 || c === paint.last) return;
-      for (const [a, b] of PZ.cellsBetween([(paint.last / n) | 0, paint.last % n], [(c / n) | 0, c % n])) if (!fixed(a * n + b)) g[a * n + b] = paint.v;
-      paint.last = c;
-      draw();
-    });
-    const end = () => { if (paint) { paint = null; api.changed(); } };
-    svg.addEventListener('pointerup', end);
-    svg.addEventListener('pointercancel', end);
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, g);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {

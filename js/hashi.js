@@ -149,7 +149,7 @@
 
   function mount(root, p, api) {
     const { h, w } = p, S = 10, M = 1;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${w * S + 2 * M} ${h * S + 2 * M}`, class: 'board' }, root);
+    const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
     const gph = graph(p);
     let val = gph.edges.map(() => 0);
     let sel = -1, drag = null;
@@ -174,7 +174,7 @@
       api.changed();
     };
     svg.addEventListener('pointerdown', (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
+      const pt = board.point(ev);
       const i = islandAt(pt);
       if (i < 0) { sel = -1; draw(); return; }
       ev.preventDefault();
@@ -183,13 +183,13 @@
     });
     svg.addEventListener('pointermove', (ev) => {
       if (!drag) return;
-      const pt = PZ.svgPoint(svg, ev);
+      const pt = board.point(ev);
       drag.mx = pt.x; drag.my = pt.y;
       draw();
     });
     svg.addEventListener('pointerup', (ev) => {
       if (!drag) return;
-      const pt = PZ.svgPoint(svg, ev);
+      const pt = board.point(ev);
       const { i } = drag;
       drag = null;
       const [r, c] = p.islands[i];
@@ -216,7 +216,7 @@
     svg.addEventListener('pointercancel', () => { drag = null; draw(); });
 
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, gph, val);
       for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) PZ.el('circle', { cx: cx(c), cy: cy(r), r: 0.6, class: 'dot' }, svg);
       gph.edges.forEach((e, i) => {

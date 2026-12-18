@@ -59,8 +59,7 @@
         if (val[r][c]) continue;
         let m = 0x3fe;
         for (const i of cellRuns[r][c]) m &= allowed(i);
-        let k = 0;
-        for (let x = m; x; x &= x - 1) k++;
+        const k = PZ.popcount(m);
         if (k < bestN) { bestN = k; best = [r, c]; bestMask = m; if (k <= 1) break; }
       }
       if (!bestN) return false;
@@ -105,18 +104,10 @@
   // 길이 1 묶음이 없고, 흰 칸이 충분하며 모두 이어져 있는지
   function layoutOk(white, n) {
     if (findRuns(white, n, n).some((ru) => ru.cells.length < 2 || ru.cells.length > 9)) return false;
-    const all = [];
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (white[i][j]) all.push([i, j]);
-    if (all.length < (n - 1) * (n - 1) * 0.5) return false;
-    const seen = new Set([all[0].join()]), st = [all[0]];
-    while (st.length) {
-      const [y, x] = st.pop();
-      for (const [dy, dx] of PZ.DIRS) {
-        const a = y + dy, b = x + dx;
-        if (a >= 0 && a < n && b >= 0 && b < n && white[a][b] && !seen.has(a + ',' + b)) { seen.add(a + ',' + b); st.push([a, b]); }
-      }
-    }
-    return seen.size === all.length;
+    let whites = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (white[i][j]) whites++;
+    if (whites < (n - 1) * (n - 1) * 0.5) return false;
+    return PZ.connected(n, n, (a, b) => white[a][b]);
   }
 
   function generate(diff, r) {
@@ -200,18 +191,12 @@
 
   function mount(root, p, api) {
     const { h, w } = p, S = 10, M = 1;
-    const svg = PZ.el('svg', { viewBox: `0 0 ${w * S + 2 * M} ${h * S + 2 * M}`, class: 'board' }, root);
-    const entry = PZ.makeEntry({ h, w, max: 9, givens: PZ.grid(h, w, 0), blocked: (r, c) => !p.white[r][c], onChange: (edit) => { draw(); if (edit) api.changed(); } });
-    PZ.keypad(api.pad, PZ.digitKeys(9), (v) => entry.put(v));
-    svg.addEventListener('pointerdown', (ev) => {
-      const pt = PZ.svgPoint(svg, ev);
-      const c = Math.floor((pt.x - M) / S), r = Math.floor((pt.y - M) / S);
-      if (r >= 0 && r < h && c >= 0 && c < w) entry.select(r, c);
-    });
+    const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
+    const entry = PZ.makeEntry({ h, w, max: 9, givens: PZ.grid(h, w, 0), blocked: (r, c) => !p.white[r][c], board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
     const clueAt = {};
     p.runs.forEach((ru, i) => { const k = ru.clue.join(); (clueAt[k] = clueAt[k] || {})[ru.dir] = i; });
     function draw() {
-      svg.textContent = '';
+      board.clear();
       const ev = evaluate(p, entry.vals);
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {

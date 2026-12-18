@@ -1,0 +1,419 @@
+// 마슈 (진주 고리)
+// 문제: { h, w, pearls: h×w (0 없음, 1 흰 진주, 2 검은 진주) }
+// 선은 이웃한 칸 중심끼리 잇는 변(edge)들. 변 번호: 가로 변 r*(w-1)+c, 세로 변 H + r*w + c
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const PZ = G.PZ;
+
+  // 칸 (r,c)에서 방향 d(0 위, 1 오른쪽, 2 아래, 3 왼쪽)로 나가는 변 번호. 없으면 -1
+  function edges(h, w) {
+    const H = h * (w - 1), E = H + (h - 1) * w;
+    const at = (r, c, d) => {
+      if (d === 0) return r > 0 ? H + (r - 1) * w + c : -1;
+      if (d === 2) return r < h - 1 ? H + r * w + c : -1;
+      if (d === 3) return c > 0 ? r * (w - 1) + c - 1 : -1;
+      return c < w - 1 ? r * (w - 1) + c : -1;
+    };
+    const ends = (id) => (id < H ? [[(id / (w - 1)) | 0, id % (w - 1)], [(id / (w - 1)) | 0, (id % (w - 1)) + 1]] : [[((id - H) / w) | 0, (id - H) % w], [(((id - H) / w) | 0) + 1, (id - H) % w]]);
+    const step = (r, c, d) => [r + PZ.DIRS[d][0], c + PZ.DIRS[d][1]];
+    return { E, at, ends, step };
+  }
+
+  // on(id)인 변들로 칸마다 차수, 고리 하나로 닫혔는지
+  function loopInfo(h, w, ed, on) {
+    const deg = PZ.grid(h, w, 0);
+    let total = 0;
+    for (let id = 0; id < ed.E; id++) if (on(id)) { total++; for (const [r, c] of ed.ends(id)) deg[r][c]++; }
+    // 아무 선의 한쪽 끝에서 따라가 본다
+    let start = null;
+    for (let r = 0; r < h && !start; r++) for (let c = 0; c < w; c++) if (deg[r][c]) { start = [r, c]; break; }
+    let closed = false, length = 0;
+    if (start && deg[start[0]][start[1]] === 2) {
+      let [r, c] = start, from = -1;
+      for (;;) {
+        const d = [0, 1, 2, 3].find((d) => d !== from && ed.at(r, c, d) >= 0 && on(ed.at(r, c, d)));
+        if (d === undefined || deg[r][c] !== 2) break;
+        [r, c] = ed.step(r, c, d);
+        from = (d + 2) % 4;
+        length++;
+        if (r === start[0] && c === start[1]) { closed = true; break; }
+        if (length > total) break;
+      }
+    }
+    return { deg, total, closed, single: closed && length === total };
+  }
+
+  // 칸에서 지나는 두 변이 곧은지 (위아래 또는 좌우)
+  const straight = (ed, on, r, c) => {
+    const u = on(ed.at(r, c, 0)), d = on(ed.at(r, c, 2)), l = on(ed.at(r, c, 3)), rt = on(ed.at(r, c, 1));
+    return (u && d) || (l && rt);
+  };
+
+  // ---------- 풀이기 ----------
+  // e[id]: 0 모름, 1 있음, 2 없음
+  function makeSolver(p) {
+    const { h, w, pearls } = p, ed = edges(h, w);
+    const cells = [];
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) cells.push([r, c, PZ.range(4).map((d) => ed.at(r, c, d))]);
+    const pearlCount = pearls.flat().filter(Boolean).length;
+
+    function propagate(e) {
+      let ok = true, changed = true;
+      const set = (id, v) => {
+        if (id < 0) { if (v === 1) ok = false; return; }
+        if (e[id] === 0) { e[id] = v; changed = true; } else if (e[id] !== v) ok = false;
+      };
+      const val = (id) => (id < 0 ? 2 : e[id]);
+      while (changed && ok) {
+        changed = false;
+        for (const [r, c, es] of cells) {
+          let on = 0, unk = 0;
+          for (const id of es) { const v = val(id); if (v === 1) on++; else if (v === 0) unk++; }
+          const kind = pearls[r][c];
+          if (on > 2 || (on === 1 && unk === 0)) return false;
+          if (on === 2) { for (const id of es) if (val(id) === 0) set(id, 2); }
+          else if (on === 1 && unk === 1) { for (const id of es) if (val(id) === 0) set(id, 1); }
+          else if (on === 0) {
+            if (kind && unk < 2) return false;
+            if (kind && unk === 2) for (const id of es) if (val(id) === 0) set(id, 1);
+            if (!kind && unk === 1) for (const id of es) if (val(id) === 0) set(id, 2);
+          }
+          if (kind === 2) {
+            // 검은 진주: 여기서 꺾이고, 나가는 두 선은 한 칸 더 곧게 간다
+            for (let d = 0; d < 4; d++) {
+              const leg = es[d];
+              const [a, b] = ed.step(r, c, d);
+              const cont = leg >= 0 ? ed.at(a, b, d) : -1;
+              if (cont < 0 || val(cont) === 2) set(leg, 2);
+              if (val(leg) === 1) { set(es[(d + 2) % 4], 2); set(cont, 1); }
+              if (val(leg) === 2) set(es[(d + 2) % 4], 1);
+            }
+          } else if (kind === 1) {
+            // 흰 진주: 곧게 지나고, 양옆 칸 가운데 적어도 한 곳에서 꺾인다
+            for (let d = 0; d < 4; d++) {
+              const v = val(es[d]);
+              if (v === 1) { set(es[(d + 2) % 4], 1); set(es[(d + 1) % 4], 2); set(es[(d + 3) % 4], 2); }
+              if (v === 2) set(es[(d + 2) % 4], 2);
+            }
+            for (const axis of [1, 0]) {
+              if (val(es[axis]) !== 1) continue;
+              const [a1, b1] = ed.step(r, c, axis), [a2, b2] = ed.step(r, c, axis + 2);
+              const far1 = ed.at(a1, b1, axis), far2 = ed.at(a2, b2, axis + 2);
+              if (val(far1) === 1) set(far2, 2);
+              if (val(far2) === 1) set(far1, 2);
+            }
+          }
+          if (!ok) return false;
+        }
+      }
+      return ok;
+    }
+
+    // 선 조각의 두 끝을 바로 잇는 변은, 그것으로 전부가 끝나는 게 아니면 놓을 수 없다 (작은 고리 금지)
+    function noEarlyClose(e) {
+      const deg = new Int8Array(h * w);
+      let total = 0;
+      for (let id = 0; id < ed.E; id++) if (e[id] === 1) { total++; for (const [r, c] of ed.ends(id)) deg[r * w + c]++; }
+      const done = new Uint8Array(h * w);
+      let changed = false;
+      for (const [r0, c0, es0] of cells) {
+        if (deg[r0 * w + c0] !== 1 || done[r0 * w + c0]) continue;
+        // 끝에서 끝까지 따라간다
+        let r = r0, c = c0, es = es0, from = -1, len = 0, pearlsOn = pearls[r][c] ? 1 : 0;
+        for (;;) {
+          const d = [0, 1, 2, 3].find((d) => d !== from && es[d] >= 0 && e[es[d]] === 1);
+          if (d === undefined) break;
+          [r, c] = ed.step(r, c, d);
+          es = cells[r * w + c][2];
+          from = (d + 2) % 4;
+          len++;
+          if (pearls[r][c]) pearlsOn++;
+        }
+        done[r * w + c] = 1;
+        const dr = r - r0, dc = c - c0;
+        const d = PZ.DIRS.findIndex(([y, x]) => y === dr && x === dc);
+        if (d < 0) continue;
+        const id = es0[d];
+        if (id < 0 || e[id] !== 0) continue;
+        if (len + 1 > 2 && len === total && pearlsOn === pearlCount) continue; // 닫으면 끝: 허용
+        e[id] = 2;
+        changed = true;
+      }
+      return changed;
+    }
+
+    function count(limit, budget, sols) {
+      let found = 0, nodes = 0;
+      const rec = (e) => {
+        if (++nodes > budget) return true;
+        if (!propagate(e)) return false;
+        while (noEarlyClose(e)) if (!propagate(e)) return false;
+        const info = loopInfo(h, w, ed, (id) => id >= 0 && e[id] === 1);
+        if (info.closed) {
+          // 고리가 닫혔으면 다른 선이 없고 진주가 모두 고리 위에 있어야 한다
+          if (!info.single) return false;
+          let onPearls = 0;
+          for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (pearls[r][c] && info.deg[r][c] === 2) onPearls++;
+          if (onPearls !== pearlCount) return false;
+          const f = e.map((v) => (v === 0 ? 2 : v));
+          if (!propagate(f)) return false;
+          if (sols) sols.push(Uint8Array.from(f, (v) => (v === 1 ? 1 : 0)));
+          found++;
+          return found >= limit;
+        }
+        // 선 끝(차수 1)에 붙은 모르는 변부터, 없으면 진주 옆, 없으면 아무 변
+        let pick = -1;
+        for (const [r, c, es] of cells) {
+          if (info.deg[r][c] !== 1) continue;
+          pick = es.find((id) => id >= 0 && e[id] === 0);
+          if (pick !== undefined && pick >= 0) break;
+          pick = -1;
+        }
+        if (pick < 0) for (const [r, c, es] of cells) if (pearls[r][c]) { const k = es.find((id) => id >= 0 && e[id] === 0); if (k !== undefined) { pick = k; break; } }
+        if (pick < 0) pick = e.indexOf(0);
+        if (pick < 0) return false;
+        for (const v of [1, 2]) {
+          const f = e.slice();
+          f[pick] = v;
+          if (rec(f)) return true;
+        }
+        return false;
+      };
+      rec(new Int8Array(ed.E));
+      return nodes > budget ? -1 : found;
+    }
+    // 찍지 않고 추론만으로 정해지지 않는 변의 수 (모순이면 -1)
+    function undecided() {
+      const e = new Int8Array(ed.E);
+      if (!propagate(e)) return -1;
+      while (noEarlyClose(e)) if (!propagate(e)) return -1;
+      let k = 0;
+      for (const v of e) if (!v) k++;
+      return k;
+    }
+    return { count, undecided };
+  }
+  const solveCount = (p, limit = 2, budget = 3e4, sols) => makeSolver(p).count(limit, budget, sols);
+
+  // ---------- 생성기 ----------
+  // 칸 중심을 꼭짓점으로 보면, 그 사이 (h-1)×(w-1)개의 네모를 이어 붙인 덩어리의 둘레가 고리가 된다.
+  // 덩어리가 이어져 있고, 구멍이 없고, 대각선으로만 닿는 곳이 없으면 둘레는 하나의 단순한 고리다.
+  function shapeOk(F) {
+    const fh = F.length, fw = F[0].length;
+    const inF = (i, j) => i >= 0 && i < fh && j >= 0 && j < fw && F[i][j] === 1;
+    for (let i = -1; i < fh; i++)
+      for (let j = -1; j < fw; j++) {
+        const a = inF(i, j), b = inF(i, j + 1), c = inF(i + 1, j), d = inF(i + 1, j + 1);
+        if ((a && d && !b && !c) || (b && c && !a && !d)) return false;
+      }
+    if (!PZ.connected(fh, fw, (i, j) => F[i][j] === 1)) return false;
+    // 빈 네모는 모두 바깥과 이어져야 한다 (구멍 없음): 판 둘레에 빈 테두리를 붙여 확인
+    return PZ.connected(fh + 2, fw + 2, (i, j) => !inF(i - 1, j - 1));
+  }
+
+  function loopOf(F, h, w) {
+    const fh = h - 1, fw = w - 1, ed = edges(h, w), on = new Uint8Array(ed.E);
+    const inF = (i, j) => i >= 0 && i < fh && j >= 0 && j < fw && F[i][j] === 1;
+    for (let i = 0; i < fh; i++)
+      for (let j = 0; j < fw; j++) {
+        if (!F[i][j]) continue;
+        if (!inF(i - 1, j)) on[ed.at(i, j, 1)] = 1;
+        if (!inF(i + 1, j)) on[ed.at(i + 1, j, 1)] = 1;
+        if (!inF(i, j - 1)) on[ed.at(i, j, 2)] = 1;
+        if (!inF(i, j + 1)) on[ed.at(i, j + 1, 2)] = 1;
+      }
+    return on;
+  }
+
+  // 가지처럼 뻗는 덩어리: 몇 군데를 뽑아 이미 채운 이웃이 가장 적은 곳에 붙인다 (고리가 많이 꺾이게)
+  function growShape(fh, fw, r, frac) {
+    const F = PZ.grid(fh, fw, 0);
+    F[PZ.randInt(r, fh)][PZ.randInt(r, fw)] = 1;
+    const nbrs = (i, j) => PZ.DIRS.filter(([di, dj]) => F[i + di] && F[i + di][j + dj] === 1).length;
+    let size = 1;
+    const target = Math.round(fh * fw * frac);
+    for (let t = 0; t < fh * fw * 40 && size < target; t++) {
+      let i = -1, j = -1, best = 9;
+      for (let k = 0; k < 6; k++) {
+        const a = PZ.randInt(r, fh), b = PZ.randInt(r, fw), m = nbrs(a, b);
+        if (!F[a][b] && m > 0 && m < best) { i = a; j = b; best = m; }
+      }
+      if (i < 0) continue;
+      F[i][j] = 1;
+      if (shapeOk(F)) size++;
+      else F[i][j] = 0;
+    }
+    return F;
+  }
+
+  // 둘레의 네모 하나를 넣거나 빼 본다 (고리가 단순한 채로)
+  function nudge(F, r) {
+    const fh = F.length, fw = F[0].length;
+    for (let t = 0; t < 50; t++) {
+      const i = PZ.randInt(r, fh), j = PZ.randInt(r, fw);
+      const edge = PZ.DIRS.some(([di, dj]) => (F[i + di] ? F[i + di][j + dj] : 0) !== F[i][j]);
+      if (!edge) continue;
+      const G2 = F.map((row) => row.slice());
+      G2[i][j] ^= 1;
+      if (shapeOk(G2)) return G2;
+    }
+    return null;
+  }
+
+  // 고리에서 진주가 될 수 있는 칸을 모두 찾는다
+  function pearlsFor(h, w, on) {
+    const ed = edges(h, w), isOn = (id) => id >= 0 && on[id] === 1;
+    const deg = loopInfo(h, w, ed, isOn).deg;
+    const turns = (r, c) => deg[r][c] === 2 && !straight(ed, isOn, r, c);
+    const pearls = PZ.grid(h, w, 0);
+    for (let r = 0; r < h; r++)
+      for (let c = 0; c < w; c++) {
+        if (deg[r][c] !== 2) continue;
+        if (turns(r, c)) {
+          const legsStraight = [0, 1, 2, 3].filter((d) => isOn(ed.at(r, c, d))).every((d) => { const [a, b] = ed.step(r, c, d); return isOn(ed.at(a, b, d)); });
+          if (legsStraight) pearls[r][c] = 2;
+        } else {
+          const axis = isOn(ed.at(r, c, 1)) ? 1 : 0;
+          const [a1, b1] = ed.step(r, c, axis), [a2, b2] = ed.step(r, c, axis + 2);
+          if (turns(a1, b1) || turns(a2, b2)) pearls[r][c] = 1;
+        }
+      }
+    return pearls;
+  }
+
+  const DIFF = { easy: { n: 6, keep: 0.6 }, normal: { n: 8, keep: 0.3 }, hard: { n: 10, keep: 0 } };
+
+  function generate(diff, r) {
+    const { n, keep } = DIFF[diff];
+    const puzzleOf = (F) => ({ h: n, w: n, pearls: pearlsFor(n, n, loopOf(F, n, n)) });
+    // 추론만으로 정해지지 않는 변이 줄어들도록 고리를 조금씩 바꾼다. 적어지면 답이 하나인지 본다
+    const score = (F) => makeSolver(puzzleOf(F)).undecided();
+    for (;;) {
+      let F = growShape(n - 1, n - 1, r, 0.4 + r() * 0.2), sc = score(F), unique = false;
+      for (let step = 0; step < 600 && !unique; step++) {
+        if (sc >= 0 && sc <= n * 2) unique = solveCount(puzzleOf(F), 2, 3e4) === 1;
+        if (unique) break;
+        const F2 = nudge(F, r);
+        if (!F2) continue;
+        const s2 = score(F2);
+        if (s2 < 0) continue;
+        if (sc < 0 || s2 <= sc) { F = F2; sc = s2; }
+      }
+      if (!unique) continue;
+      const p = puzzleOf(F), pearls = p.pearls;
+      const spots = [];
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (pearls[i][j]) spots.push(i * n + j);
+      // 흰 진주부터 지워 본다 (검은 진주가 더 남아 덜 단조롭게)
+      const order = PZ.shuffle(r, spots).sort((x, y) => pearls[(x / n) | 0][x % n] - pearls[(y / n) | 0][y % n]);
+      PZ.removeClues(order, {
+        get: (k) => pearls[(k / n) | 0][k % n],
+        set: (k, v) => (pearls[(k / n) | 0][k % n] = v),
+        unique: () => solveCount(p, 2, 3e4) === 1,
+        limit: spots.length - Math.ceil(spots.length * keep),
+      });
+      return p;
+    }
+  }
+
+  // ---------- 규칙 검사 ----------
+  function evaluate(p, on) {
+    const { h, w, pearls } = p, ed = edges(h, w);
+    const isOn = (id) => id >= 0 && on[id] === 1;
+    const info = loopInfo(h, w, ed, isOn), deg = info.deg;
+    const bad = PZ.grid(h, w, false);
+    let errors = 0, left = 0;
+    const turns = (r, c) => deg[r][c] === 2 && !straight(ed, isOn, r, c);
+    const goesStraight = (r, c) => deg[r][c] === 2 && straight(ed, isOn, r, c);
+    for (let r = 0; r < h; r++)
+      for (let c = 0; c < w; c++) {
+        if (deg[r][c] > 2) { bad[r][c] = true; errors++; continue; }
+        const kind = pearls[r][c];
+        if (!kind) continue;
+        let ok = false, wrong = false;
+        if (kind === 2) {
+          const legs = [0, 1, 2, 3].filter((d) => isOn(ed.at(r, c, d)));
+          const legOk = (d) => { const [a, b] = ed.step(r, c, d); return isOn(ed.at(a, b, d)); };
+          const legWrong = (d) => { const [a, b] = ed.step(r, c, d); return deg[a][b] === 2 && !legOk(d); };
+          wrong = goesStraight(r, c) || legs.some(legWrong);
+          ok = turns(r, c) && legs.every(legOk);
+        } else {
+          if (turns(r, c)) wrong = true;
+          else if (goesStraight(r, c)) {
+            const axis = isOn(ed.at(r, c, 1)) ? 1 : 0;
+            const [a1, b1] = ed.step(r, c, axis), [a2, b2] = ed.step(r, c, axis + 2);
+            ok = turns(a1, b1) || turns(a2, b2);
+            wrong = goesStraight(a1, b1) && goesStraight(a2, b2);
+          }
+        }
+        if (wrong) { bad[r][c] = true; errors++; }
+        if (!ok) left++;
+      }
+    const loopDone = info.single && info.total > 0;
+    return { bad, deg, errors, left, loopDone, done: !errors && !left && loopDone };
+  }
+
+  // ---------- 화면 ----------
+  function mount(root, p, api) {
+    const { h, w } = p, S = 10, M = 1, ed = edges(h, w);
+    const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
+    let on = new Uint8Array(ed.E);
+    let prev = null, mode = -1;
+    PZ.dragCells(board, {
+      down: (c) => { prev = c; mode = -1; },
+      over: (c) => {
+        const dr = c[0] - prev[0], dc = c[1] - prev[1];
+        const d = PZ.DIRS.findIndex(([y, x]) => y === dr && x === dc);
+        if (d >= 0) {
+          const id = ed.at(prev[0], prev[1], d);
+          if (mode < 0) mode = on[id] ? 0 : 1; // 첫 칸이 이미 이어져 있으면 지우며 끈다
+          on[id] = mode;
+          draw();
+        }
+        prev = c;
+      },
+      up: (moved) => { if (moved) api.changed(); },
+    });
+    const cx = (c) => M + c * S + S / 2, cy = (r) => M + r * S + S / 2;
+    function draw() {
+      board.clear();
+      const ev = evaluate(p, on);
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++) PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' }, svg);
+      for (let id = 0; id < ed.E; id++) {
+        if (!on[id]) continue;
+        const [[r1, c1], [r2, c2]] = ed.ends(id);
+        PZ.el('line', { x1: cx(c1), y1: cy(r1), x2: cx(c2), y2: cy(r2), class: 'mline' + (ev.loopDone ? ' done' : '') }, svg);
+      }
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++) {
+          const k = p.pearls[r][c];
+          if (k) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.3, class: 'pearl ' + (k === 2 ? 'black' : 'white') + (ev.bad[r][c] ? ' err' : '') }, svg);
+          else if (ev.bad[r][c]) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.14, class: 'mdot err' }, svg);
+        }
+      PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'frame' }, svg);
+    }
+    draw();
+    return {
+      reset: () => { on = new Uint8Array(ed.E); draw(); api.changed(); },
+      key: () => false,
+      check: () => {
+        const ev = evaluate(p, on);
+        return {
+          done: ev.done, errors: ev.errors, empty: ev.left, unit: '진주',
+          note: !ev.left && !ev.errors && !ev.loopDone ? '선이 끊김 없는 고리 하나가 되어야 합니다.' : undefined,
+        };
+      },
+    };
+  }
+
+  PZ.register({
+    id: 'masyu',
+    title: '진주 고리',
+    rules: '칸 가운데를 가로·세로로 지나는 <b>고리 하나</b>를 그려 <b>모든 진주</b>를 지나게 하십시오. 고리는 스스로 엇갈리거나 갈라지지 않습니다.<br>'
+      + '<b>검은 진주</b>에서는 반드시 <b>꺾이고</b>, 꺾이기 전후로 한 칸씩은 곧게 갑니다. '
+      + '<b>흰 진주</b>는 <b>곧게</b> 지나고, 바로 앞이나 뒤 칸 가운데 적어도 한 곳에서 꺾입니다.',
+    howto: '칸에서 칸으로 끌어 선을 긋습니다. 이미 그은 선 위를 끌면 지워집니다. 고리가 완성되면 선 색이 바뀝니다.',
+    diffs: { easy: '6×6', normal: '8×8', hard: '10×10' },
+    generate, solveCount, evaluate, mount,
+  });
+})();

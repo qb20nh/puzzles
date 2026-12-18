@@ -1,0 +1,190 @@
+// 히토리 (겹친 숫자 지우기)
+// 문제: { n, nums: n×n }
+// 칸 상태: 0 모름, 1 남김(○ 표시), 2 지움(검게)
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const PZ = G.PZ;
+
+  // 같은 줄(가로·세로)에서 같은 숫자인 칸들
+  function peersOf(p) {
+    const n = p.n, v = p.nums.flat();
+    return PZ.range(n * n).map((c) => {
+      const r = (c / n) | 0, k = c % n, out = [];
+      for (let t = 0; t < n; t++) {
+        if (t !== k && v[r * n + t] === v[c]) out.push(r * n + t);
+        if (t !== r && v[t * n + k] === v[c]) out.push(t * n + k);
+      }
+      return out;
+    });
+  }
+  const neighbours = (n) => PZ.range(n * n).map((c) => {
+    const r = (c / n) | 0, k = c % n, out = [];
+    for (const [dy, dx] of PZ.DIRS) {
+      const a = r + dy, b = k + dx;
+      if (a >= 0 && a < n && b >= 0 && b < n) out.push(a * n + b);
+    }
+    return out;
+  });
+
+  // 지우지 않은 칸(남김+모름)으로 남김 칸이 모두 이어지는지
+  function whitesReachable(st, n, nb) {
+    const N = n * n;
+    let start = -1, whites = 0;
+    for (let c = 0; c < N; c++) if (st[c] === 1) { whites++; if (start < 0) start = c; }
+    if (start < 0) return true;
+    const seen = new Uint8Array(N), stack = [start];
+    seen[start] = 1;
+    let got = 0;
+    while (stack.length) {
+      const c = stack.pop();
+      if (st[c] === 1) got++;
+      for (const d of nb[c]) if (!seen[d] && st[d] !== 2) { seen[d] = 1; stack.push(d); }
+    }
+    return got === whites;
+  }
+
+  // 확실한 것을 채운다. 모순이면 false
+  function propagate(st, n, peers, nb) {
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (let c = 0; c < n * n; c++) {
+        if (st[c] === 0 && !peers[c].length) { st[c] = 1; changed = true; } // 겹치지 않는 숫자는 지우지 않는다
+        if (st[c] === 2) {
+          for (const d of nb[c]) {
+            if (st[d] === 2) return false;
+            if (!st[d]) { st[d] = 1; changed = true; }
+          }
+          // 지운 칸은 같은 줄에 남은 같은 숫자가 있어야 한다
+          if (peers[c].every((d) => st[d] === 2)) return false;
+          const open = peers[c].filter((d) => st[d] !== 2);
+          if (open.length === 1 && !st[open[0]]) { st[open[0]] = 1; changed = true; }
+        } else if (st[c] === 1) {
+          for (const d of peers[c]) {
+            if (st[d] === 1) return false;
+            if (!st[d]) { st[d] = 2; changed = true; }
+          }
+        }
+      }
+      if (!whitesReachable(st, n, nb)) return false;
+    }
+    return true;
+  }
+
+  function solveCount(p, limit = 2, budget = 5e4) {
+    const n = p.n, peers = peersOf(p), nb = neighbours(n);
+    let count = 0, nodes = 0;
+    const rec = (st) => {
+      if (++nodes > budget) return true;
+      if (!propagate(st, n, peers, nb)) return false;
+      let best = -1;
+      for (let c = 0; c < n * n; c++) if (!st[c] && (best < 0 || peers[c].length > peers[best].length)) best = c;
+      if (best < 0) { count++; return count >= limit; }
+      for (const v of [2, 1]) {
+        const s = st.slice();
+        s[best] = v;
+        if (rec(s)) return true;
+      }
+      return false;
+    };
+    rec(new Int8Array(n * n));
+    return nodes > budget ? -1 : count;
+  }
+
+  const DIFF = { easy: { n: 5, dens: 0.24 }, normal: { n: 6, dens: 0.26 }, hard: { n: 8, dens: 0.28 } };
+
+  // 라틴 방진에서 지울 칸을 고르고(붙지 않게, 남은 칸이 이어지게), 그 칸의 숫자를 같은 줄 남은 칸의 숫자로 바꾼다
+  function generate(diff, r) {
+    const { n, dens } = DIFF[diff];
+    const nb = neighbours(n);
+    for (;;) {
+      const nums = PZ.latin(n, r);
+      const black = new Uint8Array(n * n);
+      const target = Math.round(n * n * dens);
+      let k = 0;
+      for (const c of PZ.shuffle(r, PZ.range(n * n))) {
+        if (k >= target) break;
+        if (nb[c].some((d) => black[d])) continue;
+        black[c] = 1;
+        if (PZ.connected(n, n, (a, b) => !black[a * n + b])) k++;
+        else black[c] = 0;
+      }
+      for (let c = 0; c < n * n; c++) {
+        if (!black[c]) continue;
+        const y = (c / n) | 0, x = c % n, cand = [];
+        for (let t = 0; t < n; t++) {
+          if (!black[y * n + t]) cand.push(nums[y][t]);
+          if (!black[t * n + x]) cand.push(nums[t][x]);
+        }
+        nums[y][x] = cand[PZ.randInt(r, cand.length)];
+      }
+      const p = { n, nums };
+      if (solveCount(p, 2, 5e4) === 1) return p;
+    }
+  }
+
+  // 규칙 검사
+  function evaluate(p, g) {
+    const n = p.n, N = n * n, peers = peersOf(p), nb = neighbours(n);
+    const bad = new Array(N).fill(false);
+    let errors = 0, dups = 0;
+    const isBlack = (c) => g[c] === 2;
+    for (let c = 0; c < N; c++) {
+      if (isBlack(c)) {
+        if (nb[c].some(isBlack)) { bad[c] = true; errors++; } // 지운 칸끼리 붙음
+        else if (peers[c].every(isBlack)) { bad[c] = true; errors++; } // 겹치지 않는데 지움
+      } else {
+        const same = peers[c].filter((d) => !isBlack(d));
+        if (same.length) {
+          dups++;
+          if (g[c] === 1 && same.some((d) => g[d] === 1)) { bad[c] = true; errors++; } // ○ 둘이 겹침
+        }
+      }
+    }
+    const connected = PZ.connected(n, n, (a, b) => !isBlack(a * n + b));
+    if (!connected) errors++;
+    return { bad, errors, dups, connected, done: !errors && !dups };
+  }
+
+  function mount(root, p, api) {
+    const n = p.n, S = 10, M = 1;
+    const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
+    let g = new Array(n * n).fill(0);
+    const NEXT = [2, 0, 1]; // 그대로 → 지움 → ○ → 그대로
+    let paint = 0;
+    PZ.dragCells(board, {
+      down: ([r, c]) => { paint = g[r * n + c] = NEXT[g[r * n + c]]; draw(); },
+      over: ([r, c]) => { g[r * n + c] = paint; draw(); },
+      up: () => api.changed(),
+    });
+    function draw() {
+      board.clear();
+      const ev = evaluate(p, g);
+      for (let r = 0; r < n; r++)
+        for (let c = 0; c < n; c++) {
+          const k = r * n + c, v = g[k], x = M + c * S, y = M + r * S;
+          PZ.el('rect', { x, y, width: S, height: S, class: 'hcell' + (v === 2 ? ' off' : '') + (ev.bad[k] ? ' err' : '') }, svg);
+          if (v === 1) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: S * 0.36, class: 'hring' + (ev.bad[k] ? ' err' : '') }, svg);
+          PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'hnum' + (v === 2 ? ' off' : '') }, svg, p.nums[r][c]);
+        }
+      PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+    }
+    draw();
+    return {
+      reset: () => { g = new Array(n * n).fill(0); draw(); api.changed(); },
+      key: () => false,
+      check: () => {
+        const ev = evaluate(p, g);
+        return { done: ev.done, errors: ev.errors, empty: ev.dups, unit: '겹친 칸', note: ev.connected ? undefined : '지우지 않은 칸이 둘 이상으로 끊겼습니다.' };
+      },
+    };
+  }
+
+  PZ.register({
+    id: 'hitori',
+    title: '겹친 숫자 지우기',
+    rules: '칸을 지워서 가로줄·세로줄마다 <b>같은 숫자가 두 번 남지 않게</b> 하십시오. 지운 칸끼리는 가로·세로로 <b>붙으면 안 되고</b>, 남은 칸은 모두 <b>이어져</b> 있어야 합니다. 겹치지 않는 숫자는 지우지 않습니다.',
+    howto: '칸을 누를 때마다 지움(검게) → ○(남김 표시) → 그대로로 바뀝니다. ○는 "이 칸은 남긴다"는 메모입니다. 누른 채 끌면 이어서 바꿉니다.',
+    diffs: { easy: '5×5', normal: '6×6', hard: '8×8' },
+    generate, solveCount, evaluate, mount,
+  });
+})();

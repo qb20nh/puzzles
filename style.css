@@ -174,3 +174,23 @@ a { color: inherit; }
 .kdiag { stroke: #8a877e; stroke-width: .35; pointer-events: none; }
 .kclue { font-size: 3.4px; font-weight: 700; fill: #fff; }
 .kclue.err { fill: #ff9a9a; }
+
+/* 겹친 숫자 지우기 */
+.hcell { fill: #fff; stroke: var(--line); stroke-width: .35; }
+.hcell.off { fill: #3a3a37; stroke: #3a3a37; }
+.hcell.err { fill: #f6c9c9; }
+.hcell.off.err { fill: #8f2a2a; }
+.hring { fill: none; stroke: var(--accent); stroke-width: .7; pointer-events: none; }
+.hring.err { stroke: var(--bad); }
+.hnum { font-size: 5.6px; font-weight: 700; fill: var(--ink); }
+.hnum.off { fill: #77746c; }
+
+/* 진주 고리 */
+.mline { stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
+.mline.done { stroke: #3c9d5d; }
+.pearl { stroke: var(--ink); stroke-width: .7; pointer-events: none; }
+.pearl.white { fill: #fff; }
+.pearl.black { fill: var(--ink); }
+.pearl.err { stroke: var(--bad); stroke-width: 1.1; }
+.pearl.black.err { fill: var(--bad); }
+.mdot.err { fill: var(--bad); pointer-events: none; }

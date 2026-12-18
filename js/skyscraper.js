@@ -1,4 +1,4 @@
-// 14. 빌딩 세우기 (스카이스크래퍼)
+// 빌딩 세우기 (스카이스크래퍼)
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
   const PZ = G.PZ;
@@ -182,11 +182,9 @@
   PZ.register({
     id: 'skyscraper',
     title: '빌딩 세우기',
-    source: '1일째 14번',
     rules: '가로줄·세로줄마다 <b>1층부터 N층까지</b> 빌딩이 한 번씩 섭니다. 바깥 숫자는 그쪽에서 바라볼 때 <b>보이는 빌딩 수</b>입니다. 높은 빌딩 뒤의 낮은 빌딩은 가려서 안 보입니다.',
     howto: '칸을 누르고 아래 숫자 단추(또는 키보드 숫자)로 층수를 넣습니다.',
     diffs: { easy: '4×4', normal: '5×5', hard: '6×6' },
-    a4: { n: 5, top: [3, 2, 3, 2, 1], bottom: [2, 0, 0, 1, 3], left: [4, 0, 1, 0, 3], right: [1, 2, 3, 2, 0] },
     generate, solveCount, evaluate, mount,
   });
 })();

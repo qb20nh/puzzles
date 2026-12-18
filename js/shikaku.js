@@ -1,4 +1,4 @@
-// 13. 칸 나누기 (시카쿠)
+// 칸 나누기 (시카쿠)
 // 문제: { h, w, clues: [[r, c, 칸수], ...] }
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
@@ -206,28 +206,13 @@
     };
   }
 
-  function fromGrid(rows) {
-    const clues = [];
-    rows.forEach((row, r) => row.forEach((v, c) => v && clues.push([r, c, v])));
-    return { h: rows.length, w: rows[0].length, clues };
-  }
 
   PZ.register({
     id: 'shikaku',
     title: '칸 나누기',
-    source: '4일째 13번',
     rules: '선을 그어 판 전체를 <b>네모(직사각형) 조각</b>으로 나누십시오. 조각마다 숫자가 꼭 <b>하나</b> 들어가고, 그 숫자는 그 조각의 <b>칸 수</b>입니다.',
     howto: '한 모서리 칸에서 반대쪽 모서리 칸까지 끌면 조각이 생깁니다. 조각을 한 번 누르면 지워집니다. 규칙에 맞는 조각은 초록, 틀린 조각은 빨강으로 보입니다.',
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
-    a4: fromGrid([
-      [0, 0, 0, 5, 0, 0, 0],
-      [0, 0, 0, 0, 4, 0, 4],
-      [0, 0, 0, 0, 2, 0, 4],
-      [3, 0, 0, 6, 0, 0, 0],
-      [0, 5, 0, 0, 0, 0, 0],
-      [2, 0, 0, 0, 0, 6, 0],
-      [0, 4, 0, 4, 0, 0, 0],
-    ]),
     generate, solveCount, evaluate, mount,
   });
 })();

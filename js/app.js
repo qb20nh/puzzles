@@ -1,4 +1,4 @@
-// 메뉴와 퍼즐 화면. 주소: #퍼즐id/a4 또는 #퍼즐id/난이도/번호
+// 메뉴와 퍼즐 화면. 주소: #퍼즐id/난이도/번호
 (function () {
   const PZ = window.PZ;
   const $ = (id) => document.getElementById(id);
@@ -8,8 +8,7 @@
   // ---------- 메뉴 ----------
   const cards = $('cards');
   for (const p of PZ.puzzles) {
-    const a = PZ.el('a', { class: 'card', href: '#' + p.id + (p.a4 ? '/a4' : '/normal') }, cards);
-    PZ.el('span', { class: 'cardtag' }, a, p.a4 ? '종이 문제 있음' : '새 문제');
+    const a = PZ.el('a', { class: 'card', href: '#' + p.id + '/normal' }, cards);
     PZ.el('span', { class: 'cardtitle' }, a, p.title);
     PZ.el('span', { class: 'cardsub' }, a, p.rules.replace(/<[^>]+>/g, '').split('. ')[0] + '.');
     const best = localStorage.getItem('pz-solved-' + p.id);
@@ -96,7 +95,6 @@
       const a = PZ.el('a', { class: 'chip' + (active === key ? ' on' : ''), href }, box);
       a.innerHTML = text;
     };
-    if (p.a4) add('a4', `종이 문제<small>${p.source}</small>`, '#' + p.id + '/a4');
     for (const d of ['easy', 'normal', 'hard']) add(d, `${DIFF_NAMES[d]}<small>${p.diffs[d]}</small>`, `#${p.id}/${d}/${newSeed()}`);
   }
   const newSeed = () => Math.floor(Math.random() * 1e6);
@@ -116,12 +114,6 @@
     $('menu').hidden = true;
     $('play').hidden = false;
     document.title = `${p.title} · 심심풀이 퍼즐`;
-    if (!DIFF_NAMES[mode] && p.a4) {
-      cur = { p, mode: 'a4' };
-      chooser(p, 'a4');
-      show(p, p.a4, `종이 문제 (${p.source})`);
-      return;
-    }
     if (!DIFF_NAMES[mode]) mode = 'normal';
     const seed = +seedStr || newSeed();
     cur = { p, mode, seed };
@@ -139,8 +131,7 @@
 
   function newPuzzle() {
     if (!cur) return;
-    const mode = cur.mode === 'a4' ? 'normal' : cur.mode;
-    location.hash = `${cur.p.id}/${mode}/${newSeed()}`;
+    location.hash = `${cur.p.id}/${cur.mode}/${newSeed()}`;
   }
 
   $('bcheck').addEventListener('click', check);

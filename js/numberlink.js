@@ -1,4 +1,4 @@
-// 14. 같은 숫자 잇기 (넘버링크, 모든 칸을 지나야 함)
+// 같은 숫자 잇기 (넘버링크, 모든 칸을 지나야 함)
 // 문제: { h, w, pairs: [[r1,c1,r2,c2], ...] }  (k번째 쌍 = 숫자 k+1)
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
@@ -275,29 +275,13 @@
     };
   }
 
-  // 화면에 쓰는 문제: 숫자 위치 표 → pairs
-  function fromGrid(rows) {
-    const h = rows.length, w = rows[0].length, at = {};
-    rows.forEach((row, r) => row.forEach((v, c) => { if (v) (at[v] = at[v] || []).push([r, c]); }));
-    const pairs = Object.keys(at).sort((a, b) => a - b).map((k) => [...at[k][0], ...at[k][1]]);
-    return { h, w, pairs };
-  }
 
   PZ.register({
     id: 'numberlink',
     title: '같은 숫자 잇기',
-    source: '3일째 14번',
     rules: '같은 숫자끼리 <b>가로·세로</b> 선으로 이으십시오. 선끼리 만나거나 엇갈리면 안 되고, <b>모든 칸</b>을 빠짐없이 지나야 합니다.',
     howto: '숫자에서 시작해 손가락(마우스)으로 끌어 선을 그립니다. 그어 둔 선의 칸을 누르면 그 뒤를 지우고 이어 그릴 수 있습니다. 숫자를 누르면 그 선이 지워집니다.',
     diffs: { easy: '5×5', normal: '6×6', hard: '7×7' },
-    a4: fromGrid([
-      [1, 0, 0, 0, 0, 0],
-      [5, 0, 1, 3, 2, 0],
-      [0, 0, 2, 0, 0, 0],
-      [0, 4, 3, 0, 0, 0],
-      [0, 0, 0, 0, 0, 0],
-      [0, 0, 0, 5, 4, 0],
-    ]),
     generate, solveCount, evaluate, mount,
   });
 })();

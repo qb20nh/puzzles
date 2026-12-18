@@ -31,13 +31,9 @@ a { color: inherit; }
   transition: transform .12s, box-shadow .12s;
 }
 .card:hover, .card:focus-visible { transform: translateY(-2px); box-shadow: 4px 4px 0 var(--ink); outline: none; }
-.cardtag {
-  align-self: flex-start; font-weight: 700; font-size: .8rem; color: var(--muted); border: 1px solid var(--line);
-  border-radius: 6px; padding: 2px 8px;
-}
 .cardtitle { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
 .cardsub { color: var(--muted); line-height: 1.5; font-size: .98rem; }
-.cardbadge { position: absolute; top: 16px; right: 16px; font-size: .85rem; color: var(--good); font-weight: 700; }
+.cardbadge { margin-top: auto; font-size: .85rem; color: var(--good); font-weight: 700; }
 
 /* 퍼즐 화면 */
 .play { max-width: 760px; margin: 0 auto; padding: 12px 16px 40px; }

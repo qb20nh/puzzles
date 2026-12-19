@@ -60,12 +60,33 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 /* 퍼즐 화면 */
 .play { max-width: 760px; margin: 0 auto; padding: 12px 16px 40px; }
 .titlebar { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
-.titlebar h1 { margin: 0; font-size: var(--fs-h2); letter-spacing: -0.02em; }
-.back { text-decoration: none; font-size: var(--fs-ml); padding: 8px 12px; border: 1.5px solid var(--ink); border-radius: var(--r-m); background: var(--card); white-space: nowrap; }
-.rules { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin-bottom: 12px; }
-.rules summary { padding-block: 4px; font-weight: 700; cursor: pointer; font-size: var(--fs-ml); }
-.rules p { margin: 8px 0 2px; line-height: 1.65; font-size: var(--fs-ml); }
-.rules .howto { font-size: var(--fs-m); } /* 여러 문장의 본문이라 흐린 색을 쓰지 않는다 (APCA: 16px 본문은 Lc 90) */
+.titlebar h1 { margin: 0; min-width: 0; font-size: var(--fs-h2); letter-spacing: -0.02em; line-height: 1.25; }
+/* 제목 줄의 작은 단추 둘 ('목록', '규칙'): 같은 높이·글자·테두리 */
+.back, .rulesbtn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px;
+  font: inherit; font-size: var(--fs-m); font-weight: 700; line-height: 1; color: var(--ink); text-decoration: none; white-space: nowrap;
+  background: var(--card); border: 1.5px solid var(--ink); border-radius: var(--r-m); cursor: pointer;
+}
+.rulesbtn { margin-left: auto; }
+.back { gap: .3em; } /* 꺾쇠와 글자 사이 (flex에서는 사이 띄어쓰기가 사라진다) */
+.back > span { font-size: 1.3em; translate: 0 -.07em; } /* 꺾쇠는 작고 아래에 붙은 글자라 키우고 조금 올려 글자 가운데에 맞춘다 */
+/* 규칙 창 */
+.sheet {
+  width: min(520px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overflow: auto; color: var(--ink); background: var(--paper);
+  border: 2px solid var(--ink); border-radius: var(--r-l); padding: 22px 24px 20px; box-shadow: 6px 6px 0 var(--ink); overscroll-behavior: contain;
+}
+.sheet::backdrop { background: rgba(29, 29, 27, .35); }
+.sheettitle { margin: 0 0 6px; font-size: var(--fs-h3); letter-spacing: -0.02em; }
+.goal { margin: 0 0 14px; font-size: var(--fs-ml); font-weight: 700; line-height: 1.55; }
+.sheet h3 { margin: 14px 0 6px; font-size: var(--fs-m); }
+.rlist { margin: 0; padding-left: 1.2em; line-height: 1.6; font-size: var(--fs-m); }
+.rlist li + li { margin-top: 4px; }
+.keyhelp { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--fs-m); line-height: 1.6; }
+.sheetactions { display: flex; justify-content: flex-end; margin-top: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] { transition: transform .2s ease-out, opacity .2s ease-out; }
+  @starting-style { .sheet[open] { transform: translateY(12px); opacity: 0; } }
+}
 
 .choose { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .chip {
@@ -78,6 +99,8 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 .chip.on small { color: var(--on-ink); }
 
 .status { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: var(--fs-m); min-height: 1.5em; margin: 4px 2px 8px; }
+/* 상태 글은 한 줄로 (길어지면 말줄임): 줄이 늘면 판이 아래로 밀린다. 긴 안내는 확인을 누르면 아래 알림에 다 나온다 */
+#pinfo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 걸린 시간이 곧 숨기기 단추다 (KWCAG 6.2.2: 매초 바뀌는 글자를 멈출 수 있게) */
 .timebtn { font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; padding: 0; cursor: pointer; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; } /* 너비는 시간 글자 그대로 (상태 줄이 두 줄로 넘어가지 않게) */
@@ -105,17 +128,33 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 .kcur.drag { stroke-dasharray: 1.6 .8; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+/* 판 아래 단추 넷: 숫자판과 같은 폭에 같은 너비로 한 줄 */
+.playfoot .actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 560px); margin-inline: auto; }
+.playfoot .actions .btn { padding-inline: 4px; }
 .btn {
   font: inherit; font-size: var(--fs-ml); font-weight: 700; padding: 10px 22px; border-radius: var(--r); cursor: pointer;
   border: 1.5px solid var(--ink); background: var(--card); color: var(--ink); min-height: 48px;
 }
 .btn.primary { background: var(--ink); color: var(--on-ink); }
-.btn:active { transform: translateY(1px); }
+/* 단추 글자를 눈으로 보기에 가운데로: 한글은 글꼴의 줄 상자 안에서 1~2px 위로 뜨므로, 줄 상자를 글자 높이(cap~기준선)로 잘라 낸다.
+   높이는 min-height가 지키므로 단추 크기는 그대로다 */
+@supports (text-box: trim-both cap alphabetic) {
+  .btn, .back, .rulesbtn, .key { text-box: trim-both cap alphabetic; }
+}
+/* 누를 수 있는 것은 모두 같은 반응: 마우스를 올리면 카드처럼 그림자, 누르면 살짝 내려앉는다 */
+@media (hover: hover) {
+  .btn:not(:disabled):hover, .back:hover, .rulesbtn:hover, .chip:not(.on):hover, .key:hover { box-shadow: 2px 2px 0 var(--ink); }
+  .timebtn:hover { text-decoration-style: solid; }
+}
+.btn:not(:disabled):active, .back:active, .rulesbtn:active, .chip:active, .key:active { transform: translateY(1px); box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .back, .rulesbtn, .chip, .key { transition: box-shadow .12s, transform .06s; }
+}
 .btn:disabled { opacity: .45; cursor: default; transform: none; } /* 되돌릴 것이 없을 때 (쓸 수 없는 단추는 대비 기준에서 빠진다) */
 .msg { text-align: center; font-size: var(--fs-ml); min-height: 1.6em; margin: 12px 0 0; font-weight: 600; }
 
 /* 숫자판 */
-.pad { width: 100%; display: flex; justify-content: center; }
+.pad { width: 100%; display: flex; justify-content: center; margin-top: 14px; }
 .keypad { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 8px; width: min(100%, 560px); }
 .key {
   font: inherit; font-size: var(--fs-h3); font-weight: 700; min-height: 54px; border-radius: var(--r); cursor: pointer;
@@ -200,22 +239,59 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .play { padding-top: 6px; }
   .titlebar { margin: 0 0 6px; }
 }
-/* 가로로 눕힌 휴대폰: 판은 왼쪽에 화면 높이만큼, 나머지(제목·규칙·난이도·숫자판·단추)는 오른쪽에 */
-@media (max-height: 560px) and (min-width: 600px) {
-  .play { max-width: none; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; column-gap: 16px; align-items: start; padding: 8px 12px 12px; }
-  .play > * { grid-column: 2; }
+/* ---------- 옆으로 넓은 화면: 판은 창 한가운데 ----------
+   왼쪽 칸: 목록·규칙 단추, 제목, 난이도, 상태 줄, 알림.  오른쪽 칸: 확인·되돌리기·처음부터·새 문제, 그 아래 숫자판.
+   두 칸은 폭이 같고(--side) 판에 바로 붙으며 모두 판 윗변에 맞춘다. 어느 퍼즐이든 같은 자리에 같은 것이 온다
+   (숫자판이 없는 퍼즐은 오른쪽 아래가 비어 있을 뿐, 단추 자리는 그대로). 넓은 컴퓨터 화면과 가로로 눕힌 휴대폰이
+   같은 배치를 쓰고, 판 크기(--board-h)와 칸 폭(--side)만 다르다 */
+@media (min-width: 960px) and (min-height: 600px), (max-height: 560px) and (min-width: 600px) {
+  .play {
+    --board-box: min(var(--board-h), calc(100vw - 2 * var(--side) - 2 * var(--gap) - 40px));
+    max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: var(--gap); align-items: start; padding: 16px 20px 20px;
+  }
   .play .stage { display: contents; }
-  #board { grid-column: 1; grid-row: 1 / -1; width: auto; }
-  #pad { grid-column: 2; }
-  /* 높이를 화면에 맞추고 폭은 판 비율대로 (네모 로직처럼 세로로 긴 판도 잘리지 않게) */
-  #board .board, #board .board.wide, #board .board.tall { height: calc(100dvh - 20px); width: auto; max-width: 58vw; margin: 0; }
-  .rules p { font-size: var(--fs-s); }
-  .actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 8px; }
-  .actions .btn { padding: 6px 2px; font-size: var(--fs-m); min-height: 40px; }
-  .msg { text-align: left; margin-top: 6px; }
-  .choose { margin-bottom: 4px; }
-  .chip { padding: 4px 10px; }
-  .rules { padding: 4px 12px; margin-bottom: 8px; }
+  /* 왼쪽 칸 */
+  .playhead { grid-column: 1; grid-row: 1; justify-self: end; width: var(--side); }
+  /* 가운데: 판 자리는 모든 퍼즐이 같은 정사각형 (판이 세로로 길거나 화소에 맞춰 몇 px 줄어도 양쪽 칸은 움직이지 않는다) */
+  #board { grid-column: 2; grid-row: 1; width: var(--board-box); height: var(--board-box); display: flex; justify-content: center; align-items: flex-start; }
+  #board .board, #board .board.wide, #board .board.tall { height: var(--board-box); width: auto; max-width: 100%; margin: 0; }
+  /* 오른쪽 칸: 단추 → 숫자판 → 알림 (알림이 떠도 숫자판은 움직이지 않는다) */
+  .playfoot { grid-column: 3; grid-row: 1; justify-self: start; width: var(--side); display: flex; flex-direction: column; }
+  .playfoot .actions { order: 1; grid-auto-flow: row; grid-template-columns: 1fr 1fr; width: auto; margin: 0; }
+  #pad { order: 2; justify-content: flex-start; margin-top: 12px; }
+  .msg { order: 3; margin: 12px 2px 0; text-align: left; line-height: 1.5; }
+  .keypad { width: 100%; }
+  /* 제목 줄: 위에 목록·규칙 단추, 아래에 제목 한 줄 (제목 길이와 상관없이 높이가 같게) */
+  .titlebar { flex-wrap: wrap; row-gap: 8px; margin: 0 0 12px; }
+  .titlebar h1 { order: 3; flex: 1 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rulesbtn { order: 2; }
+  /* 난이도 단추와 상태 줄은 두 줄 높이를 늘 잡아 둔다 (설명이 한 줄인 퍼즐과 두 줄인 퍼즐에서 아래가 움직이지 않게) */
+  .choose { flex-wrap: nowrap; }
+  .chip { min-width: 0; flex: 1; padding: 6px 4px; height: 4.25rem; justify-content: center; }
+  .chip small { white-space: normal; text-align: center; line-height: 1.25; }
+  /* 상태 줄: 남은 칸, 그 아래 걸린 시간 (좁은 칸에서 둘이 엉켜 줄바꿈되지 않게) */
+  .status { margin: 10px 2px 0; line-height: 1.5; flex-direction: column; align-items: flex-start; gap: 2px; }
+  #pinfo { white-space: normal; } /* 옆 칸에서는 아래에 밀릴 것이 없으므로 줄을 바꿔 다 보인다 */
+
+}
+@media (min-width: 960px) and (min-height: 600px) {
+  :root { --board-h: min(calc(100dvh - 100px), 720px); --side: clamp(230px, 22vw, 280px); --gap: 24px; }
+}
+/* 가로로 눕힌 휴대폰: 위 사이트 이름 줄이 없으므로 화면 높이 거의 전부, 양쪽은 촘촘하게 */
+@media (max-height: 560px) and (min-width: 600px) {
+  :root { --board-h: calc(100dvh - 20px); --side: 200px; --gap: 12px; }
+  .play { padding: 8px 8px 10px; }
+  .titlebar { gap: 6px; }
+  .titlebar h1 { font-size: var(--fs-lg); }
+  .back, .rulesbtn { padding: 0 10px; min-height: 40px; font-size: var(--fs-s); }
+  .playfoot .actions { gap: 6px; }
+  .playfoot .actions .btn { padding: 6px 2px; font-size: var(--fs-m); min-height: 40px; }
+  .msg { font-size: var(--fs-m); }
+  .choose { margin-bottom: 4px; gap: 4px; }
+  .chip { padding: 4px 2px; font-size: var(--fs-s); }
+  #pad { margin-top: 8px; }
+  .msg { margin-top: 8px; }
   .keypad { grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 6px; }
   .key { min-height: 40px; font-size: var(--fs-xl); }
 }
@@ -223,18 +299,16 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 @media (max-width: 520px) {
   .top { padding: 10px 14px; }
   .play { padding: 8px 8px 32px; }
-  .rules { padding: 8px 12px; }
-  .rules p { font-size: var(--fs-m); }
   .titlebar h1 { font-size: var(--fs-h3); }
   .chip { min-width: 0; flex: 1; padding: 6px 4px; font-size: var(--fs-s); white-space: nowrap; }
   .chip small { white-space: normal; text-align: center; } /* 긴 크기 설명은 두 줄로 (칸 밖으로 넘치지 않게) */
   .choose { margin-bottom: 6px; }
   .status { margin: 2px 2px 6px; }
   .titlebar { margin: 0 0 8px; }
-  .stage { gap: 10px; }
+  .pad { margin-top: 10px; }
   /* 단추 네 개를 한 줄에 (두 줄로 넘치면 아래 단추가 화면 밖으로 밀린다) */
-  .actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 10px; }
-  .actions .btn { padding: 8px 2px; font-size: var(--fs-m); min-height: 44px; }
+  .playfoot .actions { gap: 6px; margin-top: 10px; }
+  .playfoot .actions .btn { padding: 8px 2px; font-size: var(--fs-m); min-height: 44px; }
   .keypad { gap: 6px; }
   .key { min-height: 46px; }
 }
@@ -423,5 +497,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
     color-scheme: light; color: var(--ink);
   }
   .boardwrap .board { background: var(--paper); border-radius: var(--r); }
-  .done::backdrop { background: rgba(0, 0, 0, .6); }
+  .done::backdrop, .sheet::backdrop { background: rgba(0, 0, 0, .6); }
 }
+/* 손가락으로만 쓰는 기기에서는 키보드 안내를 감춘다 (규칙 창을 짧게) */
+@media (hover: none) and (pointer: coarse) { .keyhelp { display: none; } }

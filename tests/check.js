@@ -14,7 +14,7 @@ let fail = 0;
 for (const c of PZ.catalog) {
   load(c.file);
   const p = PZ.puzzles.find((x) => x.id === c.id);
-  const sub = p && p.rules.replace(/<[^>]+>/g, '').split('. ')[0] + '.';
+  const sub = p && p.goal;
   if (!p || p.title !== c.title || sub !== c.sub) { console.log(`목록(catalog.js)과 퍼즐이 다릅니다: ${c.id}`); fail++; }
 }
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }

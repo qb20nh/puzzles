@@ -28,21 +28,20 @@
   </div>
 
   <div id="play" class="play" hidden>
+    <div class="playhead">
     <div class="titlebar">
-      <a class="back" href="#"><span aria-hidden="true">‹ </span>목록</a>
+      <a class="back" href="#"><span aria-hidden="true">‹</span>목록</a>
       <h1 id="ptitle" tabindex="-1"></h1>
+      <button type="button" id="brules" class="rulesbtn" aria-haspopup="dialog">규칙</button>
     </div>
-    <details id="rulesbox" class="rules" open>
-      <summary>규칙</summary>
-      <p id="prules"></p>
-      <p id="phowto" class="howto"></p>
-    </details>
     <div class="choose" id="choose" role="group" aria-label="문제 고르기"></div>
     <div class="status" id="pstatus"><span id="pinfo"></span><button type="button" id="btime" class="timebtn"><span class="timeon"><span class="visually-hidden">걸린 시간 </span><span id="ptime" class="time"></span><span class="visually-hidden">, 숨기기</span></span><span class="timeoff">시간 보이기</span></button></div>
+    </div>
     <div class="stage">
       <div id="board" class="boardwrap"></div>
-      <div id="pad" class="pad"></div>
     </div>
+    <div class="playfoot">
+    <div id="pad" class="pad"></div>
     <div class="actions">
       <button type="button" id="bcheck" class="btn primary">확인</button>
       <button type="button" id="bundo" class="btn" aria-keyshortcuts="Control+Z" disabled>되돌리기</button>
@@ -50,8 +49,21 @@
       <button type="button" id="bnew" class="btn">새 문제</button>
     </div>
     <p id="msg" class="msg" aria-live="polite"></p>
+    </div>
   </div>
   </main>
+
+  <!-- 규칙: 처음 여는 퍼즐이면 저절로 한 번 열린다. 언제든 '규칙' 단추로 다시 연다 -->
+  <dialog id="rulesdlg" class="sheet" closedby="any" aria-labelledby="rtitle">
+    <h2 id="rtitle" class="sheettitle"></h2>
+    <p id="pgoal" class="goal"></p>
+    <h3>규칙</h3>
+    <ul id="prules" class="rlist"></ul>
+    <h3>하는 법</h3>
+    <ul id="phowto" class="rlist"></ul>
+    <p class="keyhelp"><b>키보드</b>: Tab으로 판에 들어가 화살표로 칸을 옮깁니다. Space·Enter는 누르기, Shift+화살표는 끌기와 같고, Ctrl+Z는 되돌리기입니다. <span id="pkeys"></span></p>
+    <form method="dialog" class="sheetactions"><button class="btn primary" autofocus>알겠습니다</button></form>
+  </dialog>
 
   <dialog id="done" class="done" closedby="any" aria-labelledby="donebig">
     <h1 id="donebig" class="donebig">다 맞았습니다!</h1>

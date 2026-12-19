@@ -227,8 +227,8 @@
       check: () => {
         const ev = evaluate(p, turns);
         return {
-          done: ev.done, errors: 0, empty: ev.dry, unit: '물 안 닿은 집',
-          note: ev.loop ? '관이 고리처럼 돌아 이어진 곳이 있습니다.' : ev.loose ? `새는 곳 ${ev.loose}군데` : undefined,
+          done: ev.done, errors: 0, empty: ev.dry, unit: '물 없는 집',
+          note: ev.loop ? '관이 고리처럼 돌아 이어진 곳이 있습니다.' : ev.loose ? `새는 곳 ${ev.loose}` : undefined,
         };
       },
     };
@@ -237,8 +237,16 @@
   PZ.register({
     id: 'pipes',
     title: '배관 돌리기',
-    rules: '칸을 돌려 <b>수도꼭지</b>에서 나온 물이 <b>모든 집</b>에 닿게 하십시오. 물이 흐르는 관은 끝이 벽이나 맞물리지 않은 칸을 향해 <b>새면 안 되고</b>, <b>고리처럼 돌아 이어지면 안 됩니다</b>. <b>쓰지 않는 관</b>도 섞여 있으며, 물이 안 흐르는 관은 어떻게 두어도 됩니다.',
-    howto: '칸을 누를 때마다 시계 방향으로 90° 돕니다. 물이 닿은 관과 집은 파랗고, 관은 굵게 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 돌립니다.',
+    goal: '관을 돌려 수도꼭지의 물이 모든 집에 닿게 하십시오.',
+    rules: [
+      '물이 흐르는 관은 <b>새면 안 됩니다</b>. 관 끝이 벽이나 맞물리지 않은 칸을 향하면 샙니다.',
+      '물길이 <b>고리처럼 돌면 안 됩니다</b>.',
+      '<b>쓰지 않는 관</b>도 있습니다. 물이 안 흐르는 관은 어떻게 두어도 됩니다.',
+    ],
+    howto: [
+      '누를 때마다 시계 방향으로 90° 돕니다.',
+      '물이 닿은 관과 집은 파랗게 보입니다.',
+    ],
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });

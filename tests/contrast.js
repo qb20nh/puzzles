@@ -138,8 +138,9 @@ function pairs(C, at, chromeOnly = false) {
   add('카드 설명 (.cardsub)', css('.cardsub', 'color'), card, 'text', C.rem('.cardsub', 1) * 16, 400);
   add('푼 문제 수 (.cardbadge)', css('.cardbadge', 'color'), card, 'text', C.rem('.cardbadge', 0.85) * 16, 700);
   add('이어 풀기 (.cardresume)', css('.cardresume', 'color'), card, 'text', C.rem('.cardresume', 0.875) * 16, 700);
-  add('규칙 글 / 규칙 상자', ink, card, 'body', 16, 400);
-  add('조작법 (.howto)', css('.rules .howto', 'color', ink), card, 'body', C.rem('.rules .howto', 1) * 16, 400);
+  add('규칙 창 글 (.rlist) / 창', ink, paper, 'body', C.rem('.rlist', 1) * 16, 400);
+  add('규칙 창 키보드 안내 (.keyhelp) / 창', css('.keyhelp', 'color', ink), paper, 'body', C.rem('.keyhelp', 1) * 16, 400);
+  add('규칙 단추 (.rulesbtn)', css('.rulesbtn', 'color'), css('.rulesbtn', 'background'), 'text', C.rem('.rulesbtn', 1) * 16, 700);
   add('난이도 단추 / 카드', ink, card, 'text', C.rem('.chip', 0.875) * 16, 700);
   add('난이도 크기 (.chip small)', css('.chip small', 'color', ink), card, 'text', C.rem('.chip small', 0.8125) * 16, 500);
   add('고른 난이도 (.chip.on)', css('.chip.on', 'color'), css('.chip.on', 'background'), 'text', C.rem('.chip', 0.875) * 16, 700);

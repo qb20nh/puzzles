@@ -14,7 +14,7 @@
   const done = $('done');
   const closeDone = () => { if (done.open) done.close(); };
   const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
-  let ctrl = null, cur = null, started = 0, timer = 0, finished = false, solvedOnce = false, rulesFor = null;
+  let ctrl = null, cur = null, started = 0, timer = 0, finished = false, solvedOnce = false;
   // 새 버전 파일을 받았으면, 사용자가 다른 화면으로 옮길 때 그 화면을 새 버전으로 연다 (푸는 중이면 목록으로 갈 때)
   let updateReady = false;
   // 문제를 만드는 동안 판·숫자판 자리를 비우지 않는다 (아래 단추가 튀거나 스크롤이 움직이지 않게).
@@ -54,22 +54,33 @@
       try { localStorage.setItem(sizeKey(id, mode), JSON.stringify({ b, p })); } catch (e) { /* 저장 못 해도 괜찮다 */ }
     });
   }
-  // 작은 화면에서는 한 번 본 퍼즐의 규칙을 접어 판이 먼저 보이게 한다.
-  // 열고 닫기는 퍼즐 스크립트 없이도 정할 수 있으므로 고르자마자 정한다 (나중에 접히며 판이 움직이지 않게)
-  function rulesOpen(id) {
-    if (rulesFor === id) return;
-    rulesFor = id;
-    const small = matchMedia('(max-width: 520px), (max-height: 560px)').matches, k = 'pz-rules-' + id;
-    $('rulesbox').open = !small || !localStorage.getItem(k);
-    localStorage.setItem(k, '1');
-  }
+  // ---------- 규칙 창 ----------
+  // 규칙은 판 위를 차지하지 않고 창으로 본다. 처음 여는 퍼즐이면 문제를 다 만든 뒤 저절로 한 번 연다
+  const rulesDlg = $('rulesdlg');
   function setRules(p) {
-    rulesOpen(p.id);
     if ($('prules').dataset.id === p.id) return;
     $('prules').dataset.id = p.id;
-    richText($('prules'), p.rules);
-    $('phowto').textContent = p.howto;
+    $('rtitle').textContent = p.title;
+    richText($('pgoal'), p.goal);
+    for (const [ul, list] of [[$('prules'), p.rules], [$('phowto'), p.howto]]) {
+      ul.textContent = '';
+      for (const s of list) richText(PZ.el('li', null, ul), s);
+    }
+    $('pkeys').textContent = p.keys || '';
   }
+  function firstRules(p) {
+    const k = 'pz-rules-' + p.id;
+    if (localStorage.getItem(k)) return;
+    try { localStorage.setItem(k, '1'); } catch (e) { /* 못 적으면 다음에 또 연다 */ }
+    if (!rulesDlg.open && !done.open && !$('play').hidden) { rulesDlg.showModal(); autoRules = true; }
+  }
+  // 처음 저절로 연 규칙을 읽는 동안은 걸린 시간에 넣지 않는다 (아직 판을 건드리지 않았으면 닫을 때 시간을 0부터)
+  let autoRules = false;
+  rulesDlg.addEventListener('close', () => {
+    if (autoRules && ctrl && last === initial && !finished) { started = Date.now(); pausedAt = 0; tick(); }
+    autoRules = false;
+  });
+  $('brules').addEventListener('click', () => { if (!rulesDlg.open) rulesDlg.showModal(); });
   // 규칙 글에 쓰는 굵은 글씨(<b>)와 줄바꿈(<br>)만 요소로 만든다 (innerHTML을 쓰지 않는다)
   function richText(el, str) {
     el.textContent = '';
@@ -401,7 +412,6 @@
     if (!c) {
       const from = cur && cur.c.id;
       cur = null;
-      rulesFor = null; // 목록에 다녀오면 규칙 접기를 다시 정한다
       const wasPlaying = !$('play').hidden;
       persist();
       refreshCards();
@@ -433,8 +443,8 @@
     $('bundo').disabled = true;
     $('ptime').textContent = '0분 00초';
     $('btime').style.visibility = 'hidden';
-    if ($('prules').dataset.id !== c.id) { $('prules').textContent = c.sub; $('prules').dataset.id = ''; $('phowto').textContent = ''; }
-    rulesOpen(c.id);
+    // 퍼즐 스크립트를 받기 전에도 규칙 창은 목표 한 줄로 열 수 있게
+    if ($('prules').dataset.id !== c.id) { $('rtitle').textContent = c.title; $('pgoal').textContent = c.sub; $('prules').textContent = ''; $('phowto').textContent = ''; $('pkeys').textContent = ''; $('prules').dataset.id = ''; }
     const p0 = PZ.puzzles.find((x) => x.id === id);
     let slow = 0;
     if (!p0) {
@@ -448,12 +458,13 @@
         if (cur !== me) return;
         me.p = p;
         chooser(p, mode);
-        setRules(p); // 규칙은 판 위에 있으므로 문제를 만들기 전에 채워 둔다
+        setRules(p);
         // 다 만든 뒤와 같은 꼴로 써서 줄 수가 바뀌지 않게 한다
         $('pinfo').textContent = `${seed}번 · 만드는 중…`;
         return generate(c, p, mode, seed).then((q) => {
           if (cur !== me) return;
           show(p, q, `${seed}번`, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
+          firstRules(p);
           me.next = makeAhead(c, p, mode);
         });
       },

@@ -1,5 +1,5 @@
 // 칸 나누기 (시카쿠)
-// 문제: { h, w, clues: [[r, c, 칸수], ...] }
+// 문제: { h, w, clues: [[r, c, 칸수], ...], blocks: [[r, c], ...] } — blocks는 어느 조각에도 들어가지 않는 검은 칸
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
   const PZ = G.PZ;
@@ -9,6 +9,7 @@
     const { h, w } = p;
     const at = PZ.grid(h, w, -1);
     p.clues.forEach(([r, c], k) => (at[r][c] = k));
+    for (const [r, c] of p.blocks || []) at[r][c] = -2;
     return p.clues.map(([r, c, v], k) => {
       const out = [];
       for (let rh = 1; rh <= v; rh++) {
@@ -31,8 +32,10 @@
     const { h, w } = p;
     const cands = candidates(p);
     const K = cands.length;
-    if (p.clues.reduce((s, c) => s + c[2], 0) !== h * w) return 0;
+    const blocks = p.blocks || [];
+    if (p.clues.reduce((s, c) => s + c[2], 0) !== h * w - blocks.length) return 0;
     const used = PZ.grid(h, w, false);
+    for (const [r, c] of blocks) used[r][c] = true;
     const placed = new Uint8Array(K);
     const fits = ([t, l, rh, rw]) => {
       for (let y = t; y < t + rh; y++) for (let x = l; x < l + rw; x++) if (used[y][x]) return false;
@@ -107,29 +110,43 @@
     return rects;
   }
 
+  // 가끔 1×1 조각 몇 개를 검은 칸으로 바꾼다. 1 단서끼리, 1 단서와 검은 칸끼리는 맞닿지 않게 한다
+  const touching = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
+  const anyTouch = (as, bs) => as.some((a) => bs.some((b) => a !== b && touching(a, b)));
   function generate(diff, r) {
     const { h, w, maxA } = DIFF[diff];
     for (;;) {
-      const rects = partition(h, w, maxA, r);
+      let rects = partition(h, w, maxA, r);
+      let blocks = [];
+      const ones0 = rects.filter(([, , rh, rw]) => rh * rw === 1);
+      if (ones0.length && r() < 0.6) {
+        blocks = PZ.shuffle(r, ones0.slice()).slice(0, 1 + PZ.randInt(r, Math.min(3, ones0.length)));
+        rects = rects.filter((x) => !blocks.includes(x));
+      }
+      const ones = rects.filter(([, , rh, rw]) => rh * rw === 1);
+      if (anyTouch(ones, ones) || anyTouch(ones, blocks) || anyTouch(blocks, blocks)) continue;
+      blocks = blocks.map(([y, x]) => [y, x]);
       for (let t = 0; t < 30; t++) {
         const clues = rects.map(([y, x, rh, rw]) => [y + PZ.randInt(r, rh), x + PZ.randInt(r, rw), rh * rw]);
-        const q = { h, w, clues };
+        const q = { h, w, clues, blocks };
         if (solveCount(q, 2, 2e5) === 1) return q;
       }
     }
   }
 
-  // 규칙 검사: 조각마다 숫자 하나, 그 숫자 = 칸 수, 판 전체를 빈틈없이 덮음
+  // 규칙 검사: 조각마다 숫자 하나, 그 숫자 = 칸 수, 검은 칸을 뺀 판 전체를 빈틈없이 덮음
   function evaluate(p, rects) {
     const { h, w } = p;
-    const cover = PZ.grid(h, w, 0);
+    const cover = PZ.grid(h, w, 0), black = PZ.grid(h, w, false);
+    for (const [y, x] of p.blocks || []) black[y][x] = true;
     const bad = rects.map(([t, l, rh, rw]) => {
       const inside = p.clues.filter(([y, x]) => y >= t && y < t + rh && x >= l && x < l + rw);
-      for (let y = t; y < t + rh; y++) for (let x = l; x < l + rw; x++) cover[y][x]++;
-      return !(inside.length === 1 && inside[0][2] === rh * rw);
+      let hasBlack = false;
+      for (let y = t; y < t + rh; y++) for (let x = l; x < l + rw; x++) { cover[y][x]++; if (black[y][x]) hasBlack = true; }
+      return hasBlack || !(inside.length === 1 && inside[0][2] === rh * rw); // 검은 칸을 품은 조각은 틀림
     });
     let empty = 0, overlap = 0;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!cover[y][x]) empty++; if (cover[y][x] > 1) overlap++; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!cover[y][x] && !black[y][x]) empty++; if (cover[y][x] > 1) overlap++; }
     const errors = bad.filter(Boolean).length + overlap;
     return { bad, empty, errors, done: empty === 0 && errors === 0 };
   }
@@ -178,6 +195,7 @@
       const ev = evaluate(p, rects);
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'cell' }, svg);
+      for (const [y, x] of p.blocks || []) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'sblock' }, svg);
       rects.forEach(([t, l, rh, rw], i) => {
         PZ.el('rect', { x: M + l * S + 0.6, y: M + t * S + 0.6, width: rw * S - 1.2, height: rh * S - 1.2, rx: 1.2, class: 'piece' + (ev.bad[i] ? ' bad' : ' good') }, svg);
       });
@@ -204,7 +222,7 @@
   PZ.register({
     id: 'shikaku',
     title: '칸 나누기',
-    rules: '선을 그어 판 전체를 <b>네모(직사각형) 조각</b>으로 나누십시오. 조각마다 숫자가 꼭 <b>하나</b> 들어가고, 그 숫자는 그 조각의 <b>칸 수</b>입니다.',
+    rules: '선을 그어 판 전체를 <b>네모(직사각형) 조각</b>으로 나누십시오. 조각마다 숫자가 꼭 <b>하나</b> 들어가고, 그 숫자는 그 조각의 <b>칸 수</b>입니다. <b>검은 칸</b>은 어느 조각에도 들어가지 않습니다.',
     howto: '한 모서리 칸에서 반대쪽 모서리 칸까지 끌면 조각이 생깁니다. 조각을 한 번 누르면 지워집니다. 규칙에 맞는 조각은 초록, 틀린 조각은 빨강으로 보입니다.',
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,

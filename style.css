@@ -109,7 +109,7 @@ a { color: inherit; }
 .num.err, .clue.err, .op.err { fill: var(--bad); }
 .clue { font-size: 5.4px; font-weight: 800; fill: var(--ink); }
 .op { font-size: 4.6px; font-weight: 800; fill: var(--ink); }
-.link { stroke: var(--accent); stroke-opacity: .28; stroke-width: 2.2; stroke-linecap: round; }
+.link { fill: none; stroke: var(--accent); stroke-opacity: .28; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 같은 숫자 잇기 */
 .path { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .9; }
@@ -118,6 +118,7 @@ a { color: inherit; }
 .endnum { font-size: 4.6px; }
 
 /* 칸 나누기 */
+.sblock { fill: #3a3a37; stroke: #3a3a37; stroke-width: .35; pointer-events: none; }
 .piece { fill: rgba(46, 111, 191, .08); stroke: var(--ink); stroke-width: .9; }
 .piece.good { fill: rgba(47, 138, 76, .16); stroke: var(--good); }
 .piece.bad { fill: rgba(200, 52, 59, .10); stroke: var(--bad); }
@@ -200,6 +201,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .qgrid { fill: none; stroke: rgba(0, 0, 0, .18); stroke-width: .3; pointer-events: none; }
 .qwall { stroke: var(--ink); stroke-width: .8; stroke-linecap: square; pointer-events: none; }
 .qx { stroke: rgba(0, 0, 0, .45); stroke-width: .6; stroke-linecap: round; pointer-events: none; }
+.qx.auto { stroke: rgba(0, 0, 0, .28); } /* 왕관 때문에 저절로 생긴 × (손으로 놓은 ×보다 옅게) */
 .crown { fill: var(--ink); pointer-events: none; }
 .crown.err { fill: var(--bad); }
 
@@ -246,7 +248,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 /* 블록 밀기 */
 .kbed { fill: #efe6d6; }
 .kgrid { fill: none; stroke: #e0d4bf; stroke-width: .3; }
-.kgoal { fill: none; stroke: #c8453b; stroke-width: .5; stroke-dasharray: 1.2 1; }
+.kgoal { fill: none; stroke: #c8453b; stroke-width: .5; } /* 점선은 klotski.js에서 모서리에 맞춰 정한다 */
 .kwall { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
 .kpiece { cursor: grab; }
 @media (prefers-reduced-motion: no-preference) { .kpiece { transition: transform .12s ease-out; } }
@@ -255,7 +257,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 /* 블록 기울이기 */
 .tcell { fill: #fbf8f1; stroke: var(--line); stroke-width: .3; }
 .twall { fill: #5b5a55; stroke: #5b5a55; stroke-width: .3; }
-.ttarget { fill: rgba(255, 255, 255, .6); stroke-width: .9; stroke-dasharray: 1.4 .8; }
+.ttarget { fill: rgba(255, 255, 255, .6); stroke-width: .9; } /* 점선은 tilt.js에서 모서리에 맞춰 정한다 */
 .tblock { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .tblock { transition: transform .16s ease-out; } }
 .tblock rect { stroke: rgba(0, 0, 0, .3); stroke-width: .4; }

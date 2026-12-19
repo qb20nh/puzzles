@@ -162,6 +162,12 @@
     return { done: big.r === p.goal[0] && big.c === p.goal[1] };
   }
 
+  // 정사각형 점선을 네 모서리·네 변이 똑같이 보이게: 변마다 점선 수를 정수로 맞추고 모서리 가운데에 선이 오게 한다
+  const symDash = (side, rx, per, fill) => {
+    const straight = side - 2 * rx, quarter = straight + (Math.PI * rx) / 2; // 사각형 길은 왼쪽 위 둥근 모서리 끝에서 시작한다
+    const s = ((straight + (Math.PI * rx) / 4) / quarter) * per;
+    return { pathLength: 4 * per, 'stroke-dasharray': `${fill} ${1 - fill}`, 'stroke-dashoffset': (((fill / 2 - s) % 1) + 1) % 1 };
+  };
   const COLORS = { B: '#c8453b', V: '#d9a55b', H: '#c98f45', S: '#b98a5a' };
 
   function mount(root, p, api) {
@@ -172,7 +178,7 @@
     // 판과 출구
     PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'kbed' }, svg);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'kgrid' }, svg);
-    PZ.el('rect', { x: M + p.goal[1] * S, y: M + p.goal[0] * S, width: 2 * S, height: 2 * S, class: 'kgoal' }, svg);
+    PZ.el('rect', { x: M + p.goal[1] * S, y: M + p.goal[0] * S, width: 2 * S, height: 2 * S, class: 'kgoal', ...symDash(2 * S, 0, 9, 0.55) }, svg);
     PZ.el('path', { d: `M${M},${M}H${M + w * S}V${M + h * S}H${M + (p.goal[1] + 2) * S}M${M + p.goal[1] * S},${M + h * S}H${M}Z`, class: 'kwall' }, svg);
     const layer = PZ.el('g', {}, svg);
     const els = pieces.map((pc) => {
@@ -201,9 +207,33 @@
       drag = { i, x: pt.x, y: pt.y, d: -1, k: 0 };
       svg.setPointerCapture(ev.pointerId);
     });
+    // 끄는 도중 다른 축으로 꺾으면, 그때까지 민 칸만큼을 한 수로 놓고 그 자리에서 새 방향으로 이어 민다
+    const commit = () => {
+      const { i, d, k } = drag;
+      if (k <= 0) return;
+      const [uy, ux] = PZ.DIRS[d];
+      history.push(pieces.map((x) => ({ ...x })));
+      pieces[i] = { ...pieces[i], r: pieces[i].r + uy * k, c: pieces[i].c + ux * k };
+      moves++;
+      drag.x += ux * k * S; drag.y += uy * k * S;
+      drag.k = 0;
+      api.changed();
+    };
     svg.addEventListener('pointermove', (ev) => {
       if (!drag) return;
-      const pt = board.point(ev), dx = pt.x - drag.x, dy = pt.y - drag.y;
+      let pt = board.point(ev), dx = pt.x - drag.x, dy = pt.y - drag.y;
+      // 꺾임은 블록이 멈춘 칸을 기준으로 본다: 옆으로 간 거리가 그 칸에서 더 민 거리보다 크면 꺾은 것
+      // (막혀서 더 못 가는 쪽으로 지나치게 끈 거리는 반 칸까지만 친다)
+      let turn = false;
+      if (drag.k > 0) {
+        const [uy, ux] = PZ.DIRS[drag.d];
+        const rest = Math.min(Math.abs(ux * dx + uy * dy - drag.k * S), S / 2), side = Math.abs(uy * dx - ux * dy);
+        turn = side >= 1.5 && side > rest;
+      }
+      if (turn) {
+        commit();
+        dx = pt.x - drag.x; dy = pt.y - drag.y;
+      }
       if (Math.hypot(dx, dy) < 1.5) { place(drag.i, 0, 0, false); drag.k = 0; return; }
       const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
       const max = reach(pieces, drag.i, d, w, h) * S;
@@ -251,7 +281,7 @@
     id: 'klotski',
     title: '블록 밀기',
     rules: '블록을 밀어 <b>빨간 큰 블록</b>을 아래쪽 <b>출구</b>(점선 자리)로 옮기십시오. 블록은 빈 곳으로만 가로·세로로 밀 수 있고, 들어 올리거나 돌릴 수 없습니다.',
-    howto: '블록을 누른 채 밀고 싶은 쪽으로 끕니다. 한 번에 여러 칸을 밀어도 한 수입니다. 아래 단추로 한 수씩 무를 수 있습니다.',
+    howto: '블록을 누른 채 밀고 싶은 쪽으로 끕니다. 한 번에 여러 칸을 밀어도 한 수입니다. 끄는 도중 방향을 꺾어 이어 밀 수 있고, 꺾을 때마다 한 수로 셉니다. 아래 단추로 한 수씩 무를 수 있습니다.',
     diffs: { easy: '4×5 · 8~16수', normal: '4×5 · 22~40수', hard: '4×5 · 45수 이상' },
     unique: false,
     generate, solveCount, evaluate, mount,

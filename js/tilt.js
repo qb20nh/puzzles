@@ -104,6 +104,12 @@
     return { on, done: on.every(Boolean) };
   }
 
+  // 정사각형 점선을 네 모서리·네 변이 똑같이 보이게: 변마다 점선 수를 정수로 맞추고 모서리 가운데에 선이 오게 한다
+  const symDash = (side, rx, per, fill) => {
+    const straight = side - 2 * rx, quarter = straight + (Math.PI * rx) / 2; // 사각형 길은 왼쪽 위 둥근 모서리 끝에서 시작한다
+    const s = ((straight + (Math.PI * rx) / 4) / quarter) * per;
+    return { pathLength: 4 * per, 'stroke-dasharray': `${fill} ${1 - fill}`, 'stroke-dashoffset': (((fill / 2 - s) % 1) + 1) % 1 };
+  };
   const COLORS = ['#d1495b', '#2e6fbf', '#3c9d5d', '#e08e0b'];
   const ARROWS = [{ label: '↑', value: 0 }, { label: '→', value: 1 }, { label: '↓', value: 2 }, { label: '←', value: 3 }];
 
@@ -115,7 +121,7 @@
     const history = [];
     for (let r = 0; r < n; r++)
       for (let c = 0; c < n; c++) PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: walls[r][c] ? 'twall' : 'tcell' }, svg);
-    p.targets.forEach(([r, c], i) => PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'ttarget', style: `stroke:${COLORS[i]}` }, svg));
+    p.targets.forEach(([r, c], i) => PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'ttarget', style: `stroke:${COLORS[i]}`, ...symDash(S - 2.4, 1.2, 4, 0.62) }, svg));
     PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
     const els = pos.map((_, i) => {
       const g = PZ.el('g', { class: 'tblock' }, svg);

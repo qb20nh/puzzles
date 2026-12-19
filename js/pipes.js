@@ -141,7 +141,8 @@
   const DIFF = { easy: { n: 5 }, normal: { n: 7 }, hard: { n: 9 } };
 
   function generate(diff, r) {
-    const { n } = DIFF[diff], N = n * n, src = [(n / 2) | 0, (n / 2) | 0];
+    // 물이 나오는 칸은 판 어디든 (가운데·가장자리·구석)
+    const { n } = DIFF[diff], N = n * n, src = [PZ.randInt(r, n), PZ.randInt(r, n)];
     const asPuzzle = (m) => ({ n, src, tiles: PZ.range(n).map((i) => m.slice(i * n, i * n + n)) });
     for (;;) {
       let m = randomTree(n, src, r), cnt = solveCount(asPuzzle(m), 2, 2e4);

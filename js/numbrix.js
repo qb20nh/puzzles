@@ -119,7 +119,7 @@
     for (const [v, [i, j]] of where) {
       const w = where.get(v + 1);
       if (!w) continue;
-      if (Math.abs(w[0] - i) + Math.abs(w[1] - j) === 1) links.push([i, j, w[0], w[1]]);
+      if (Math.abs(w[0] - i) + Math.abs(w[1] - j) === 1) links.push([i, j, w[0], w[1], v]);
       else bad[i][j] = bad[w[0]][w[1]] = true;
     }
     errors = bad.flat().filter(Boolean).length;
@@ -138,8 +138,14 @@
           const sel = entry.sel && entry.sel[0] === r && entry.sel[1] === c;
           PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' + (sel ? ' sel' : '') }, svg);
         }
-      for (const [a, b, c, d] of ev.links)
-        PZ.el('line', { x1: M + b * S + S / 2, y1: M + a * S + S / 2, x2: M + d * S + S / 2, y2: M + c * S + S / 2, class: 'link' }, svg);
+      // 이어진 수들을 한 줄로 그린다. 반투명 선을 토막토막 그리면 이음매가 진하게 겹쳐 보인다
+      let d = '', last = -2;
+      const at = (r, c) => `${M + c * S + S / 2} ${M + r * S + S / 2}`;
+      for (const [a, b, c, e, v] of ev.links.toSorted((x, y) => x[4] - y[4])) {
+        d += (v === last + 1 ? '' : `M${at(a, b)}`) + `L${at(c, e)}`;
+        last = v;
+      }
+      if (d) PZ.el('path', { d, class: 'link' }, svg);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const v = entry.vals[r][c];

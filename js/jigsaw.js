@@ -112,7 +112,7 @@
     return { bad, filled, errors, done: filled === n * n && !errors };
   }
 
-  // 이웃한 구역끼리 다른 색이 되도록 칠하기
+  // 이웃한 구역끼리 다른 색이 되도록 네 가지 색으로 칠하기 (지도는 늘 네 색이면 된다)
   function tint(p) {
     const n = p.n, adj = PZ.range(n).map(() => new Set());
     for (let i = 0; i < n; i++)
@@ -122,15 +122,24 @@
         if (i + 1 < n && p.region[i + 1][j] !== a) { adj[a].add(p.region[i + 1][j]); adj[p.region[i + 1][j]].add(a); }
       }
     const col = new Array(n).fill(-1);
-    for (let a = 0; a < n; a++) {
-      const used = new Set([...adj[a]].map((b) => col[b]));
-      let c = 0;
-      while (used.has(c)) c++;
-      col[a] = c;
-    }
+    const order = PZ.range(n).toSorted((a, b) => adj[b].size - adj[a].size); // 이웃이 많은 구역부터
+    const go = (k) => {
+      if (k === n) return true;
+      const a = order[k];
+      for (let c = 0; c < TINTS.length; c++) {
+        if ([...adj[a]].some((b) => col[b] === c)) continue;
+        col[a] = c;
+        if (go(k + 1)) return true;
+      }
+      col[a] = -1;
+      return false;
+    };
+    go(0);
     return col;
   }
-  const TINTS = ['#ffffff', '#efe9dc', '#e2ebf3', '#f3e6ea', '#e6f0e2', '#eee6f4'];
+  // 색약이 있어도 이웃 구역이 확실히 갈리도록 밝기를 크게 다르게 하고, 색은 노랑·파랑 축(적록 색약에도 보이는)으로 고른다.
+  // 흰색 L*100, 노랑 91, 파랑 87, 회갈색 82. 어느 색각이든 둘 사이 색차(ΔE)가 12 이상
+  const TINTS = ['#ffffff', '#f6e4a6', '#c6dbf2', '#d3cbbd'];
 
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;
@@ -145,7 +154,7 @@
         for (let c = 0; c < n; c++) {
           const isSel = sel && sel[0] === r && sel[1] === c;
           const same = sv && entry.vals[r][c] === sv;
-          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' + (isSel ? ' sel' : same ? ' same' : ''), style: isSel || same ? undefined : `fill:${TINTS[colors[p.region[r][c]] % TINTS.length]}` }, svg);
+          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' + (isSel ? ' sel' : same ? ' same' : ''), style: isSel || same ? undefined : `fill:${TINTS[colors[p.region[r][c]]]}` }, svg);
           const v = entry.vals[r][c];
           if (v) PZ.el('text', { x: M + c * S + S / 2, y: M + r * S + S / 2, class: 'num' + (entry.fixed(r, c) ? ' given' : ' user') + (ev.bad[r][c] ? ' err' : '') }, svg, v);
         }

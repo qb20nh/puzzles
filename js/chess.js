@@ -1,0 +1,291 @@
+// 체스 말로 밝히기
+// 문제: { n, walls: [[r, c], ...], pieces: ['Q', 'N', ...] }
+// 말이 움직여 갈 수 있는 칸과 말이 놓인 칸이 밝아진다. 퀸·룩·비숍은 다른 말이나 벽에 막히고, 나이트는 뛰어넘는다.
+// 주어진 말을 모두 놓고 벽이 아닌 칸을 모두 밝히면 끝 (답은 여럿일 수 있다)
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const PZ = G.PZ;
+
+  const ORTH = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+  const DIAG = [[-1, -1], [-1, 1], [1, 1], [1, -1]];
+  const KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+  // 종류마다: 미끄러지는 방향(slide) 또는 한 번 뛰는 칸(jump)
+  const KINDS = {
+    Q: { name: '퀸', glyph: '♛', slide: [...ORTH, ...DIAG] },
+    R: { name: '룩', glyph: '♜', slide: ORTH },
+    B: { name: '비숍', glyph: '♝', slide: DIAG },
+    N: { name: '나이트', glyph: '♞', jump: KNIGHT },
+    K: { name: '킹', glyph: '♚', jump: [...ORTH, ...DIAG] },
+  };
+  const ORDER = ['Q', 'R', 'B', 'N', 'K'];
+  const WALL = '#';
+
+  // cells: 길이 n*n, '' 빈칸, '#' 벽, 그 밖은 말 종류. 밝은 칸이면 1
+  function lights(n, cells) {
+    const lit = new Uint8Array(n * n);
+    for (let k = 0; k < n * n; k++) {
+      const t = cells[k];
+      if (!t || t === WALL) continue;
+      lit[k] = 1;
+      const r = (k / n) | 0, c = k % n, kind = KINDS[t];
+      if (kind.jump) {
+        for (const [dr, dc] of kind.jump) {
+          const y = r + dr, x = c + dc;
+          if (y >= 0 && y < n && x >= 0 && x < n && cells[y * n + x] !== WALL) lit[y * n + x] = 1;
+        }
+      } else {
+        for (const [dr, dc] of kind.slide)
+          for (let y = r + dr, x = c + dc; y >= 0 && y < n && x >= 0 && x < n; y += dr, x += dc) {
+            const v = cells[y * n + x];
+            if (v === WALL) break;
+            lit[y * n + x] = 1;
+            if (v) break; // 다른 말에 막힌다 (그 말이 있는 칸까지는 밝다)
+          }
+      }
+    }
+    return lit;
+  }
+
+  const emptyCells = (p) => {
+    const cells = new Array(p.n * p.n).fill('');
+    for (const [r, c] of p.walls) cells[r * p.n + c] = WALL;
+    return cells;
+  };
+
+  // 답 세기. 아직 어두운 칸 하나를 골라 (밝힐 방법이 가장 적은 칸), 남은 말 가운데 하나가 언젠가 그 칸을 밝혀야 하므로
+  // 그 칸을 밝힐 수 있는 (말 종류, 자리)만 차례로 놓아 본다. 나중에 놓는 말은 줄을 막을 뿐 새로 밝히지 않으므로 빠짐없다
+  function solveCount(p, limit = 2, budget = 2e6) {
+    const n = p.n, N = n * n, cells = emptyCells(p);
+    const need = cells.filter((v) => v !== WALL).length;
+    const left = {};
+    for (const t of p.pieces) left[t] = (left[t] || 0) + 1;
+    // 빈 판에서 한 말이 밝힐 수 있는 칸 수의 최댓값 (가지치기용)
+    const most = {};
+    for (const t of ORDER) {
+      let m = 0;
+      for (let k = 0; k < N; k++) {
+        if (cells[k]) continue;
+        const one = cells.slice();
+        one[k] = t;
+        m = Math.max(m, lights(n, one).reduce((s, v) => s + v, 0));
+      }
+      most[t] = m;
+    }
+    let count = 0, nodes = 0, remaining = p.pieces.length;
+    const rec = () => {
+      if (++nodes > budget) return true;
+      const lit = lights(n, cells);
+      let dark = 0;
+      for (let k = 0; k < N; k++) if (!lit[k] && cells[k] !== WALL) dark++;
+      if (!remaining) {
+        if (!dark) { count++; return count >= limit; }
+        return false;
+      }
+      // 남은 말을 모두 놓으면 됨: 다 밝았으면 남은 말을 놓을 자리가 있는지만 보면 되지만, 놓으면 줄이 막힐 수 있으므로 그대로 찾는다
+      let bound = 0;
+      for (const t in left) bound += left[t] * most[t];
+      if (dark > bound) return false;
+      // 어두운 칸 하나를 고른다 (밝힐 수 있는 놓기가 가장 적은 칸)
+      let best = null;
+      if (dark) {
+        // 놓을 수 있는 (종류, 자리)마다 한 번만 밝혀 보고, 어두운 칸마다 그 칸을 밝히는 놓기를 모은다
+        const opts = new Map();
+        for (let k = 0; k < N; k++) if (!lit[k] && cells[k] !== WALL) opts.set(k, []);
+        for (const t of ORDER) {
+          if (!left[t]) continue;
+          for (let s = 0; s < N; s++) {
+            if (cells[s]) continue;
+            cells[s] = t;
+            const l2 = lights(n, cells);
+            cells[s] = '';
+            for (const [k, o] of opts) if (l2[k]) o.push([t, s]);
+          }
+        }
+        for (const o of opts.values()) {
+          if (!o.length) return false;
+          if (!best || o.length < best.length) best = o;
+        }
+      } else {
+        // 모두 밝은데 말이 남았다: 남은 말 하나를 아무 빈칸에나 놓아 본다
+        const t = ORDER.find((x) => left[x]);
+        best = [];
+        for (let s = 0; s < N; s++) if (!cells[s]) best.push([t, s]);
+      }
+      for (const [t, s] of best) {
+        cells[s] = t; left[t]--; remaining--;
+        const stop = rec();
+        cells[s] = ''; left[t]++; remaining++;
+        if (stop) return true;
+      }
+      return false;
+    };
+    rec();
+    return nodes > budget ? -1 : count;
+  }
+
+  const DIFF = {
+    easy: { n: 5, walls: [0, 2], queens: 1, cut: 0 },
+    normal: { n: 6, walls: [1, 4], queens: 1, cut: 1 },
+    hard: { n: 7, walls: [2, 6], queens: 2, cut: 2 },
+  };
+
+  // 말을 하나씩 가장 많이 밝히는 자리에 놓아 판을 다 밝힌 다음, 어려울수록 빼도 여전히 풀리는 말을 빼서 빠듯하게 만든다
+  function generate(diff, r) {
+    const { n, walls: [w0, w1], queens, cut } = DIFF[diff], N = n * n;
+    for (;;) {
+      const walls = [];
+      const nw = w0 + PZ.randInt(r, w1 - w0 + 1);
+      while (walls.length < nw) {
+        const k = PZ.randInt(r, N);
+        if (!walls.some(([y, x]) => y * n + x === k)) walls.push([(k / n) | 0, k % n]);
+      }
+      const base = { n, walls, pieces: [] };
+      const cells = emptyCells(base);
+      const pieces = [];
+      for (;;) {
+        const lit = lights(n, cells);
+        if (cells.every((v, k) => v === WALL || lit[k])) break;
+        const pool = ORDER.filter((t) => t !== 'Q' || pieces.filter((x) => x === 'Q').length < queens);
+        const t = pool[PZ.randInt(r, pool.length)];
+        let bestGain = -1, spots = [];
+        for (let k = 0; k < N; k++) {
+          if (cells[k]) continue;
+          cells[k] = t;
+          const l2 = lights(n, cells);
+          cells[k] = '';
+          let g = 0;
+          for (let j = 0; j < N; j++) if (l2[j] && !lit[j]) g++;
+          if (g > bestGain) { bestGain = g; spots = [k]; } else if (g === bestGain) spots.push(k);
+        }
+        const k = spots[PZ.randInt(r, spots.length)];
+        cells[k] = t;
+        pieces.push(t);
+      }
+      // 빼 보기: 남은 말로도 여전히 다 밝힐 수 있으면 뺀다 (cut번 돌며)
+      let set = pieces.slice();
+      for (let pass = 0; pass < cut; pass++)
+        for (const t of PZ.shuffle(r, ORDER.filter((x) => set.includes(x)))) {
+          const i = set.indexOf(t);
+          const fewer = set.slice(0, i).concat(set.slice(i + 1));
+          if (fewer.length && solveCount({ n, walls, pieces: fewer }, 1, 3e4) === 1) set = fewer;
+        }
+      if (set.length < 2) continue; // 말 하나짜리는 너무 쉽다
+      set.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+      return { n, walls, pieces: set };
+    }
+  }
+
+  // 규칙 검사: 놓은 말로 밝힌 칸 세기, 말을 다 놓았는지
+  function evaluate(p, placed) {
+    const n = p.n, cells = emptyCells(p);
+    for (const [k, t] of placed) cells[k] = t;
+    const lit = lights(n, cells);
+    let dark = 0;
+    for (let k = 0; k < n * n; k++) if (cells[k] !== WALL && !lit[k]) dark++;
+    const left = p.pieces.length - placed.size;
+    return { lit, dark, left, done: dark === 0 && left === 0 };
+  }
+
+  function mount(root, p, api) {
+    const n = p.n, N = n * n, S = 10, M = 1;
+    const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
+    const isWall = new Uint8Array(N);
+    for (const [r, c] of p.walls) isWall[r * n + c] = 1;
+    let placed = new Map(); // 칸 번호 → 말 종류
+    let pick = null; // 놓을 말 종류
+    const leftOf = (t) => p.pieces.filter((x) => x === t).length - [...placed.values()].filter((x) => x === t).length;
+    const kinds = ORDER.filter((t) => p.pieces.includes(t));
+    const choose = () => { if (!pick || !leftOf(pick)) pick = kinds.find((t) => leftOf(t) > 0) || null; };
+
+    // 말 고르는 단추 (남은 개수와 함께)
+    const tray = PZ.el('div', { class: 'tray', role: 'group', 'aria-label': '놓을 말' }, api.pad);
+    const buttons = kinds.map((t) => {
+      const b = PZ.el('button', { type: 'button', class: 'key tkey' }, tray);
+      b.addEventListener('click', () => { pick = t; draw(); });
+      return b;
+    });
+
+    function draw() {
+      choose();
+      board.clear();
+      const ev = evaluate(p, placed);
+      for (let k = 0; k < N; k++) {
+        const r = (k / n) | 0, c = k % n;
+        PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: isWall[k] ? 'cwall' : 'ccell' + (ev.lit[k] ? ' lit' : '') }, svg);
+      }
+      PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+      for (const [k, t] of placed) PZ.el('text', { x: M + (k % n) * S + S / 2, y: M + ((k / n) | 0) * S + S / 2 + 0.3, class: 'cpiece' }, svg, KINDS[t].glyph);
+      kinds.forEach((t, i) => {
+        const b = buttons[i], left = leftOf(t);
+        b.textContent = `${KINDS[t].glyph} ${KINDS[t].name} ${left}`;
+        b.setAttribute('aria-label', `${KINDS[t].name}, 남은 ${left}개`);
+        b.setAttribute('aria-pressed', String(pick === t));
+        b.disabled = !left;
+      });
+    }
+
+    // 빈칸을 누르면 고른 말을 놓고, 말을 누르면 집어 든다 (그 말이 다시 골라진다). 말을 끌어 다른 빈칸으로 옮길 수도 있다
+    const tap = ([r, c]) => {
+      const k = r * n + c;
+      if (isWall[k]) return;
+      if (placed.has(k)) { pick = placed.get(k); placed.delete(k); }
+      else { choose(); if (!pick) { api.toast('놓을 말이 남지 않았습니다. 놓은 말을 눌러 집어 드십시오.'); return; } placed.set(k, pick); }
+      draw();
+      api.changed();
+    };
+    let drag = null;
+    svg.addEventListener('pointerdown', (ev) => {
+      const cell = board.cellAt(ev);
+      if (!cell) return;
+      ev.preventDefault();
+      drag = { from: cell, moved: false };
+      svg.setPointerCapture(ev.pointerId);
+    });
+    svg.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      const c = board.cellAt(ev);
+      if (c && (c[0] !== drag.from[0] || c[1] !== drag.from[1])) drag.moved = true;
+    });
+    svg.addEventListener('pointerup', (ev) => {
+      if (!drag) return;
+      const { from, moved } = drag;
+      drag = null;
+      const to = board.cellAt(ev), kf = from[0] * n + from[1];
+      if (!moved) { tap(from); return; }
+      // 놓인 말을 빈칸으로 끌면 옮긴다
+      if (to && placed.has(kf)) {
+        const kt = to[0] * n + to[1];
+        if (!isWall[kt] && !placed.has(kt)) { placed.set(kt, placed.get(kf)); placed.delete(kf); draw(); api.changed(); }
+      }
+    });
+    svg.addEventListener('pointercancel', () => { drag = null; });
+    board.keyboard({ tap });
+    board.describe = ([r, c]) => {
+      const k = r * n + c;
+      if (isWall[k]) return '벽';
+      const lit = evaluate(p, placed).lit[k];
+      return (placed.has(k) ? KINDS[placed.get(k)].name : '빈칸') + (lit ? ', 밝음' : ', 어두움');
+    };
+    draw();
+
+    return {
+      reset: () => { placed = new Map(); pick = null; draw(); api.changed(); },
+      key: board.key,
+      check: () => {
+        const ev = evaluate(p, placed);
+        const note = !ev.left ? undefined : ev.dark ? `놓을 말 ${ev.left}개` : `어두운 칸은 없지만 놓을 말 ${ev.left}개가 남았습니다`;
+        return { done: ev.done, errors: 0, empty: ev.dark, unit: '어두운 칸', note };
+      },
+    };
+  }
+
+  PZ.register({
+    id: 'chess',
+    title: '체스 말로 밝히기',
+    rules: '주어진 <b>체스 말을 모두</b> 판에 놓아 벽이 아닌 <b>모든 칸을 밝히십시오</b>. 말이 놓인 칸과 그 말이 <b>움직여 갈 수 있는 칸</b>이 밝아집니다. 퀸·룩·비숍은 다른 말이나 벽에 <b>막히고</b>, 나이트는 뛰어넘습니다.',
+    howto: '아래에서 말을 고르고 빈칸을 누르면 놓입니다. 놓인 말을 누르면 다시 집어 들고, 끌면 다른 빈칸으로 옮깁니다. 밝은 칸은 노랗게 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 놓거나 집어 듭니다.',
+    diffs: { easy: '5×5', normal: '6×6', hard: '7×7' },
+    unique: false,
+    generate, solveCount, evaluate, mount,
+  });
+})();

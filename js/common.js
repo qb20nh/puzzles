@@ -66,6 +66,8 @@
     }
     return out;
   });
+  // 폭 w인 판에서 칸 번호 a·b가 상하좌우로 붙어 있는지
+  PZ.adjacent = (w) => (a, b) => Math.abs(((a / w) | 0) - ((b / w) | 0)) + Math.abs((a % w) - (b % w)) === 1;
   PZ.popcount = (x) => { let c = 0; while (x) { x &= x - 1; c++; } return c; };
 
   // inside(r,c)가 참인 칸들이 상하좌우로 모두 이어져 있는지 (칸이 하나도 없으면 false)
@@ -554,12 +556,21 @@
     board.keyboard({ tap: (c) => { if (down(c) !== false) up(false, false); }, drag: { down, over, up } });
   };
 
+  // 끄는 동안 다시 그리기를 한 프레임에 한 번으로 모은다 (빨리 끌면 pointermove가 프레임보다 자주 온다: 느린 휴대폰).
+  // later(): 다음 프레임에 한 번 그린다. now(): 기다리던 것을 버리고 바로 그린다 (손을 뗄 때 등)
+  PZ.frames = (draw) => {
+    let frame = 0;
+    return {
+      later: () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); },
+      now: () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } draw(); },
+    };
+  };
+
   // 칸 상태 칠하기: 누르면 next 상태로 바꾸고, 누른 채 끌면 지나는 칸을 같은 상태로 칠한다
   // 빠르게 끌 때 여러 칸을 지나도 화면은 한 프레임에 한 번만 다시 그린다 (느린 휴대폰)
   PZ.paintCells = (board, { get, set, next = (v) => (v + 1) % 3, locked = () => false, draw, changed }) => {
-    let paint = 0, frame = 0;
-    const later = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); };
-    const now = () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } draw(); };
+    let paint = 0;
+    const { later, now } = PZ.frames(draw);
     PZ.dragCells(board, {
       down: (c) => { if (locked(c)) return false; paint = next(get(c)); set(c, paint); now(); },
       over: (c) => { if (!locked(c)) { set(c, paint); later(); } },

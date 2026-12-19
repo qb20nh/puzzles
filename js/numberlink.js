@@ -175,7 +175,7 @@
     const ownerOf = (c) => paths.findIndex((pt) => pt.includes(c));
     const complete = (k) => { const pt = paths[k]; return pt.length >= 2 && endOf.get(pt[pt.length - 1]) === k && pt[pt.length - 1] !== pt[0]; };
     const cellAt = (ev) => { const at = board.cellAt(ev); return at ? at[0] * w + at[1] : -1; };
-    const adj = (a, b) => Math.abs(((a / w) | 0) - ((b / w) | 0)) + Math.abs((a % w) - (b % w)) === 1;
+    const adj = PZ.adjacent(w);
 
     // 칸 c에서 선 긋기를 시작한다. 숫자면 새로, 그은 선 위면 그 뒤를 지우고 이어서. 시작할 수 없으면 false
     const start = (c) => {
@@ -216,7 +216,7 @@
         for (let y = hy + dy, x = hx + dx; ; y += dy, x += dx) { steps.push(y * w + x); if (y === cy && x === cx) break; }
       }
       for (const s of steps) if (!stepTo(k, s)) break;
-      draw();
+      frame.later();
     });
     const stepTo = (k, c) => {
       const pt = paths[k];
@@ -238,7 +238,7 @@
       const k = drag.k;
       if (paths[k].length === 1) paths[k] = [];
       drag = null;
-      draw();
+      frame.now();
       api.changed();
     };
     svg.addEventListener('pointerup', end);
@@ -262,6 +262,7 @@
     };
 
     const center = (c) => [M + (c % w) * S + S / 2, M + ((c / w) | 0) * S + S / 2];
+    const frame = PZ.frames(draw); // 끄는 동안은 한 프레임에 한 번만 다시 그린다
     function draw() {
       board.clear();
       for (let r = 0; r < h; r++)

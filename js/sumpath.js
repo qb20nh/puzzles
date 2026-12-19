@@ -35,7 +35,7 @@
     if (path.length - o < 3 || (path.length - o) % 2 === 0 || new Set(path).size !== path.length) return false;
     for (let i = 0; i < path.length; i++) {
       if (i >= o && isNum(cells[path[i]]) !== ((i - o) % 2 === 0)) return false;
-      if (i && Math.abs(((path[i] / n) | 0) - ((path[i - 1] / n) | 0)) + Math.abs((path[i] % n) - (path[i - 1] % n)) !== 1) return false;
+      if (i && !PZ.adjacent(n)(path[i], path[i - 1])) return false;
     }
     return true;
   }
@@ -173,7 +173,7 @@
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let paths = [];
     let drag = null; // { k }: 지금 그리는 길
-    const adj = (a, b) => Math.abs(((a / n) | 0) - ((b / n) | 0)) + Math.abs((a % n) - (b % n)) === 1;
+    const adj = PZ.adjacent(n);
     const cellNo = ([r, c]) => r * n + c;
     // 칸 c가 끝점(첫 칸·끝 칸)인 길. 여럿이면 나중에 그은 길
     const endOf = (c) => paths.findLastIndex((pt) => pt[0] === c || pt[pt.length - 1] === c);
@@ -212,7 +212,7 @@
       if (!drag) return;
       drag = null;
       tidy(); // 한 칸만 남은 길은 버린다
-      draw();
+      frame.now();
       api.changed();
     };
     // 누르기만 하면: 길의 끝점이면 그 길을 지운다
@@ -242,7 +242,7 @@
       if (c === head) return;
       // 빨리 끌어 칸을 건너뛰었으면 한 칸씩 따라간다
       for (const x of PZ.cellsBetween([(head / n) | 0, head % n], at)) if (!stepTo(cellNo(x))) break;
-      draw();
+      frame.later();
     });
     svg.addEventListener('pointerup', () => {
       if (!press) return;
@@ -276,6 +276,7 @@
 
     const center = (c) => [M + (c % n) * S + S / 2, M + ((c / n) | 0) * S + S / 2];
     const color = (k) => PZ.COLORS[paths[k].col % PZ.COLORS.length];
+    const frame = PZ.frames(draw); // 끄는 동안은 한 프레임에 한 번만 다시 그린다
     function draw() {
       board.clear();
       const ev = evaluate(p, paths);
@@ -315,10 +316,13 @@
       list.textContent = '';
       p.targets.forEach((t, j) => {
         const on = ev.owner[j] >= 0, d = j + 2;
+        // 화면 읽기: 목록(ol)이 차례를 읽어 주므로 글만 둔다. ✓는 읽지 않고 '맞춤'을 따로 읽힌다 (li의 aria-label은 무시하는 낭독기가 많다)
         const li = PZ.el('li', { class: on ? 'on' : '' }, list);
-        PZ.el('span', {}, li, on ? `✓ ${t}` : String(t));
+        const big = PZ.el('span', {}, li);
+        if (on) PZ.el('span', { 'aria-hidden': 'true' }, big, '✓ ');
+        big.append(String(t));
         PZ.el('small', {}, li, `숫자 ${d}개`);
-        li.setAttribute('aria-label', `${j + 1}번째 목표 ${t}, 숫자 ${d}개로${on ? ', 맞춤' : ''}`);
+        if (on) PZ.el('span', { class: 'visually-hidden' }, li, ', 맞춤');
       });
     }
     draw();

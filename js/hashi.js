@@ -185,7 +185,7 @@
       if (!drag) return;
       const pt = board.point(ev);
       drag.mx = pt.x; drag.my = pt.y;
-      draw();
+      frame.later(); // 한 프레임에 한 번만
     });
     svg.addEventListener('pointerup', (ev) => {
       if (!drag) return;
@@ -243,6 +243,7 @@
     };
     svg.addEventListener('pointercancel', () => { drag = null; draw(); });
 
+    const frame = PZ.frames(draw);
     function draw() {
       board.clear();
       const ev = evaluate(p, gph, val);

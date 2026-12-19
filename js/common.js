@@ -201,6 +201,10 @@
     const step = cell + gap;
     const W = left + cols * step - gap + right, H = top + rows * step - gap + bottom;
     const svg = PZ.el('svg', { viewBox: `0 0 ${W} ${H}`, class: cls }, root);
+    // 터치 화면: 두 번째 손가락과 마우스 오른쪽·가운데 단추는 무시하고, 길게 누를 때 뜨는 메뉴를 막는다
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
+      svg.addEventListener(t, (ev) => { if (!ev.isPrimary || (t === 'pointerdown' && ev.button > 0)) ev.stopImmediatePropagation(); }, true);
+    svg.addEventListener('contextmenu', (ev) => ev.preventDefault());
     return {
       svg,
       point: (ev) => PZ.svgPoint(svg, ev),
@@ -247,12 +251,15 @@
   };
 
   // 칸 상태 칠하기: 누르면 next 상태로 바꾸고, 누른 채 끌면 지나는 칸을 같은 상태로 칠한다
+  // 빠르게 끌 때 여러 칸을 지나도 화면은 한 프레임에 한 번만 다시 그린다 (느린 휴대폰)
   PZ.paintCells = (board, { get, set, next = (v) => (v + 1) % 3, locked = () => false, draw, changed }) => {
-    let paint = 0;
+    let paint = 0, frame = 0;
+    const later = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); };
+    const now = () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } draw(); };
     PZ.dragCells(board, {
-      down: (c) => { if (locked(c)) return false; paint = next(get(c)); set(c, paint); draw(); },
-      over: (c) => { if (!locked(c)) { set(c, paint); draw(); } },
-      up: () => changed(),
+      down: (c) => { if (locked(c)) return false; paint = next(get(c)); set(c, paint); now(); },
+      over: (c) => { if (!locked(c)) { set(c, paint); later(); } },
+      up: () => { now(); changed(); },
     });
   };
 

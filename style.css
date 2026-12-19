@@ -30,7 +30,8 @@ a { color: inherit; }
   padding: 18px 18px 16px; text-decoration: none; min-height: 140px;
   transition: transform .12s, box-shadow .12s;
 }
-.card:hover, .card:focus-visible { transform: translateY(-2px); box-shadow: 4px 4px 0 var(--ink); outline: none; }
+.card:focus-visible { transform: translateY(-2px); box-shadow: 4px 4px 0 var(--ink); outline: none; }
+@media (hover: hover) { .card:hover { transform: translateY(-2px); box-shadow: 4px 4px 0 var(--ink); } }
 .cardtitle { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
 .cardsub { color: var(--muted); line-height: 1.5; font-size: .98rem; }
 .cardbadge { margin-top: auto; font-size: .85rem; color: var(--good); font-weight: 700; }
@@ -127,7 +128,23 @@ a { color: inherit; }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 9px; font-size: 1rem; z-index: 11; }
 
+/* 휴대폰·터치 */
+button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 화면이 확대되지 않게 */
+.board { -webkit-touch-callout: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+@media (max-height: 560px) { /* 가로로 눕힌 휴대폰 */
+  .top { padding: 8px 16px; }
+  .play { padding-top: 6px; }
+  .titlebar { margin: 0 0 6px; }
+}
+
 @media (max-width: 520px) {
+  .top { padding: 10px 14px; }
+  .play { padding: 8px 8px 32px; }
+  .rules { padding: 8px 12px; }
+  .rules p { font-size: 1rem; }
   .titlebar h1 { font-size: 1.3rem; }
   .chip { min-width: 0; flex: 1; padding: 6px 4px; font-size: .92rem; white-space: nowrap; }
   .btn { padding: 10px 14px; }
@@ -241,3 +258,10 @@ a { color: inherit; }
 .lcell.on { fill: #55534d; }
 .lcell.err { fill: var(--bad); }
 .lletter { font-size: 4px; font-weight: 800; fill: rgba(255, 255, 255, .85); }
+
+/* 판 크기: 휴대폰 주소창 높이를 뺀 실제 화면 높이 기준 (뒤에 두어야 위 크기들을 덮는다) */
+@supports (height: 1dvh) {
+  .board { width: min(100%, 560px, 68dvh); }
+  .board.wide { width: min(100%, 640px, 76dvh); }
+  .board.tall { width: min(100%, 440px, 52dvh); }
+}

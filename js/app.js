@@ -3,16 +3,80 @@
   const PZ = window.PZ;
   const $ = (id) => document.getElementById(id);
   const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
-  let ctrl = null, cur = null, started = 0, timer = 0, finished = false, solvedOnce = false;
+  let ctrl = null, cur = null, started = 0, timer = 0, finished = false, solvedOnce = false, rulesFor = null;
 
   // ---------- 메뉴 ----------
   const cards = $('cards');
-  for (const p of PZ.puzzles) {
+  for (const p of PZ.catalog) {
     const a = PZ.el('a', { class: 'card', href: '#' + p.id + '/normal' }, cards);
     PZ.el('span', { class: 'cardtitle' }, a, p.title);
-    PZ.el('span', { class: 'cardsub' }, a, p.rules.replace(/<[^>]+>/g, '').split('. ')[0] + '.');
+    PZ.el('span', { class: 'cardsub' }, a, p.sub);
     const best = localStorage.getItem('pz-solved-' + p.id);
     if (best) PZ.el('span', { class: 'cardbadge' }, a, `${best}문제 풂`);
+  }
+
+  // ---------- 퍼즐 스크립트 받기 ----------
+  // 첫 화면에는 목록만 필요하므로 퍼즐 스크립트는 고를 때 받는다 (느린 네트워크)
+  const scriptsOf = (c) => (c.entry ? ['entry.js', c.file] : [c.file]);
+  const urlOf = (f) => new URL('js/' + f, location.href).href;
+  const loading = new Map();
+  const loadScript = (f) => {
+    if (!loading.has(f))
+      loading.set(f, new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = 'js/' + f;
+        el.onload = resolve;
+        el.onerror = () => { loading.delete(f); el.remove(); reject(new Error(f)); }; // 다음에 다시 시도할 수 있게
+        document.head.appendChild(el);
+      }));
+    return loading.get(f);
+  };
+  const loadPuzzle = (c) => Promise.all(scriptsOf(c).map(loadScript)).then(() => PZ.puzzles.find((x) => x.id === c.id));
+
+  // ---------- 문제 만들기 ----------
+  // 일꾼(Web Worker)에서 만들어 화면이 멈추지 않게 한다. 일꾼을 쓸 수 없으면(파일로 직접 연 경우 등) 여기서 만든다.
+  // 푸는 동안 다음 문제를 미리 만들어 두어 '새 문제'가 바로 뜨게 한다 (느린 휴대폰)
+  let worker = null, jobs = 0, pending = null, ready = null;
+  function startWorker() {
+    try {
+      worker = new Worker('js/worker.js');
+      worker.onmessage = ({ data }) => {
+        if (!pending || data.job !== pending.job) return;
+        const job = pending;
+        pending = null;
+        if (data.error) fail(job); else job.resolve(data.puzzle);
+      };
+      worker.onerror = (e) => {
+        e.preventDefault();
+        worker = null;
+        if (pending) { const job = pending; pending = null; fail(job); }
+      };
+    } catch (e) { worker = null; }
+  }
+  // 일꾼이 실패하면 여기서 만든다. 미리 만들기였다면 화면을 멈추지 않도록 그냥 버린다
+  const fail = (job) => { if (!job.ahead) job.local(); };
+  function generate(c, p, mode, seed, ahead = false) {
+    const key = `${p.id}/${mode}/${seed}`;
+    if (ready && ready.key === key) { const q = ready.puzzle; ready = null; return Promise.resolve(q); }
+    if (pending && pending.key === key) { pending.ahead = pending.ahead && ahead; return pending.promise; }
+    if (pending) { worker.terminate(); worker = null; pending = null; } // 아직 만들던 문제는 버린다
+    if (!worker) startWorker();
+    if (!worker && ahead) return null;
+    let resolve;
+    const promise = new Promise((r) => (resolve = r));
+    // '만드는 중'이 먼저 그려지도록 잠깐 미룬 뒤 만든다
+    const local = () => setTimeout(() => resolve(p.generate(mode, PZ.rng(seed))), 30);
+    if (!worker) { local(); return promise; }
+    pending = { key, job: ++jobs, resolve, local, promise, ahead };
+    worker.postMessage({ job: jobs, id: p.id, mode, seed, scripts: ['common.js', ...scriptsOf(c)].map(urlOf) });
+    return promise;
+  }
+  function makeAhead(c, p, mode) {
+    const seed = newSeed(), key = `${p.id}/${mode}/${seed}`;
+    const pr = generate(c, p, mode, seed, true);
+    if (!pr) return null;
+    pr.then((q) => { if (!(ready && ready.key === key) && cur && cur.next === seed) ready = { key, puzzle: q }; });
+    return seed;
   }
 
   // ---------- 퍼즐 화면 ----------
@@ -78,6 +142,13 @@
     $('ptitle').textContent = p.title;
     $('prules').innerHTML = p.rules;
     $('phowto').textContent = p.howto;
+    // 작은 화면에서는 한 번 본 퍼즐의 규칙을 접어 판이 먼저 보이게 한다
+    if (rulesFor !== p.id) {
+      rulesFor = p.id;
+      const small = matchMedia('(max-width: 520px), (max-height: 560px)').matches, k = 'pz-rules-' + p.id;
+      $('rulesbox').open = !small || !localStorage.getItem(k);
+      localStorage.setItem(k, '1');
+    }
     ctrl = p.mount($('board'), puzzle, { pad: $('pad'), changed, toast });
     $('pad').hidden = !$('pad').childElementCount;
     started = Date.now();
@@ -101,10 +172,12 @@
 
   function route() {
     let [id, mode, seedStr] = location.hash.slice(1).split('/');
-    const p = PZ.puzzles.find((x) => x.id === id);
+    const c = PZ.catalog.find((x) => x.id === id);
     clearInterval(timer);
-    if (!p) {
-      ctrl = null; cur = null;
+    ctrl = null;
+    if (!c) {
+      cur = null;
+      rulesFor = null; // 목록에 다녀오면 규칙 접기를 다시 정한다
       $('menu').hidden = false;
       $('play').hidden = true;
       $('done').hidden = true;
@@ -113,25 +186,39 @@
     }
     $('menu').hidden = true;
     $('play').hidden = false;
-    document.title = `${p.title} · 심심풀이 퍼즐`;
+    document.title = `${c.title} · 심심풀이 퍼즐`;
     if (!DIFF_NAMES[mode]) mode = 'normal';
     const seed = +seedStr || newSeed();
-    cur = { p, mode, seed };
-    chooser(p, mode);
+    const me = (cur = { c, p: null, mode, seed, next: null });
+    $('ptitle').textContent = c.title;
     $('board').textContent = '';
     $('pad').textContent = '';
-    $('pinfo').textContent = '문제를 만드는 중…';
+    $('pad').hidden = true;
+    $('msg').textContent = '';
+    $('done').hidden = true;
     $('ptime').textContent = '';
-    // 화면에 '만드는 중'이 먼저 보이도록 잠깐 미룸
-    setTimeout(() => {
-      const q = p.generate(mode, PZ.rng(seed));
-      if (cur && cur.p === p && cur.seed === seed) show(p, q, `${DIFF_NAMES[mode]} ${p.diffs[mode]} · ${seed}번`);
-    }, 30);
+    if (rulesFor !== c.id) { $('prules').textContent = ''; $('phowto').textContent = ''; }
+    const p0 = PZ.puzzles.find((x) => x.id === id);
+    if (!p0) { $('choose').textContent = ''; $('pinfo').textContent = '퍼즐을 받는 중…'; }
+    (p0 ? Promise.resolve(p0) : loadPuzzle(c)).then(
+      (p) => {
+        if (cur !== me) return;
+        me.p = p;
+        chooser(p, mode);
+        $('pinfo').textContent = '문제를 만드는 중…';
+        return generate(c, p, mode, seed).then((q) => {
+          if (cur !== me) return;
+          show(p, q, `${DIFF_NAMES[mode]} ${p.diffs[mode]} · ${seed}번`);
+          me.next = makeAhead(c, p, mode);
+        });
+      },
+      () => { if (cur === me) $('pinfo').textContent = '퍼즐을 받지 못했습니다. 인터넷 연결을 확인한 뒤 다시 고르십시오.'; },
+    );
   }
 
   function newPuzzle() {
     if (!cur) return;
-    location.hash = `${cur.p.id}/${cur.mode}/${newSeed()}`;
+    location.hash = `${cur.c.id}/${cur.mode}/${cur.next || newSeed()}`;
   }
 
   $('bcheck').addEventListener('click', check);
@@ -145,10 +232,14 @@
   $('dnew').addEventListener('click', newPuzzle);
   $('dclose').addEventListener('click', () => ($('done').hidden = true));
   document.addEventListener('keydown', (e) => {
-    if (!ctrl || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!ctrl || e.altKey || ((e.ctrlKey || e.metaKey) && e.key !== 'z')) return;
     if (e.key === 'Escape') { $('done').hidden = true; return; }
     ctrl.key(e);
   });
   window.addEventListener('hashchange', route);
   route();
+
+  // 한 번 받은 파일을 저장해 두어 느린 네트워크·오프라인에서도 바로 열리게 (sw.js)
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();

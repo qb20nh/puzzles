@@ -6,17 +6,20 @@ const vm = require('vm');
 
 const dir = path.join(__dirname, '..', 'js');
 const ctx = vm.createContext({ console, Date, Math, JSON });
-// index.html이 싣는 순서대로 (app.js 빼고)
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const scripts = [...html.matchAll(/src="js\/([\w-]+\.js)"/g)].map((m) => m[1]).filter((f) => f !== 'app.js');
-for (const f of scripts) {
-  const file = path.join(dir, f);
-  vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: f });
-}
+const load = (f) => vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
+// 화면처럼: 공통 도구와 목록을 먼저, 퍼즐 스크립트는 목록에 적힌 대로
+['common.js', 'entry.js', 'catalog.js'].forEach(load);
 const PZ = ctx.PZ;
+let fail = 0;
+for (const c of PZ.catalog) {
+  load(c.file);
+  const p = PZ.puzzles.find((x) => x.id === c.id);
+  const sub = p && p.rules.replace(/<[^>]+>/g, '').split('. ')[0] + '.';
+  if (!p || p.title !== c.title || sub !== c.sub) { console.log(`목록(catalog.js)과 퍼즐이 다릅니다: ${c.id}`); fail++; }
+}
+if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }
 const only = process.argv[2];
 const reps = +(process.argv[3] || 3);
-let fail = 0;
 for (const p of PZ.puzzles) {
   if (only && p.id !== only) continue;
   console.log(p.id);

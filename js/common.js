@@ -259,8 +259,9 @@
         el.setAttribute('x', x1); el.setAttribute('y', y1); el.setAttribute('width', +(x2 - x1).toFixed(4)); el.setAttribute('height', +(y2 - y1).toFixed(4));
       } else if (tag === 'line') {
         const x1 = num(el, 'x1'), y1 = num(el, 'y1'), x2 = num(el, 'x2'), y2 = num(el, 'y2');
-        if (y1 === y2) { el.setAttribute('y1', Y(y1)); el.setAttribute('y2', Y(y1)); el.setAttribute('x1', X(x1, 0)); el.setAttribute('x2', X(x2, 0)); }
-        else if (x1 === x2) { el.setAttribute('x1', X(x1)); el.setAttribute('x2', X(x1)); el.setAttribute('y1', Y(y1, 0)); el.setAttribute('y2', Y(y2, 0)); }
+        // 끝점도 같은 굵기 선의 가운데 자리에 둔다. 그래야 다른 선과 L·T자로 만날 때 끝 모양(square cap)이 그 선 바깥 경계에 딱 맞는다
+        if (y1 === y2) { el.setAttribute('y1', Y(y1)); el.setAttribute('y2', Y(y1)); el.setAttribute('x1', X(x1)); el.setAttribute('x2', X(x2)); }
+        else if (x1 === x2) { el.setAttribute('x1', X(x1)); el.setAttribute('x2', X(x1)); el.setAttribute('y1', Y(y1)); el.setAttribute('y2', Y(y2)); }
         else return;
       } else if (tag === 'polyline') {
         pts = (o.points || '').trim().split(/[\s,]+/).map(Number);

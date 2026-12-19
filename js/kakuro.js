@@ -112,7 +112,7 @@
   }
 
   // 같은 단계 안에서도 판마다 풀기 수고가 크게 달라, 풀이기 마디 수가 단계 띠 안인 판을 고른다 (사람 풀이 시간 흉내와 순위 상관 0.5~0.9)
-  const BAND = { easy: [0, 36], normal: [0, 1e9], hard: [100, 1e9] };
+  const BAND = { easy: [0, 48], normal: [0, 1e9], hard: [100, 1e9] };
   function generate(diff, r) {
     return PZ.banded(10, () => make(diff, r), (p) => PZ.nodesOf(solveCount, p), BAND[diff]);
   }
@@ -136,25 +136,30 @@
         const alt = sols.find((s) => s.some((row, y) => row.some((v, x) => white[y][x] && v !== fill[y][x])));
         const diffCells = [];
         for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (white[y][x] && alt[y][x] !== fill[y][x]) diffCells.push([y, x]);
-        // 고치는 길 둘: 다른 칸 하나의 숫자를 바꾸거나 (같은 묶음에 없는 수로), 그 칸을 검은 칸으로.
-        // 숫자 바꾸기를 먼저 해 본다 (흰 칸이 줄지 않고, 검은 칸으로 바꿀 수 없는 판에서도 된다)
-        let moved = false;
+        // 고치는 길 둘: 다른 칸 하나의 숫자를 바꾸거나 (같은 묶음에 없는 수로), 그 칸을 검은 칸으로
         const runsAt = (y, x) => findRuns(white, n, n).filter((ru) => ru.cells.some(([a, b]) => a === y && b === x));
-        for (const [y, x] of PZ.shuffle(r, diffCells.slice())) {
-          if (r() < 0.3) break; // 셋에 하나꼴로는 검은 칸으로 고쳐 판 모양도 바뀌게
-          const seen = new Set(runsAt(y, x).flatMap((ru) => ru.cells.map(([a, b]) => fill[a][b])));
-          // 끝 쪽 수(1·2·8·9)를 먼저: 합을 만드는 조합이 적어 답이 좁혀진다
-          const opts = PZ.range(9, 1).filter((d) => !seen.has(d)).sort((a, b) => Math.abs(b - 5) - Math.abs(a - 5) + (r() - 0.5) * 2);
-          if (!opts.length) continue;
-          fill[y][x] = opts[0];
-          moved = true;
-          break;
-        }
-        for (const [y, x] of moved ? [] : PZ.shuffle(r, diffCells)) {
-          white[y][x] = false;
-          if (layoutOk(white, n)) { moved = true; break; }
-          white[y][x] = true;
-        }
+        const recolour = () => {
+          for (const [y, x] of PZ.shuffle(r, diffCells.slice())) {
+            const seen = new Set(runsAt(y, x).flatMap((ru) => ru.cells.map(([a, b]) => fill[a][b])));
+            // 끝 쪽 수(1·2·8·9)를 먼저: 합을 만드는 조합이 적어 답이 좁혀진다
+            const opts = PZ.range(9, 1).filter((d) => !seen.has(d)).sort((a, b) => Math.abs(b - 5) - Math.abs(a - 5) + (r() - 0.5) * 2);
+            if (!opts.length) continue;
+            fill[y][x] = opts[0];
+            return true;
+          }
+          return false;
+        };
+        const blacken = () => {
+          for (const [y, x] of PZ.shuffle(r, diffCells.slice())) {
+            white[y][x] = false;
+            if (layoutOk(white, n)) return true;
+            white[y][x] = true;
+          }
+          return false;
+        };
+        // 셋에 하나꼴로는 검은 칸으로 먼저 고쳐 판 모양도 바뀌게. 한쪽이 안 되면 다른 쪽으로
+        // (예전에는 검은 칸으로 못 바꾸면 그 판을 버려, 어려움에서 판을 백 번 넘게 새로 깔았다)
+        const moved = r() < 0.3 ? blacken() || recolour() : recolour() || blacken();
         if (!moved) break;
       }
     }

@@ -261,7 +261,7 @@
       },
     });
     PZ.stepPad(board, api.pad, '잇기');
-    const list = PZ.el('ol', { class: 'stargets', 'aria-label': '목표 수 (차례대로)' }, api.pad);
+    const list = PZ.el('ol', { class: 'stargets', role: 'list', 'aria-label': '목표 수 (차례대로)' }, api.pad); // role: Safari는 list-style: none·flex인 목록의 목록 뜻을 지운다
     board.describe = (at) => {
       const c = cellNo(at), sign = { '+': '더하기', '−': '빼기', '×': '곱하기' }[cells[c]];
       let s = sign || `숫자 ${cells[c]}`;

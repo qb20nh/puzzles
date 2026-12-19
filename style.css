@@ -61,7 +61,7 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 .titlebar h1 { margin: 0; font-size: var(--fs-h2); letter-spacing: -0.02em; }
 .back { text-decoration: none; font-size: var(--fs-ml); padding: 8px 12px; border: 1.5px solid var(--ink); border-radius: var(--r-m); background: var(--card); white-space: nowrap; }
 .rules { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin-bottom: 12px; }
-.rules summary { font-weight: 700; cursor: pointer; font-size: var(--fs-ml); }
+.rules summary { padding-block: 4px; font-weight: 700; cursor: pointer; font-size: var(--fs-ml); }
 .rules p { margin: 8px 0 2px; line-height: 1.65; font-size: var(--fs-ml); }
 .rules .howto { font-size: var(--fs-m); } /* 여러 문장의 본문이라 흐린 색을 쓰지 않는다 (APCA: 16px 본문은 Lc 90) */
 
@@ -93,7 +93,8 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 .padph { width: 100%; }
 .choose { min-height: 2.6rem; }
 /* 한 손가락은 판이 받고, 두 손가락으로 벌리면 화면을 확대한다 (작은 글자를 키워 볼 수 있게) */
-.board { width: min(100%, 560px, 68dvh); height: auto; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; display: block; }
+/* contain: 판은 끄는 동안 자주 통째로 다시 그리므로, 그 배치·그리기 계산이 판 밖으로 번지지 않게 가둔다 (느린 기기) */
+.board { contain: layout style paint; width: min(100%, 560px, 68dvh); height: auto; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; display: block; }
 /* 키보드: 판에 초점이 오면 테두리, 화살표로 움직이는 칸 커서 (마우스·손가락으로 누르면 숨긴다) */
 .board:focus { outline: none; }
 .board:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

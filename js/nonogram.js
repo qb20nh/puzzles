@@ -159,11 +159,28 @@
     return { rowOk, colOk, rowBad, colBad, errors, left, done: left === 0 };
   }
 
+  // 단서 글자 크기와 자리. 375px 휴대폰(판 폭 343px)에서도 단서가 14px 이상이 되게 판마다 정한다:
+  // 굵은 14px 글자는 APCA 권장값이 Lc 75라서 흐린 색(맞춘 줄)과 빨강(틀린 줄)도 넘는다. 12px 아래는 어떤 색으로도 못 넘는다.
+  // 가로 단서는 숫자 자릿수만큼만 자리를 차지하고, 글자가 커지면 칸(S)은 그만큼 작아진다
+  const S = 10, PHONE = 343, MIN_PX = 14, DIGIT = 0.62, GAP = 0.4, LINE = 1.05;
+  const nums = (cl) => (cl.length ? cl : [0]);
+  const span = (v) => String(v).length * DIGIT + GAP; // 글자 크기 1에 대한 단서 하나의 폭
+  function layout(p) {
+    const rowSpan = Math.max(...p.rows.map((cl) => nums(cl).reduce((s, v) => s + span(v), 0)));
+    const maxC = Math.max(...p.cols.map((cl) => nums(cl).length));
+    const W = 2 + p.w * S + 1; // 판 폭 (가로 단서 자리 빼고)
+    // F * PHONE / (rowSpan * F + W) >= MIN_PX 를 F로 푼다
+    const F = Math.max(4.4, (MIN_PX * W) / (PHONE - MIN_PX * rowSpan));
+    const OX = rowSpan * F + 2, OY = maxC * F * LINE + 2;
+    return { F, OX, OY, px: (F * PHONE) / (OX + p.w * S + 1) };
+  }
+
   function mount(root, p, api) {
-    const { h, w } = p, S = 10, CS = 5.2;
-    const maxR = Math.max(1, ...p.rows.map((x) => x.length)), maxC = Math.max(1, ...p.cols.map((x) => x.length));
-    const OX = maxR * CS + 2, OY = maxC * CS + 2;
+    const { h, w } = p;
+    const { F, OX, OY } = layout(p);
     const board = PZ.board(root, { rows: h, cols: w, cell: S, left: OX, top: OY, right: 1, bottom: 1, cls: 'board wide' }), { svg } = board;
+    svg.style.setProperty('--nf', `${F}px`);
+    const fit = S - 0.8; // 두 자리 세로 단서가 칸보다 넓으면 칸 폭에 맞춰 좁힌다 (글자 높이는 그대로)
     // 값: 0 빈칸, 1 칠함, 2 ×표
     let g = new Array(h * w).fill(0);
     PZ.paintCells(board, { // 빈칸 → 칠함 → × → 빈칸
@@ -174,12 +191,20 @@
       board.clear();
       const ev = evaluate(p, g);
       p.rows.forEach((cl, i) => {
-        const nums = cl.length ? cl : [0];
-        nums.forEach((v, t) => PZ.el('text', { x: OX - 2 - (nums.length - t - 0.5) * CS, y: OY + i * S + S / 2, class: 'nclue' + (ev.rowOk[i] ? ' ok' : ev.rowBad[i] ? ' err' : '') }, svg, v));
+        const cls = 'nclue' + (ev.rowOk[i] ? ' ok' : ev.rowBad[i] ? ' err' : '');
+        let x = OX - 2;
+        for (const v of nums(cl).toReversed()) {
+          const s = span(v) * F;
+          PZ.el('text', { x: x - s / 2, y: OY + i * S + S / 2, class: cls }, svg, v);
+          x -= s;
+        }
       });
       p.cols.forEach((cl, j) => {
-        const nums = cl.length ? cl : [0];
-        nums.forEach((v, t) => PZ.el('text', { x: OX + j * S + S / 2, y: OY - 2 - (nums.length - t - 0.5) * CS, class: 'nclue' + (ev.colOk[j] ? ' ok' : ev.colBad[j] ? ' err' : '') }, svg, v));
+        const cls = 'nclue' + (ev.colOk[j] ? ' ok' : ev.colBad[j] ? ' err' : ''), list = nums(cl);
+        list.forEach((v, t) => {
+          const wide = String(v).length * DIGIT * F > fit;
+          PZ.el('text', { x: OX + j * S + S / 2, y: OY - 2 - (list.length - t - 0.5) * F * LINE, class: cls, ...(wide && { textLength: fit, lengthAdjust: 'spacingAndGlyphs' }) }, svg, v);
+        });
       });
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {
@@ -209,6 +234,6 @@
     rules: '줄 옆과 위의 숫자는 그 줄에서 <b>칠해진 칸이 이어진 길이</b>를 차례대로 적은 것입니다. 묶음 사이에는 빈칸이 <b>하나 이상</b> 있습니다. 숫자에 맞게 칸을 칠해 그림을 완성하십시오.',
     howto: '칸을 누를 때마다 칠함 → × → 빈칸으로 바뀝니다. ×는 "여기는 비어 있다"는 메모입니다. 누른 채 끌면 이어서 칠합니다. 맞춘 줄의 숫자는 흐려집니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다.',
     diffs: { easy: '5×5', normal: '10×10', hard: '15×15' },
-    generate, solveCount, evaluate, mount,
+    generate, solveCount, evaluate, mount, layout,
   });
 })();

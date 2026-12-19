@@ -230,7 +230,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .ncell { fill: #fff; stroke: var(--line); stroke-width: .35; }
 .ncell.on { fill: var(--ink); stroke: #555; }
 .nfive { stroke: var(--ink); stroke-width: .6; pointer-events: none; }
-.nclue { font-size: 4.4px; font-weight: 700; fill: var(--ink); }
+.nclue { font-size: var(--nf, 4.4px); font-weight: 700; fill: var(--ink); }
 .nclue.ok { fill: var(--muted); }
 .nclue.err { fill: var(--bad); }
 

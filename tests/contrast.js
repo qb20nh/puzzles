@@ -97,6 +97,20 @@ function target(kind, px, w) {
 // 그림은 WCAG 2.1 1.4.11의 3:1을 참고로만 적는다 (표에서 † 표시, 실패로 세지 않음)
 const wcagMin = (kind, px, w) => (kind === 'fine' || kind === 'solid' || kind === 'decor' ? 0 : px >= 24 || (px >= 18.66 && w >= 700) ? 3 : 4.5);
 
+// 네모 로직: 난이도마다 문제를 만들어 375px 화면(판 폭 343px)에서 가장 작은 단서 글자 크기.
+// layout이 없는 예전 판은 단서 자리가 고정이라 15×15에서 8.8px이었다
+function nonoPx(at) {
+  const vm = require('vm');
+  const ctx = vm.createContext({ console, Math, JSON, Date });
+  for (const f of ['js/common.js', 'js/nonogram.js']) vm.runInContext(read(f, at), ctx);
+  const P = ctx.PZ.puzzles.find((x) => x.id === 'nonogram');
+  if (!P.layout) return 8.8;
+  let lo = Infinity;
+  for (const d of ['easy', 'normal', 'hard'])
+    for (let i = 0; i < 40; i++) lo = Math.min(lo, P.layout(P.generate(d, ctx.PZ.rng(i * 7919 + 1))).px);
+  return Math.floor(lo * 10) / 10;
+}
+
 // ---------- 색 쌍 ----------
 // [이름, 글자(앞) 색, 배경 색, 종류, px, 굵기]
 function pairs(C, at) {
@@ -195,8 +209,8 @@ function pairs(C, at) {
   add('보이는 칸: 파랑 / 벽', s1, s2, 'solid');
   add('보이는 칸: 주어진 칸 점 / 파랑', css('.pin.light', 'fill'), s1, 'fine');
   // 네모 로직
-  // 15×15 판은 375px 화면에서 단서가 8.8px: 크기 한계 (데스크톱에서는 14.1px). 두 크기를 다 적는다
-  for (const px of [8.8, 14.1]) {
+  // 단서 크기는 판마다 다르다: 문제를 만들어 375px 화면에서 가장 작은 단서 크기를 잰다
+  for (const px of [nonoPx(at)]) {
   add(`네모 로직 단서 / 바탕 (${px}px)`, css('.nclue', 'fill'), paper, 'text', px, 700);
   add(`네모 로직 맞춘 줄 단서 / 바탕 (${px}px)`, css('.nclue.ok', 'fill'), paper, 'text', px, 700);
   add(`네모 로직 틀린 줄 단서 / 바탕 (${px}px)`, css('.nclue.err', 'fill'), paper, 'text', px, 700);
@@ -266,9 +280,9 @@ function pairs(C, at) {
 function run(at) {
   return pairs(load(at), at).map((p) => {
     const lc = apca(p.fg, p.bg), cr = ratio(p.fg, p.bg), t = target(p.kind, p.px, p.w), wm = wcagMin(p.kind, p.px, p.w);
-    // 12px보다 작은 글자는 색으로 고칠 수 없다: 실패로 세지 않고 '크기 한계'로 따로 적는다 (대비율은 지켜야 한다)
+    // 12px보다 작은 글자는 어떤 색으로도 권장값(목표 100)에 못 미친다: 실패다 (글자를 키워야 한다). size는 그 까닭을 적으려고 둔다
     const okLc = Math.abs(lc) >= t - 0.05, okCr = cr >= wm - 0.005;
-    return { ...p, lc: Math.abs(lc), cr, t, wm, size: t === 100 && !okLc && okCr, ok: okLc && okCr };
+    return { ...p, lc: Math.abs(lc), cr, t, wm, size: t === 100 && !okLc, ok: okLc && okCr };
   });
 }
 const hexOf = (c) => '#' + c.slice(0, 3).map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -296,10 +310,10 @@ const res = run(ref);
 let fail = 0, small = 0;
 for (const p of res) {
   if (p.size) small++;
-  else if (!p.ok) fail++;
+  if (!p.ok) fail++;
   if (!process.argv.includes('--quiet') || !p.ok)
     console.log(`${p.ok ? '  ' : p.size ? '△ ' : '✗ '}${p.name.padEnd(34)} ${hexOf(p.fg)} / ${hexOf(p.bg)}  Lc ${p.lc.toFixed(1).padStart(5)} (목표 ${p.t})  ${p.cr.toFixed(2).padStart(5)}:1 (최소 ${p.wm})  ${KIND[p.kind]} ${size(p)}`);
 }
-if (small) console.log(`△ 크기 한계 ${small}쌍: 12px보다 작은 글자 (대비율은 통과, APCA는 글자를 키워야 함)`);
+if (small) console.log(`△ 그 가운데 ${small}쌍은 12px보다 작은 글자: 색이 아니라 글자 크기를 키워야 합니다`);
 console.log(fail ? `기준 미달 ${fail}쌍 / ${res.length}쌍` : `기준 통과 (${res.length}쌍)`);
 process.exit(fail ? 1 : 0);

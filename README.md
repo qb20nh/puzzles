@@ -56,3 +56,7 @@ bun tests/check.js hashi 10   # 한 종류만, 10번씩
 ## 배포
 
 `main`에 푸시하면 `.github/workflows/static.yml`이 GitHub Pages로 배포합니다.
+
+## 라이선스
+
+코드는 [MIT 라이선스](LICENSE)를 따릅니다. 퍼즐 장르의 규칙은 각 장르를 처음 만든 분들의 것이며, 화면의 "퍼즐을 처음 만든 분들"(`#credits`)에 적었습니다.

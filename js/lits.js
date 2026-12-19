@@ -51,6 +51,9 @@
           const around = [...new Set(ids.flatMap((k) => nb[k]))].filter((o) => !ids.includes(o));
           out.push({ letter, cells: ids, wins: [...w.values()], out: around });
         }
+    // 칸마다 그 칸에 맞닿는 자리들 (조각을 놓은 뒤 새로 붙일 수 있는 자리를 바로 찾으려고)
+    out.byOut = PZ.range(n * n).map(() => []);
+    for (const pl of out) for (const o of pl.out) out.byOut[o].push(pl);
     PLACES.set(n, out);
     return out;
   }
@@ -153,11 +156,14 @@
   // 1) 조건에 맞게 네 칸 조각을 이어 붙이고 2) 조각마다 구역을 키워 판을 나눈 뒤
   // 3) 다른 답이 있으면 그 답의 조각 칸 하나를 옆 구역으로 넘겨 막는다
   function generate(diff, r) {
-    return PZ.banded(8, () => make(diff, r), grade, DIFF[diff].band);
+    return make(diff, r);
   }
 
+  // 답이 하나인 판을 찾을 때마다 등급을 보고, 띠 밖이면 같은 조각 배치로 구역을 다시 키워 본다
+  // (조각 배치를 새로 찾는 것이 가장 비싸서, 판을 통째로 버리던 때보다 빠르다). 8개를 봐도 없으면 띠에 가장 가까운 판
   function make(diff, r) {
-    const { n } = DIFF[diff], N = n * n, nb = PZ.neighbours(n, n);
+    const { n, band: [lo, hi] } = DIFF[diff], N = n * n, nb = PZ.neighbours(n, n);
+    let best = null, gap = Infinity, seen = 0;
     for (;;) {
       const shaded = new Uint8Array(N), letter = new Array(N).fill(null), owner = new Int16Array(N).fill(-1);
       const pieces = [];
@@ -173,14 +179,19 @@
         shaded[cs[0]] = shaded[cs[1]] = shaded[cs[2]] = shaded[cs[3]] = 0;
         return good;
       };
-      const touches = (pl) => { for (const o of pl.out) if (shaded[o]) return true; return false; };
-      // 이미 놓은 조각에 맞닿는 자리 가운데 조건에 맞는 것을 모두 모아 하나를 고른다
+      // 이미 놓은 조각에 맞닿는 자리 가운데 조건에 맞는 것을 모두 모아 하나를 고른다.
+      // 후보는 판 전체를 매번 훑지 않고 이어 간다: 조각을 놓으면 그 조각에 맞닿는 자리를 더하고, 조건이 깨진 자리는 뺀다
+      const all = placesFor(n);
+      let cands = all.filter(ok);
+      const inC = new Set();
       for (;;) {
-        const cands = placesFor(n).filter((pl) => (!pieces.length || touches(pl)) && ok(pl));
+        cands = cands.filter(ok);
         if (!cands.length || pieces.length >= target) break;
         const { letter: L, cells: ids } = cands[PZ.randInt(r, cands.length)];
         for (const c of ids) { shaded[c] = 1; letter[c] = L; owner[c] = pieces.length; }
+        if (!pieces.length) { cands = []; inC.clear(); }
         pieces.push(ids);
+        for (const c of ids) for (const pl of all.byOut[c]) if (!inC.has(pl)) { inC.add(pl); cands.push(pl); }
       }
       if (pieces.length < target * 0.85) continue;
       // 구역 키우기 (막히면 같은 조각 배치로 몇 번 다시 키운다)
@@ -224,7 +235,13 @@
           }
           if (!moved) break;
         }
-        if (cnt === 1) return p;
+        if (cnt === 1) {
+          const g = grade(p);
+          if (g >= lo && g <= hi) return p;
+          const d = g < lo ? lo - g : g - hi;
+          if (d < gap) { gap = d; best = p; }
+          if (++seen >= 8) return best;
+        }
       }
     }
   }

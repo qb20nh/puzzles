@@ -340,6 +340,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .stint { stroke: none; pointer-events: none; }
 /* 길의 끝점: 길 색 고리 (끝점은 길마다 달라야 해서 눈에 띄게) */
 .send { fill: none; stroke-width: .9; pointer-events: none; }
+.send.first { stroke-width: 1.7; }
 .spath.bad { stroke-dasharray: 1.6 1.4; }
 .sval { font-size: 3px; font-weight: 800; fill: var(--ink); }
 .sval.err { fill: var(--bad); }

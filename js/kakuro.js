@@ -120,7 +120,7 @@
       if (!fillRandom({ h: n, w: n, white, runs: findRuns(white, n, n) }, r, fill)) continue;
       const make = () => ({ h: n, w: n, white, runs: findRuns(white, n, n).map((ru) => ({ ...ru, sum: ru.cells.reduce((s, [y, x]) => s + fill[y][x], 0) })) });
       // 답이 둘 이상이면, 두 답이 다른 칸 하나를 검은 칸으로 바꿔 다시 본다
-      for (let it = 0; it < 40; it++) {
+      for (let it = 0; it < 80; it++) {
         const q = make();
         const sols = [];
         const cnt = solveCount(q, 2, 3e4, sols);
@@ -129,8 +129,21 @@
         const alt = sols.find((s) => s.some((row, y) => row.some((v, x) => white[y][x] && v !== fill[y][x])));
         const diffCells = [];
         for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (white[y][x] && alt[y][x] !== fill[y][x]) diffCells.push([y, x]);
+        // 고치는 길 둘: 다른 칸 하나의 숫자를 바꾸거나 (같은 묶음에 없는 수로), 그 칸을 검은 칸으로.
+        // 숫자 바꾸기를 먼저 해 본다 (흰 칸이 줄지 않고, 검은 칸으로 바꿀 수 없는 판에서도 된다)
         let moved = false;
-        for (const [y, x] of PZ.shuffle(r, diffCells)) {
+        const runsAt = (y, x) => findRuns(white, n, n).filter((ru) => ru.cells.some(([a, b]) => a === y && b === x));
+        for (const [y, x] of PZ.shuffle(r, diffCells.slice())) {
+          if (r() < 0.3) break; // 셋에 하나꼴로는 검은 칸으로 고쳐 판 모양도 바뀌게
+          const seen = new Set(runsAt(y, x).flatMap((ru) => ru.cells.map(([a, b]) => fill[a][b])));
+          // 끝 쪽 수(1·2·8·9)를 먼저: 합을 만드는 조합이 적어 답이 좁혀진다
+          const opts = PZ.range(9, 1).filter((d) => !seen.has(d)).sort((a, b) => Math.abs(b - 5) - Math.abs(a - 5) + (r() - 0.5) * 2);
+          if (!opts.length) continue;
+          fill[y][x] = opts[0];
+          moved = true;
+          break;
+        }
+        for (const [y, x] of moved ? [] : PZ.shuffle(r, diffCells)) {
           white[y][x] = false;
           if (layoutOk(white, n)) { moved = true; break; }
           white[y][x] = true;

@@ -41,25 +41,27 @@
       <div id="board" class="boardwrap"></div>
     </div>
     <div class="playfoot">
-    <div id="pad" class="pad"></div>
     <div class="actions">
       <button type="button" id="bcheck" class="btn primary">확인</button>
       <button type="button" id="bundo" class="btn" aria-keyshortcuts="Control+Z" disabled>되돌리기</button>
       <button type="button" id="breset" class="btn">처음부터</button>
       <button type="button" id="bnew" class="btn">새 문제</button>
     </div>
+    <!-- 숫자판은 단추 뒤에 둔다: 넓은 화면에서 단추가 위에 오므로 Tab 순서도 그대로 (좁은 화면은 CSS로 판 바로 아래에 보인다) -->
+    <div id="pad" class="pad"></div>
     <p id="msg" class="msg" aria-live="polite"></p>
     </div>
   </div>
   <div id="credits" class="menu credits" hidden>
-    <h1 class="pagetitle">퍼즐을 처음 만든 분들</h1>
+    <a class="back" href="#"><span aria-hidden="true">‹</span>목록</a>
+    <h1 id="ctitle" class="pagetitle" tabindex="-1">퍼즐을 처음 만든 분들</h1>
     <p class="lead">이 사이트의 문제는 모두 새로 만들지만, 퍼즐의 규칙은 아래 분들이 처음 생각해 낸 것입니다.</p>
     <dl id="creditlist" class="creditlist"></dl>
   </div>
   </main>
   <footer class="foot">
     <small class="copy">© 2026 qb20nh · MIT 라이선스 · 퍼즐 규칙은 각 원작자의 것입니다.</small>
-    <a href="#credits">퍼즐을 처음 만든 분들</a>
+    <a id="fcredits" href="#credits">퍼즐을 처음 만든 분들</a>
   </footer>
 
   <!-- 규칙: 처음 여는 퍼즐이면 저절로 한 번 열린다. 언제든 '규칙' 단추로 다시 연다 -->

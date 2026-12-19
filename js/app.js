@@ -439,10 +439,12 @@
       fillCredits();
       document.title = '퍼즐을 처음 만든 분들 · 심심풀이 퍼즐';
       window.scrollTo(0, 0);
-      $('main').focus();
+      $('fcredits').setAttribute('aria-current', 'page');
+      $('ctitle').focus();
       return;
     }
     $('credits').hidden = true;
+    $('fcredits').removeAttribute('aria-current');
     if (!c) {
       const from = cur && cur.c.id;
       cur = null;

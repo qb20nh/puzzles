@@ -41,6 +41,8 @@ html { scroll-padding-top: 72px; }
 .menu { max-width: 900px; margin: 0 auto; padding: 20px; }
 .lead { font-size: var(--fs-lg); color: var(--muted); margin: 6px 0 20px; line-height: 1.6; }
 /* 퍼즐을 처음 만든 분들: 넓은 화면에서는 두 단으로 한 화면에 */
+#ctitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 옮겨 두는 자리 */
+.credits .back { margin-bottom: 12px; }
 .pagetitle { margin: 4px 0 0; font-size: var(--fs-h2); letter-spacing: -0.02em; }
 .credits { max-width: 1240px; padding-bottom: 12px; }
 body:has(#credits:not([hidden])) .foot { max-width: 1240px; } /* 바닥글도 본문 폭에 맞춘다 */
@@ -51,7 +53,8 @@ body:has(#credits:not([hidden])) .foot { max-width: 1240px; } /* 바닥글도 �
 .creditrow dd { margin: 1px 0 0; color: var(--muted); font-size: var(--fs-m); line-height: 1.45; }
 /* 바닥글: 목록·만든 분들 화면에만 (푸는 동안은 판이 한 화면에 들어오게 감춘다) */
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; max-width: 900px; margin: 0 auto; padding: 14px 20px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-m); }
-.foot a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+.foot a { display: inline-block; padding-block: 3px; color: var(--ink); font-weight: 700; text-underline-offset: 3px; } /* 누르는 곳 높이 24px 이상 */
+.foot a[aria-current] { text-decoration: none; }
 .foot .copy { font-size: inherit; }
 body:has(#play:not([hidden])) .foot { display: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; list-style: none; margin: 0; padding: 0; }
@@ -170,6 +173,9 @@ body:has(#play:not([hidden])) .foot { display: none; }
 .msg { text-align: center; font-size: var(--fs-ml); min-height: 1.6em; margin: 12px 0 0; font-weight: 600; }
 
 /* 숫자판 */
+/* 판 아래: 숫자판 → 단추 → 알림 (마크업은 단추가 먼저라 숫자판을 앞으로 당긴다) */
+.playfoot { display: flex; flex-direction: column; }
+.playfoot #pad { order: -1; }
 .pad { width: 100%; display: flex; justify-content: center; margin-top: 14px; }
 .keypad { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 8px; width: min(100%, 560px); }
 .key {
@@ -275,7 +281,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   /* 오른쪽 칸: 단추 → 숫자판 → 알림 (알림이 떠도 숫자판은 움직이지 않는다) */
   .playfoot { grid-column: 3; grid-row: 1; justify-self: start; width: var(--side); display: flex; flex-direction: column; }
   .playfoot .actions { order: 1; grid-auto-flow: row; grid-template-columns: 1fr 1fr; width: auto; margin: 0; }
-  #pad { order: 2; justify-content: flex-start; margin-top: 12px; }
+  .playfoot #pad { order: 2; justify-content: flex-start; margin-top: 12px; }
   .msg { order: 3; margin: 12px 2px 0; text-align: left; line-height: 1.5; }
   .keypad { width: 100%; }
   /* 제목 줄: 위에 목록·규칙 단추, 아래에 제목 한 줄 (제목 길이와 상관없이 높이가 같게) */

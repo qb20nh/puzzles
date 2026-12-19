@@ -20,7 +20,7 @@
     { id: 'masyu', file: 'masyu.js', title: '진주 고리', sub: '칸 가운데를 가로·세로로 지나는 고리 하나를 그려 모든 진주를 지나게 하십시오.' },
     { id: 'klotski', file: 'klotski.js', title: '블록 밀기', sub: '블록을 밀어 빨간 큰 블록을 아래쪽 출구(점선 자리)로 옮기십시오.' },
     { id: 'tilt', file: 'tilt.js', title: '블록 기울이기', sub: '판을 기울이면 모든 블록이 한꺼번에 그쪽으로 벽이나 다른 블록에 막힐 때까지 미끄러집니다.' },
-    { id: 'pipes', file: 'pipes.js', title: '배관 돌리기', sub: '칸을 돌려 가운데 수도꼭지에서 나온 물이 모든 칸에 닿게 하십시오.' },
+    { id: 'pipes', file: 'pipes.js', title: '배관 돌리기', sub: '칸을 돌려 수도꼭지에서 나온 물이 모든 집에 닿게 하십시오.' },
     { id: 'tapa', file: 'tapa.js', title: '둘레 덩어리 세기', sub: '칸을 칠해 하나로 이어진 벽을 만드십시오.' },
     { id: 'lits', file: 'lits.js', title: '네 칸 조각 칠하기', sub: '굵은 선으로 나뉜 구역마다 네 칸을 칠해 L·I·T·S 모양 조각을 하나씩 만드십시오 (돌리거나 뒤집어도 같은 모양).' },
     { id: 'chess', file: 'chess.js', title: '체스 말로 밝히기', sub: '주어진 체스 말을 모두 판에 놓아 벽이 아닌 모든 칸을 밝히십시오.' },

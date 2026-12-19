@@ -111,7 +111,7 @@
     return propagate(p, g) && !g.includes(-1);
   }
 
-  const DIFF = { easy: { n: 5, fill: 0.6 }, normal: { n: 10, fill: 0.58 }, hard: { n: 15, fill: 0.56 } };
+  const DIFF = { easy: { n: 7, fill: 0.6 }, normal: { n: 10, fill: 0.58 }, hard: { n: 15, fill: 0.56 } };
 
   function clues(grid, h, w) {
     const rows = [], cols = [];
@@ -233,7 +233,7 @@
     title: '네모 로직',
     rules: '줄 옆과 위의 숫자는 그 줄에서 <b>칠해진 칸이 이어진 길이</b>를 차례대로 적은 것입니다. 묶음 사이에는 빈칸이 <b>하나 이상</b> 있습니다. 숫자에 맞게 칸을 칠해 그림을 완성하십시오.',
     howto: '칸을 누를 때마다 칠함 → × → 빈칸으로 바뀝니다. ×는 "여기는 비어 있다"는 메모입니다. 누른 채 끌면 이어서 칠합니다. 맞춘 줄의 숫자는 흐려집니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다.',
-    diffs: { easy: '5×5', normal: '10×10', hard: '15×15' },
+    diffs: { easy: '7×7', normal: '10×10', hard: '15×15' },
     generate, solveCount, evaluate, mount, layout,
   });
 })();

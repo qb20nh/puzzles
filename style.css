@@ -303,6 +303,8 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .ptile.lit .pjoint.end { stroke: #2e86ab; fill: #d9eef7; }
 .ptile.done .pipe { stroke: #3c9d5d; }
 .ptile.done .pjoint:not(.end) { fill: #3c9d5d; }
+.phouse { fill: #a0522d; stroke: var(--on-ink); stroke-width: .5; pointer-events: none; }
+.phouse.lit { fill: #2e86ab; }
 .psrc { fill: #2e86ab; stroke: var(--on-ink); stroke-width: .7; pointer-events: none; }
 
 /* 둘레 덩어리 세기 */

@@ -128,7 +128,7 @@
   }
 
   const DIFF = {
-    easy: { n: 5, walls: [0, 2], queens: 1, cut: 0 },
+    easy: { n: 5, walls: [0, 2], queens: 1, cut: 1 },
     normal: { n: 6, walls: [1, 4], queens: 1, cut: 1 },
     hard: { n: 7, walls: [2, 6], queens: 2, cut: 2 },
   };

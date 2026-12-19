@@ -82,10 +82,34 @@
     return nodes > budget ? -1 : count;
   }
 
-  const DIFF = { easy: { n: 5, dens: 0.24 }, normal: { n: 6, dens: 0.26 }, hard: { n: 8, dens: 0.28 } };
+  // band: 규칙대로 채우다 막혀서 "여기를 지우면?" 하고 가정해 봐야 하는 횟수 (사람이 생각해야 하는 고비 수)
+  const DIFF = { easy: { n: 5, dens: 0.24, band: [0, 2] }, normal: { n: 7, dens: 0.26, band: [3, 5] }, hard: { n: 10, dens: 0.28, band: [6, 99] } };
+
+  // 가정 단계 수: propagate로 막히면 모르는 칸 하나를 지움/남김으로 가정해 모순인 쪽을 버리고 다시 채운다. 그 가정 횟수
+  function grade(p) {
+    const n = p.n, peers = peersOf(p), nb = PZ.neighbours(n, n), st = new Int8Array(n * n);
+    if (!propagate(st, n, peers, nb)) return -1;
+    for (let steps = 0; ; steps++) {
+      if (st.every(Boolean)) return steps;
+      let moved = false;
+      for (let c = 0; c < n * n && !moved; c++) {
+        if (st[c]) continue;
+        for (const v of [2, 1]) {
+          const s = st.slice();
+          s[c] = v;
+          if (!propagate(s, n, peers, nb)) { st[c] = 3 - v; propagate(st, n, peers, nb); moved = true; break; }
+        }
+      }
+      if (!moved) return 99;
+    }
+  }
 
   // 라틴 방진에서 지울 칸을 고르고(붙지 않게, 남은 칸이 이어지게), 그 칸의 숫자를 같은 줄 남은 칸의 숫자로 바꾼다
   function generate(diff, r) {
+    const { n, band } = DIFF[diff];
+    return PZ.banded(80, () => make(diff, r), grade, band);
+  }
+  function make(diff, r) {
     const { n, dens } = DIFF[diff];
     const nb = PZ.neighbours(n, n);
     for (;;) {
@@ -175,7 +199,7 @@
     title: '겹친 숫자 지우기',
     rules: '칸을 지워서 가로줄·세로줄마다 <b>같은 숫자가 두 번 남지 않게</b> 하십시오. 지운 칸끼리는 가로·세로로 <b>붙으면 안 되고</b>, 남은 칸은 모두 <b>이어져</b> 있어야 합니다. 겹치지 않는 숫자는 지우지 않습니다.',
     howto: '칸을 누를 때마다 지움(검게) → ○(남김 표시) → 그대로로 바뀝니다. ○는 "이 칸은 남긴다"는 메모입니다. 누른 채 끌면 이어서 바꿉니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다.',
-    diffs: { easy: '5×5', normal: '6×6', hard: '8×8' },
+    diffs: { easy: '5×5', normal: '7×7', hard: '10×10' },
     generate, solveCount, evaluate, mount,
   });
 })();

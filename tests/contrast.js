@@ -255,6 +255,8 @@ function pairs(C, at) {
   add('배관: 물 닿은 관 / 칸', css('.ptile.lit .pipe', 'stroke'), pcell, 'solid');
   add('배관: 다 이은 관 / 칸', css('.ptile.done .pipe', 'stroke'), pcell, 'solid');
   add('배관: 수도꼭지 / 칸', css('.psrc', 'fill'), pcell, 'solid');
+  add('배관: 물 안 닿은 집 / 칸', css('.phouse', 'fill'), pcell, 'solid');
+  add('배관: 물 닿은 집 / 칸', css('.phouse.lit', 'fill'), pcell, 'solid');
   // 둘레 덩어리 세기
   add('둘레 덩어리: 단서 / 칸', css('.tpclue', 'fill'), css('.tpcell', 'fill'), 'text', 18.9, 800);
   add('둘레 덩어리: 틀린 단서 / 칸', v('--bad'), css('.tpcell', 'fill'), 'text', 18.9, 800);

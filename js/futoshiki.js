@@ -40,10 +40,11 @@
     return nodes > budget ? -1 : count;
   }
 
-  const DIFF = { easy: { n: 4, keep: 0.45 }, normal: { n: 5, keep: 0 }, hard: { n: 6, keep: 0 } };
+  // keep: 남길 단서(수·부등호) 비율, giv: 지우지 않고 남겨 둘 수 칸 비율. 단계마다 풀이 시간이 2~3배가 되게 맞춘 값
+  const DIFF = { easy: { n: 4, keep: 0.2, giv: 0 }, normal: { n: 5, keep: 0, giv: 0.12 }, hard: { n: 6, keep: 0, giv: 0.06 } };
 
   function generate(diff, r) {
-    const { n, keep } = DIFF[diff];
+    const { n, keep, giv } = DIFF[diff];
     const sol = PZ.latin(n, r);
     const p = { n, givens: sol.map((x) => x.slice()), h: PZ.grid(n, n - 1, 0), v: PZ.grid(n - 1, n, 0) };
     const items = [];
@@ -56,6 +57,7 @@
     // 주어진 수를 먼저 빼고, 그다음 부등호를 뺀다 (부등호 위주의 문제가 되도록)
     PZ.shuffle(r, items);
     items.sort((a, b) => (a[0] === 'g' ? 0 : 1) - (b[0] === 'g' ? 0 : 1));
+    items.splice(0, Math.round(n * n * giv)); // 앞쪽(섞인 수 칸) 몇 개는 빼지 않는다
     const cellOf = ([t, i, j]) => [p[t === 'g' ? 'givens' : t], i, j];
     PZ.removeClues(items, {
       get: (it) => { const [g, i, j] = cellOf(it); return g[i][j]; },

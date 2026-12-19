@@ -88,7 +88,7 @@
     return nodes > budget ? -1 : count;
   }
 
-  const DIFF = { easy: { n: 5, keep: 0.4 }, normal: { n: 6, keep: 0 }, hard: { n: 7, keep: 0 } };
+  const DIFF = { easy: { n: 5, keep: 0.14 }, normal: { n: 6, keep: 0.17 }, hard: { n: 7, keep: 0.16 } };
 
   function generate(diff, r) {
     const { n, keep } = DIFF[diff];

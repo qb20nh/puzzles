@@ -1,6 +1,7 @@
-// 배관 돌리기 (넷 계열)
-// 문제: { n, tiles: n×n (관이 뚫린 쪽 비트: 1 위, 2 오른쪽, 4 아래, 8 왼쪽 — 섞인 상태), src: [r,c] }
-// 답: 모든 칸을 돌려 관이 수도꼭지에서 하나의 나무 모양으로 빠짐없이, 새는 곳 없이 이어지게
+// 배관 돌리기 (넷 계열, 쓰지 않는 관이 섞임)
+// 문제: { n, tiles: n×n (관이 뚫린 쪽 비트: 1 위, 2 오른쪽, 4 아래, 8 왼쪽 — 섞인 상태), src: [r,c], houses: [[r,c], ...] }
+// 답: 칸을 돌려 수도꼭지에서 나온 물이 모든 집에 닿게. 물이 흐르는 관은 하나의 나무 모양이고 새는 끝이 없다.
+// 물이 안 흐르는 관(쓰지 않는 관)은 어떻게 돌려 두어도 된다
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
   const PZ = G.PZ;
@@ -11,17 +12,22 @@
   const OPP = (d) => (d + 2) % 4;
 
   // ---------- 풀이기 ----------
-  function solveCount(p, limit = 2, budget = 2e4, sols) {
+  // 칸마다 후보 = 돌린 모양들(물이 흐름) + 0(쓰지 않음). 수도꼭지·집은 반드시 물이 흐른다.
+  // 답은 물이 흐르는 칸과 그 모양만으로 센다 (쓰지 않는 관을 어떻게 돌렸는지는 따지지 않는다)
+  function solveCount(p, limit = 2, budget = 4e4, sols) {
     const n = p.n, N = n * n;
     const nb = PZ.neighbours(n, n, PZ.DIRS, true); // 방향 순서대로, 판 밖은 -1
+    const s0 = p.src[0] * n + p.src[1];
+    const house = new Uint8Array(N);
+    for (const [r, c] of p.houses) house[r * n + c] = 1;
     const start = PZ.range(N).map((c) => {
       const m = p.tiles[(c / n) | 0][c % n], set = [];
       for (let k = 0; k < 4; k++) { const x = rotN(m, k); if (!set.includes(x)) set.push(x); }
-      return set.filter((x) => [0, 1, 2, 3].every((d) => !(x & (1 << d)) || nb[c][d] >= 0)); // 판 밖으로 뚫린 쪽 없음
+      const ok = set.filter((x) => [0, 1, 2, 3].every((d) => !(x & (1 << d)) || nb[c][d] >= 0)); // 판 밖으로 뚫린 쪽 없음
+      return c === s0 || house[c] ? ok : [...ok, 0];
     });
-    const ends = PZ.range(N).map((c) => bits(p.tiles[(c / n) | 0][c % n]) === 1);
 
-    // 이웃끼리 맞도록 후보를 거른다
+    // 이웃끼리 맞도록 후보를 거른다 (쓰지 않는 칸 0은 어느 쪽으로도 뚫려 있지 않은 것과 같다)
     function propagate(cand) {
       for (let changed = true; changed; ) {
         changed = false;
@@ -35,33 +41,37 @@
             const before = cand[c].length;
             if (all) cand[c] = cand[c].filter((x) => x & b);
             else if (none) cand[c] = cand[c].filter((x) => !(x & b));
-            // 끝 조각끼리 서로 이으면 둘만 떨어진 덩어리가 된다
-            if (N > 2 && ends[c] && ends[o]) cand[c] = cand[c].filter((x) => !(x & b));
             if (cand[c].length !== before) { changed = true; if (!cand[c].length) return false; }
           }
         }
       }
-      // 확정된 연결로 고리가 생기거나, 다 정해졌는데 떨어진 덩어리가 생기면 모순
+      // 물이 흐르기로 정해진 칸끼리 덩어리를 짓는다. 고리가 생기거나, 수도꼭지 없는 덩어리가 닫히거나,
+      // 수도꼭지 덩어리가 닫혔는데 못 닿은 집이 있으면 모순
       const parent = PZ.range(N), find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+      const on = (c) => cand[c].length === 1 && cand[c][0] !== 0;
       for (let c = 0; c < N; c++) {
-        if (cand[c].length !== 1) continue;
+        if (!on(c)) continue;
         for (const d of [1, 2]) {
           const o = nb[c][d];
-          if (o < 0 || cand[o].length !== 1 || !(cand[c][0] & (1 << d))) continue;
+          if (o < 0 || !on(o) || !(cand[c][0] & (1 << d))) continue;
           const a = find(c), b = find(o);
           if (a === b) return false;
           parent[a] = b;
         }
       }
-      const open = new Map(); // 덩어리 → 아직 안 정해진 칸이 붙어 있는지
+      const open = new Map();
       for (let c = 0; c < N; c++) {
+        if (!on(c)) continue;
         const root = find(c);
         if (!open.has(root)) open.set(root, false);
-        if (cand[c].length > 1) open.set(root, true);
-        // 정해진 칸이라도 아직 안 정해진 이웃 쪽으로 관이 뚫려 있으면 덩어리가 열려 있다
-        else for (let d = 0; d < 4; d++) if ((cand[c][0] & (1 << d)) && nb[c][d] >= 0 && cand[nb[c][d]].length > 1) open.set(root, true);
+        for (let d = 0; d < 4; d++) if ((cand[c][0] & (1 << d)) && cand[nb[c][d]].length > 1) open.set(root, true);
       }
-      if (open.size > 1) for (const [, o] of open) if (!o) return false;
+      const srcRoot = on(s0) ? find(s0) : -1;
+      for (const [root, o] of open) {
+        if (o) continue;
+        if (root !== srcRoot) return false;
+        for (let c = 0; c < N; c++) if (house[c] && (!on(c) || find(c) !== root)) return false;
+      }
       return true;
     }
 
@@ -84,18 +94,19 @@
   }
 
   // ---------- 생성기 ----------
-  // 무작위 프림으로 가지가 많은 나무를 만들고, 답이 하나뿐이 될 때까지 가지 하나를 옮겨 붙여 본다
-  function randomTree(n, src, r) {
+  // 수도꼭지에서 무작위 프림으로 칸 size개짜리 나무를 키운다 (0 = 나무 밖)
+  function randomTree(n, src, size, r) {
     const N = n * n, m = new Array(N).fill(0), inT = new Uint8Array(N);
     const s = src[0] * n + src[1];
     inT[s] = 1;
+    let got = 1;
     const frontier = [];
     const push = (c) => PZ.DIRS.forEach(([dy, dx], d) => { const y = ((c / n) | 0) + dy, x = (c % n) + dx; if (y >= 0 && y < n && x >= 0 && x < n) frontier.push([c, d, y * n + x]); });
     push(s);
-    while (frontier.length) {
+    while (frontier.length && got < size) {
       const [a, d, b] = frontier.splice(PZ.randInt(r, frontier.length), 1)[0];
       if (inT[b]) continue;
-      inT[b] = 1;
+      inT[b] = 1; got++;
       m[a] |= 1 << d;
       m[b] |= 1 << OPP(d);
       push(b);
@@ -103,64 +114,32 @@
     return m;
   }
 
-  // 나무의 변 하나를 끊고, 두 쪽을 잇는 다른 변을 넣는다
-  function swapEdge(m, n, r) {
-    const N = n * n, out = m.slice();
-    const edgesIn = [];
-    for (let c = 0; c < N; c++) for (const d of [1, 2]) if (m[c] & (1 << d)) edgesIn.push([c, d]);
-    const [c, d] = edgesIn[PZ.randInt(r, edgesIn.length)];
-    const o = c + (d === 1 ? 1 : n);
-    out[c] &= ~(1 << d); out[o] &= ~(1 << OPP(d));
-    // c 쪽 덩어리 표시
-    const side = new Uint8Array(N), st = [c];
-    side[c] = 1;
-    while (st.length) {
-      const x = st.pop();
-      for (let e = 0; e < 4; e++) {
-        if (!(out[x] & (1 << e))) continue;
-        const y = ((x / n) | 0) + PZ.DIRS[e][0], z = (x % n) + PZ.DIRS[e][1], k = y * n + z;
-        if (!side[k]) { side[k] = 1; st.push(k); }
-      }
-    }
-    const cands = [];
-    for (let x = 0; x < N; x++) {
-      if (!side[x]) continue;
-      for (let e = 0; e < 4; e++) {
-        const y = ((x / n) | 0) + PZ.DIRS[e][0], z = (x % n) + PZ.DIRS[e][1];
-        if (y < 0 || y >= n || z < 0 || z >= n) continue;
-        const k = y * n + z;
-        if (!side[k] && !(x === c && k === o)) cands.push([x, e, k]);
-      }
-    }
-    if (!cands.length) return null;
-    const [x, e, k] = cands[PZ.randInt(r, cands.length)];
-    out[x] |= 1 << e; out[k] |= 1 << OPP(e);
-    return out;
-  }
-
-  const DIFF = { easy: { n: 5 }, normal: { n: 7 }, hard: { n: 9 } };
+  // off: 쓰지 않는 칸 비율. 쓰지 않는 칸에는 나무에 쓰인 모양을 무작위로 골라 놓아 헷갈리게 한다
+  const DIFF = { easy: { n: 5, off: 0.15 }, normal: { n: 7, off: 0.25 }, hard: { n: 9, off: 0.35 } };
 
   function generate(diff, r) {
-    // 물이 나오는 칸은 판 어디든 (가운데·가장자리·구석)
-    const { n } = DIFF[diff], N = n * n, src = [PZ.randInt(r, n), PZ.randInt(r, n)];
-    const asPuzzle = (m) => ({ n, src, tiles: PZ.range(n).map((i) => m.slice(i * n, i * n + n)) });
+    const { n, off } = DIFF[diff], N = n * n;
     for (;;) {
-      let m = randomTree(n, src, r), cnt = solveCount(asPuzzle(m), 2, 2e4);
-      for (let step = 0; step < 300 && cnt !== 1; step++) {
-        const m2 = swapEdge(m, n, r);
-        if (!m2) continue;
-        const c2 = solveCount(asPuzzle(m2), 2, 2e4);
-        if (c2 === 1 || (c2 === 2 && r() < 0.5)) { m = m2; cnt = c2; }
+      const src = [PZ.randInt(r, n), PZ.randInt(r, n)], s = src[0] * n + src[1];
+      const m = randomTree(n, src, Math.round(N * (1 - off)), r);
+      const houses = [];
+      for (let c = 0; c < N; c++) if (c !== s && bits(m[c]) === 1) houses.push([(c / n) | 0, c % n]);
+      if (houses.length < 2) continue;
+      const shapes = m.filter(Boolean);
+      for (let t = 0; t < 8; t++) {
+        const full = m.map((x) => x || rotN(shapes[PZ.randInt(r, shapes.length)], PZ.randInt(r, 4)));
+        const q = { n, src, houses, tiles: PZ.range(n).map((i) => full.slice(i * n, i * n + n)) };
+        if (solveCount(q, 2) !== 1) continue;
+        // 칸마다 무작위로 돌려 섞는다 (이미 맞는 칸이 너무 많지 않게)
+        q.tiles = q.tiles.map((row) => row.map((x) => rotN(x, 1 + PZ.randInt(r, 3))));
+        return q;
       }
-      if (cnt !== 1) continue;
-      // 칸마다 무작위로 돌려 섞는다 (이미 맞는 칸이 너무 많지 않게)
-      const scrambled = m.map((x) => rotN(x, 1 + PZ.randInt(r, 3)));
-      return asPuzzle(scrambled);
     }
   }
 
   // ---------- 규칙 검사 ----------
-  // turns: 칸마다 돌린 횟수
+  // turns: 칸마다 돌린 횟수. 물은 수도꼭지에서 서로 맞물린 관을 따라 흐른다.
+  // 물이 흐르는 관의 끝이 판 밖이나 맞물리지 않은 칸을 향하면 새는 곳, 물이 흐르는 관끼리 고리가 되면 안 된다
   function evaluate(p, turns) {
     const n = p.n, N = n * n;
     const m = PZ.range(N).map((c) => rotN(p.tiles[(c / n) | 0][c % n], turns[c]));
@@ -168,8 +147,6 @@
       const y = ((c / n) | 0) + PZ.DIRS[d][0], x = (c % n) + PZ.DIRS[d][1];
       return y >= 0 && y < n && x >= 0 && x < n && (m[c] & (1 << d)) && (m[y * n + x] & (1 << OPP(d))) ? y * n + x : -1;
     };
-    let loose = 0, edges = 0;
-    for (let c = 0; c < N; c++) for (let d = 0; d < 4; d++) if (m[c] & (1 << d)) { if (linked(c, d) < 0) loose++; else edges++; }
     const lit = new Uint8Array(N), s = p.src[0] * n + p.src[1], st = [s];
     lit[s] = 1;
     let litCount = 1;
@@ -177,8 +154,15 @@
       const c = st.pop();
       for (let d = 0; d < 4; d++) { const o = linked(c, d); if (o >= 0 && !lit[o]) { lit[o] = 1; litCount++; st.push(o); } }
     }
-    const tree = edges / 2 === N - 1;
-    return { lit, litCount, loose, done: litCount === N && !loose && tree, loop: litCount === N && !loose && !tree };
+    let loose = 0, edges = 0;
+    const leak = new Uint8Array(N);
+    for (let c = 0; c < N; c++) {
+      if (!lit[c]) continue;
+      for (let d = 0; d < 4; d++) if (m[c] & (1 << d)) { if (linked(c, d) < 0) { loose++; leak[c] |= 1 << d; } else edges++; }
+    }
+    const tree = edges / 2 === litCount - 1;
+    const dry = p.houses.filter(([r, c]) => !lit[r * n + c]).length;
+    return { lit, litCount, leak, loose, dry, loop: !tree, done: !dry && !loose && tree };
   }
 
   // ---------- 화면 ----------
@@ -198,6 +182,13 @@
         PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: bits(m) === 1 ? 1.7 : 1.05, class: 'pjoint' + (bits(m) === 1 ? ' end' : '') }, g);
         tiles.push(g);
       }
+    // 집: 돌지 않는 표시 (관 끝 위에 지붕 있는 집 모양). 물이 닿으면 색이 바뀐다
+    const isHouse = new Uint8Array(N);
+    const houses = p.houses.map(([r, c]) => {
+      isHouse[r * n + c] = 1;
+      const x = M + c * S + S / 2, y = M + r * S + S / 2;
+      return PZ.el('path', { d: `M${x - 2.2},${y + 2}V${y - 0.4}L${x},${y - 2.6}L${x + 2.2},${y - 0.4}V${y + 2}Z`, class: 'phouse' }, svg);
+    });
     PZ.el('circle', { cx: M + p.src[1] * S + S / 2, cy: M + p.src[0] * S + S / 2, r: 2.4, class: 'psrc' }, svg);
     PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
     const draw = () => {
@@ -205,8 +196,9 @@
       tiles.forEach((g, c) => {
         g.style.transform = `rotate(${turns[c] * 90}deg)`;
         g.classList.toggle('lit', !!ev.lit[c]);
-        g.classList.toggle('done', ev.done);
+        g.classList.toggle('done', ev.done && !!ev.lit[c]); // 쓰지 않은 관은 다 풀어도 회색으로 남는다
       });
+      p.houses.forEach(([r, c], i) => houses[i].classList.toggle('lit', !!ev.lit[r * n + c]));
     };
     draw();
     const turn = ([r, c]) => {
@@ -224,7 +216,7 @@
     const SIDES = ['위', '오른쪽', '아래', '왼쪽'];
     board.describe = ([r, c]) => {
       const k = r * n + c, t = turns[k] % 4, m = p.tiles[r][c], open = ((m << t) | (m >> (4 - t))) & 15;
-      return (r === p.src[0] && c === p.src[1] ? '수도꼭지, ' : '') + '관 ' + SIDES.filter((_, d) => open & (1 << d)).join('·') + (evaluate(p, turns).lit[k] ? ', 물 닿음' : ', 물 안 닿음');
+      return (r === p.src[0] && c === p.src[1] ? '수도꼭지, ' : isHouse[k] ? '집, ' : '') + '관 ' + SIDES.filter((_, d) => open & (1 << d)).join('·') + (evaluate(p, turns).lit[k] ? ', 물 닿음' : ', 물 안 닿음');
     };
     return {
       reset: () => { turns = new Array(N).fill(0); draw(); api.changed(); },
@@ -232,8 +224,8 @@
       check: () => {
         const ev = evaluate(p, turns);
         return {
-          done: ev.done, errors: 0, empty: N - ev.litCount, unit: '물 안 닿은 칸',
-          note: ev.loop ? '관이 고리처럼 돌아 이어진 곳이 있습니다.' : ev.litCount === N && ev.loose ? `새는 곳 ${ev.loose}군데` : undefined,
+          done: ev.done, errors: 0, empty: ev.dry, unit: '물 안 닿은 집',
+          note: ev.loop ? '관이 고리처럼 돌아 이어진 곳이 있습니다.' : ev.loose ? `새는 곳 ${ev.loose}군데` : undefined,
         };
       },
     };
@@ -242,8 +234,8 @@
   PZ.register({
     id: 'pipes',
     title: '배관 돌리기',
-    rules: '칸을 돌려 <b>가운데 수도꼭지</b>에서 나온 물이 <b>모든 칸</b>에 닿게 하십시오. 관 끝이 벽이나 막힌 곳을 향해 <b>새는 곳이 없어야</b> 하고, 관이 <b>고리처럼 돌아 이어지면 안 됩니다</b>.',
-    howto: '칸을 누를 때마다 시계 방향으로 90° 돕니다. 물이 닿은 관은 파랗고 굵게 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 돌립니다.',
+    rules: '칸을 돌려 <b>수도꼭지</b>에서 나온 물이 <b>모든 집</b>에 닿게 하십시오. 물이 흐르는 관은 끝이 벽이나 맞물리지 않은 칸을 향해 <b>새면 안 되고</b>, <b>고리처럼 돌아 이어지면 안 됩니다</b>. <b>쓰지 않는 관</b>도 섞여 있으며, 물이 안 흐르는 관은 어떻게 두어도 됩니다.',
+    howto: '칸을 누를 때마다 시계 방향으로 90° 돕니다. 물이 닿은 관과 집은 파랗고, 관은 굵게 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 돌립니다.',
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });

@@ -65,7 +65,7 @@
     return out;
   }
 
-  function solveCount(p, limit = 2, budget = 3e4, sols) {
+  function solveCount(p, limit = 2, budget = 3e4, sols, stat) {
     const n = p.n, N = n * n, nb = PZ.neighbours(n, n);
     const reg = p.region.flat(), all = placementsOf(p), R = all.length;
     const shaded = new Uint8Array(N), letter = new Array(N).fill(null);
@@ -121,10 +121,13 @@
     };
     if (all.some((l) => !l.length)) return 0;
     rec(all.map((l) => l.slice()));
+    if (stat) { stat.nodes = nodes; stat.regions = R; }
     return nodes > budget ? -1 : count;
   }
 
-  const DIFF = { easy: { n: 6 }, normal: { n: 8 }, hard: { n: 9 } };
+  // band: 풀이기가 구역마다 평균 몇 번 놓아 보는지 (1이면 망설임 없이 차례로 정해짐). 크기만으로는 체감 난이도가 덜 벌어져 함께 고른다
+  const DIFF = { easy: { n: 6, band: [0, 1.2] }, normal: { n: 7, band: [1.3, 1.8] }, hard: { n: 9, band: [1.4, 99] } };
+  const grade = (p) => { const st = {}; solveCount(p, 2, 1e5, null, st); return st.nodes / st.regions; };
 
   // 칸 c를 구역 g에 넣으면 g 안에 새로 생기는 조각 자리 수
   const AROUND = new Map();
@@ -150,6 +153,10 @@
   // 1) 조건에 맞게 네 칸 조각을 이어 붙이고 2) 조각마다 구역을 키워 판을 나눈 뒤
   // 3) 다른 답이 있으면 그 답의 조각 칸 하나를 옆 구역으로 넘겨 막는다
   function generate(diff, r) {
+    return PZ.banded(8, () => make(diff, r), grade, DIFF[diff].band);
+  }
+
+  function make(diff, r) {
     const { n } = DIFF[diff], N = n * n, nb = PZ.neighbours(n, n);
     for (;;) {
       const shaded = new Uint8Array(N), letter = new Array(N).fill(null), owner = new Int16Array(N).fill(-1);
@@ -289,7 +296,7 @@
     title: '네 칸 조각 칠하기',
     rules: '굵은 선으로 나뉜 <b>구역마다 네 칸</b>을 칠해 <b>L·I·T·S 모양</b> 조각을 하나씩 만드십시오 (돌리거나 뒤집어도 같은 모양). <b>같은 모양 조각</b>끼리는 맞닿으면 안 되고, 칠한 칸은 모두 <b>이어져</b> 있어야 하며, <b>2×2로 뭉치면 안 됩니다</b>.',
     howto: '칸을 누를 때마다 칠함 → ·(안 칠함 표시) → 빈칸으로 바뀝니다. 누른 채 끌면 이어서 바꿉니다. 구역에 맞는 조각이 완성되면 모양 글자와 색이 나옵니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다.',
-    diffs: { easy: '6×6', normal: '8×8', hard: '9×9' },
+    diffs: { easy: '6×6', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });
 })();

@@ -281,7 +281,7 @@
     return pearls;
   }
 
-  const DIFF = { easy: { n: 6, keep: 0.6 }, normal: { n: 8, keep: 0.3 }, hard: { n: 10, keep: 0 } };
+  const DIFF = { easy: { n: 6, keep: 0.45 }, normal: { n: 8, keep: 0.3 }, hard: { n: 10, keep: 0.2 } };
 
   function generate(diff, r) {
     const { n, keep } = DIFF[diff];

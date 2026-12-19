@@ -79,7 +79,7 @@
     return nodes > budget ? -1 : count;
   }
 
-  const DIFF = { easy: { n: 6, black: 0.12 }, normal: { n: 8, black: 0.2 }, hard: { n: 10, black: 0.22 } };
+  const DIFF = { easy: { n: 7, black: 0.16 }, normal: { n: 8, black: 0.2 }, hard: { n: 10, black: 0.22 } };
 
   // 흰 칸 배치: 첫 줄·첫 칸은 단서 자리. 가운데를 점대칭으로 막고, 길이 1인 묶음과 9칸 넘는 묶음을 없앤다.
   function layout(n, black, r) {
@@ -246,7 +246,7 @@
     title: '가쿠로',
     rules: '흰 칸에 <b>1~9</b>를 넣으십시오. 검은 칸의 숫자는 <b>합계</b>입니다. 대각선 위쪽 숫자는 오른쪽으로 이어진 흰 칸들의 합, 아래쪽 숫자는 아래로 이어진 흰 칸들의 합입니다. 한 묶음 안에서는 <b>같은 숫자를 두 번 쓸 수 없습니다.</b>',
     howto: '흰 칸을 누르고 아래 숫자 단추(또는 키보드 숫자)로 수를 넣습니다. 합이 틀린 묶음의 합계 숫자는 빨갛게 보입니다.',
-    diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
+    diffs: { easy: '6×6', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });
 })();

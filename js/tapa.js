@@ -129,7 +129,7 @@
     return nodes > budget ? -1 : count;
   }
 
-  const DIFF = { easy: { n: 6, keep: 0.45 }, normal: { n: 8, keep: 0.2 }, hard: { n: 10, keep: 0 } };
+  const DIFF = { easy: { n: 6, keep: 0.2 }, normal: { n: 8, keep: 0.2 }, hard: { n: 10, keep: 0 } };
 
   // 2×2 덩어리 없이 가지처럼 뻗는 벽을 만들고, 남은 칸 모두에 단서를 단 뒤 답이 하나인 동안 단서를 뺀다
   function generate(diff, r) {

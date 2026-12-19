@@ -95,7 +95,7 @@
     normal: [{ B: 1, V: 4, H: 1, S: 4 }, { B: 1, V: 3, H: 2, S: 4 }],
     hard: [{ B: 1, V: 4, H: 1, S: 4 }, { B: 1, V: 4, H: 2, S: 2 }, { B: 1, V: 5, H: 0, S: 4 }],
   };
-  const RANGE = { easy: [8, 16], normal: [22, 40], hard: [45, 999] };
+  const RANGE = { easy: [8, 16], normal: [22, 40], hard: [55, 75] }; // 단계마다 풀이 시간이 2~3배가 되게
 
   // taken: 미리 막아 둘 칸 번호들
   function randomLayout(w, h, set, r, taken = []) {
@@ -149,7 +149,7 @@
     return null;
   }
 
-  // 어려움: 무작위 배치에서 갈 수 있는 모든 상태를 펼치고, 목표에서 거꾸로 잰 거리가 가장 먼 상태를 시작으로 고른다
+  // 어려움: 무작위 배치에서 갈 수 있는 모든 상태를 펼치고, 목표에서 거꾸로 잰 거리가 범위 안인 상태를 시작으로 고른다
   function generate(diff, r) {
     const w = 4, h = 5, goal = [3, 1];
     const [lo, hi] = RANGE[diff];
@@ -180,8 +180,7 @@
       }
       const cands = [...dist].filter(([, d]) => d >= lo && d <= hi);
       if (cands.length) {
-        // 쉬움·보통은 범위 안에서 무작위, 어려움은 가장 먼 쪽
-        const pick = diff === 'hard' ? cands.reduce((a, b) => (b[1] > a[1] ? b : a)) : cands[PZ.randInt(r, cands.length)];
+        const pick = cands[PZ.randInt(r, cands.length)];
         return { w, h, goal, pieces: piecesOf(pick[0], w, h), min: pick[1] };
       }
       const far = [...dist].reduce((a, b) => (b[1] > a[1] ? b : a));
@@ -358,7 +357,7 @@
     title: '블록 밀기',
     rules: '블록을 밀어 <b>빨간 큰 블록</b>을 아래쪽 <b>출구</b>(점선 자리)로 옮기십시오. 블록은 빈 곳으로만 가로·세로로 밀 수 있고, 들어 올리거나 돌릴 수 없습니다.',
     howto: '블록을 누른 채 밀고 싶은 쪽으로 끕니다. 한 번에 여러 칸을 밀어도 한 수입니다. 끄는 도중 방향을 꺾어 이어 밀 수 있고, 꺾을 때마다 한 수로 셉니다. 끌기 어려우면 블록을 누른 뒤 아래 화살표 단추로 한 칸씩 밀어도 됩니다 (같은 쪽으로 이어 밀면 한 수). 아래 단추로 한 수씩 무를 수 있습니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Shift를 누른 채 화살표를 누르면 그 칸의 블록을 그쪽으로 밉니다.',
-    diffs: { easy: '4×5 · 8~16수', normal: '4×5 · 22~40수', hard: '4×5 · 45수 이상' },
+    diffs: { easy: '4×5 · 8~16수', normal: '4×5 · 22~40수', hard: '4×5 · 55~75수' },
     unique: false,
     generate, solveCount, evaluate, mount,
   });

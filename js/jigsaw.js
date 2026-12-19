@@ -78,7 +78,7 @@
     return region;
   }
 
-  const DIFF = { easy: { n: 6, keep: 0.42, swaps: 40 }, normal: { n: 9, keep: 0.36, swaps: 120 }, hard: { n: 9, keep: 0, swaps: 200 } };
+  const DIFF = { easy: { n: 6, keep: 0.3, swaps: 40 }, normal: { n: 9, keep: 0.36, swaps: 120 }, hard: { n: 9, keep: 0.31, swaps: 200 } };
 
   function generate(diff, r) {
     const { n, keep, swaps } = DIFF[diff];

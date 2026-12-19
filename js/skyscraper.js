@@ -81,10 +81,11 @@
     return nodes > budget ? -1 : count;
   }
 
-  const DIFF = { easy: { n: 4, keep: 0.5 }, normal: { n: 5, keep: 0 }, hard: { n: 6, keep: 0 } };
+  // keep: 남길 바깥 숫자 비율, trim: 미리 넣은 수 가운데 없어도 되는 것을 다시 뺄지, extra: 그 뒤 거저 더 넣어 줄 수 (어려움이 너무 가파르지 않게)
+  const DIFF = { easy: { n: 5, keep: 0.5, trim: false, extra: 0 }, normal: { n: 5, keep: 0, trim: true, extra: 0 }, hard: { n: 6, keep: 0, trim: true, extra: 0 } };
 
   function generate(diff, r) {
-    const { n, keep } = DIFF[diff];
+    const { n, keep, trim, extra } = DIFF[diff];
     const sol = PZ.latin(n, r);
     const p = { n, top: [], bottom: [], left: [], right: [] };
     for (const s of SIDES) for (let i = 0; i < n; i++) p[s][i] = visible(lineOf(sol, s, i, n));
@@ -95,6 +96,10 @@
       const c = cells.pop();
       p.givens[(c / n) | 0][c % n] = sol[(c / n) | 0][c % n];
     }
+    // 무작위로 넣다 보면 필요 없는 수도 들어간다. 빼도 답이 하나면 뺀다 (어려운 단계일수록 힌트가 적게)
+    if (trim) PZ.removeGridClues(r, p.givens, () => solveCount(p, 2, 3e5) === 1);
+    const blank = PZ.shuffle(r, PZ.range(n * n).filter((c) => !p.givens[(c / n) | 0][c % n]));
+    for (const c of blank.slice(0, extra)) p.givens[(c / n) | 0][c % n] = sol[(c / n) | 0][c % n];
     const items = [];
     for (const s of SIDES) for (let i = 0; i < n; i++) items.push([s, i]);
     PZ.shuffle(r, items);
@@ -175,7 +180,7 @@
     title: '빌딩 세우기',
     rules: '가로줄·세로줄마다 <b>1층부터 N층까지</b> 빌딩이 한 번씩 섭니다. 바깥 숫자는 그쪽에서 바라볼 때 <b>보이는 빌딩 수</b>입니다. 높은 빌딩 뒤의 낮은 빌딩은 가려서 안 보입니다.',
     howto: '칸을 누르고 아래 숫자 단추(또는 키보드 숫자)로 층수를 넣습니다.',
-    diffs: { easy: '4×4', normal: '5×5', hard: '6×6' },
+    diffs: { easy: '5×5 · 바깥 숫자 많이', normal: '5×5', hard: '6×6' },
     generate, solveCount, evaluate, mount,
   });
 })();

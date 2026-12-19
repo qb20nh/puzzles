@@ -76,7 +76,7 @@
   const DIFF = {
     easy: { h: 5, w: 5, min: 7, max: 9 },
     normal: { h: 7, w: 7, min: 12, max: 15 },
-    hard: { h: 9, w: 9, min: 18, max: 23 },
+    hard: { h: 9, w: 9, min: 21, max: 25 },
   };
 
   function build(h, w, target, r) {

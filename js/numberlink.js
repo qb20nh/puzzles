@@ -18,7 +18,7 @@
   }
 
   // 쌍을 하나씩 잇는 깊이 우선 탐색. 남은 칸/쌍이 여전히 풀릴 수 있는지 매 걸음 가지치기.
-  function solveCount(p, limit = 2, budget = 2e6) {
+  function solveCount(p, limit = 2, budget = 2e6, stat) {
     const { h, w } = p, N = h * w, K = p.pairs.length;
     const nb = neighbors(h, w);
     const own = new Int32Array(N).fill(-1);
@@ -114,21 +114,30 @@
       return walk(A[k]);
     };
     if (feasible(-1, -1)) solvePair(0);
+    if (stat) stat.nodes = nodes;
     return nodes > budget ? -1 : count;
   }
 
   const DIFF = {
     easy: { h: 5, w: 5, minLen: 3, maxLen: 8 },
-    normal: { h: 6, w: 6, minLen: 3, maxLen: 10 },
-    hard: { h: 7, w: 7, minLen: 3, maxLen: 11 },
+    normal: { h: 7, w: 7, minLen: 3, maxLen: 11 },
+    // 어려움은 쌍이 적은(선이 긴) 판만 고른다 (판을 키우면 만드는 데 몇 초씩 걸려서)
+    hard: { h: 8, w: 8, minLen: 3, maxLen: 12, band: [0, 13] },
   };
 
   // 해밀턴 경로를 여러 토막으로 잘라 쌍을 만들고, 답이 하나인 것을 고른다
+  const grade = (p) => p.pairs.length;
   function generate(diff, r) {
+    const band = DIFF[diff].band;
+    return band ? PZ.banded(16, () => make(diff, r), grade, band) : make(diff, r);
+  }
+
+  function make(diff, r) {
     const { h, w, minLen, maxLen } = DIFF[diff];
     const late = PZ.deadline(2500);
-    for (let attempt = 0; ; attempt++) {
-      const path = PZ.hamPath(h, w, r);
+    // 경로 하나를 만드는 데 드는 시간이 답 세기보다 커서, 한 경로를 여러 방법으로 잘라 본다
+    for (let attempt = 0, path; ; attempt++) {
+      if (attempt % 8 === 0) path = PZ.hamPath(h, w, r);
       const segs = [];
       let i = 0;
       const relax = late() ? 1 : 0; // 시간이 오래 걸리면 토막을 조금 짧게
@@ -139,12 +148,22 @@
         i += len;
       }
       if (segs.some((s) => s.length < 2)) continue;
-      const pairs = PZ.shuffle(r, segs).map((s) => {
+      const toPairs = () => segs.map((s) => {
         const a = s[0], b = s[s.length - 1];
         return [(a / w) | 0, a % w, (b / w) | 0, b % w];
       });
-      const q = { h, w, pairs };
-      if (solveCount(q, 2, 4e5) === 1) return q;
+      // 답이 여럿이면 가장 긴 토막을 둘로 나눠 다시 센다 (긴 토막이 다른 길을 많이 낸다). 오래 걸리는 판은 버린다
+      for (let split = 0; split < 8; split++) {
+        const q = { h, w, pairs: PZ.shuffle(r, toPairs()) };
+        const cnt = solveCount(q, 2, 6e4);
+        if (cnt === 1) return q;
+        if (cnt < 0) break;
+        let k = 0;
+        segs.forEach((sg, i) => { if (sg.length > segs[k].length) k = i; });
+        if (segs[k].length < 2 * minLen) break;
+        const cut = minLen + PZ.randInt(r, segs[k].length - 2 * minLen + 1);
+        segs.splice(k, 1, segs[k].slice(0, cut), segs[k].slice(cut));
+      }
     }
   }
 
@@ -300,7 +319,7 @@
     title: '같은 숫자 잇기',
     rules: '같은 숫자끼리 <b>가로·세로</b> 선으로 이으십시오. 선끼리 만나거나 엇갈리면 안 되고, <b>모든 칸</b>을 빠짐없이 지나야 합니다.',
     howto: '숫자에서 시작해 손가락(마우스)으로 끌어 선을 그립니다. 끌기 어려우면 숫자나 선 끝을 누른 뒤 아래 화살표 단추로 한 칸씩 이어도 됩니다. 그어 둔 선의 칸을 누르면 그 뒤를 지우고 이어 그릴 수 있습니다. 숫자를 누르면 그 선이 지워집니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, 숫자나 선 위에서 Shift를 누른 채 화살표를 누르면 선을 그립니다. Space나 Enter는 그 칸을 누른 것과 같습니다.',
-    diffs: { easy: '5×5', normal: '6×6', hard: '7×7' },
+    diffs: { easy: '5×5', normal: '7×7', hard: '8×8' },
     generate, solveCount, evaluate, mount,
   });
 })();

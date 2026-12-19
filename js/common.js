@@ -174,6 +174,21 @@
     return () => Date.now() - t0 > ms;
   };
 
+  // 난이도 띠에 맞는 판 고르기 (생성기용): make()가 만든 판을 score(판)로 재어 [lo, hi] 안이면 바로 쓰고,
+  // tries번 안에 못 찾으면 띠에 가장 가까웠던 판을 쓴다. make()가 null이면 그 시도는 건너뛴다
+  PZ.banded = (tries, make, score, [lo, hi]) => {
+    let best = null, gap = Infinity;
+    for (let t = 0; t < tries; t++) {
+      const p = make();
+      if (!p) continue;
+      const s = score(p);
+      if (s >= lo && s <= hi) return p;
+      const g = s < lo ? lo - s : s - hi;
+      if (g < gap) { gap = g; best = p; }
+    }
+    return best || make();
+  };
+
   // ---------- 화면 도구 ----------
   const NS = 'http://www.w3.org/2000/svg';
   PZ.el = (tag, attrs, parent, text) => {

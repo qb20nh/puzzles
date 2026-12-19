@@ -100,7 +100,7 @@
   const DIFF = {
     easy: { n: 4, k: 3, top: 40 },
     normal: { n: 5, k: 4, top: 60 },
-    hard: { n: 6, k: 5, top: 99 },
+    hard: { n: 6, k: 5, top: 70 },
   };
 
   function generate(diff, r) {

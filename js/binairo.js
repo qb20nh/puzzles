@@ -82,7 +82,7 @@
   }
   const solveCount = (p, limit = 2, budget = 2e5) => search(p, limit, budget);
 
-  const DIFF = { easy: { n: 6, keep: 0.45 }, normal: { n: 8, keep: 0 }, hard: { n: 10, keep: 0 } };
+  const DIFF = { easy: { n: 6, keep: 0.3 }, normal: { n: 8, keep: 0.15 }, hard: { n: 10, keep: 0 } };
 
   function generate(diff, r) {
     const { n, keep } = DIFF[diff];

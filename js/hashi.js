@@ -70,6 +70,7 @@
       return false;
     };
     rec(0);
+    PZ.solverNodes = nodes;
     return nodes > budget ? -1 : count;
   }
 
@@ -110,7 +111,13 @@
     return { isl, bridges };
   }
 
+  // 같은 단계 안에서도 판마다 풀기 수고가 크게 달라, 풀이기 마디 수가 단계 띠 안인 판을 고른다 (사람 풀이 시간 흉내와 순위 상관 0.5~0.9)
+  const BAND = { easy: [0, 12], normal: [0, 60], hard: [80, 1e9] };
   function generate(diff, r) {
+    return PZ.banded(10, () => make(diff, r), (p) => PZ.nodesOf(solveCount, p), BAND[diff]);
+  }
+
+  function make(diff, r) {
     const { h, w, min, max } = DIFF[diff];
     for (;;) {
       const target = min + PZ.randInt(r, max - min + 1);

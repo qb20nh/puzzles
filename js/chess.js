@@ -134,7 +134,83 @@
   };
 
   // 말을 하나씩 가장 많이 밝히는 자리에 놓아 판을 다 밝힌 다음, 어려울수록 빼도 여전히 풀리는 말을 빼서 빠듯하게 만든다
+  // 사람이 풀 때 드는 시간 어림 (초). 사람은 두 방법을 섞어 쓰므로 더 빨리 끝나는 쪽을 본다
+  //  1) 밝히기 어려운 어두운 칸부터: 그 칸을 밝히는 놓기를 많이 밝히는 것부터 놓아 보고, 남은 말로 못 밝히면 되돌린다
+  //  2) 눈대중: 센 말부터 가장 많이 밝히는 자리 근처에 놓아 보고, 안 되면 처음부터
+  // 같은 단계 안에서도 판마다 수십 배 차이가 나서 이 값이 단계 띠 안인 판을 고른다
+  function humanTime(p) {
+    const n = p.n, N = n * n, cells = emptyCells(p), free = cells.filter((v) => v !== WALL).length, K = p.pieces.length;
+    const count = (lit) => { let d = 0; for (let k = 0; k < N; k++) if (cells[k] !== WALL && !lit[k]) d++; return d; };
+    const left = {};
+    for (const t of p.pieces) left[t] = (left[t] || 0) + 1;
+    // 눈대중: 24번 해 보고 성공 비율로 처음 성공까지의 시도 수를 어림한다
+    const rnd = PZ.rng(n * 7919 + K), sorted = p.pieces.slice().sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+    let ok = 0;
+    for (let a = 0; a < 24; a++) {
+      const cs = emptyCells(p);
+      for (const t of sorted) {
+        const base = count2(n, cs), sc = [];
+        for (let c = 0; c < N; c++) {
+          if (cs[c]) continue;
+          cs[c] = t;
+          sc.push([base - count2(n, cs) + rnd() * 0.5, c]);
+          cs[c] = '';
+        }
+        sc.sort((x, y) => y[0] - x[0]);
+        cs[sc[PZ.randInt(rnd, Math.min(3, sc.length))][1]] = t;
+      }
+      if (!count2(n, cs)) ok++;
+    }
+    const tries = ok ? 24 / ok : 300;
+    const tEye = 4 * free + 6 * K * tries;
+    let placed = 0;
+    // 따져 보기는 눈대중보다 오래 걸리게 되는 순간 더 볼 필요가 없다 (둘 중 짧은 쪽을 쓰므로)
+    const CAP = Math.min(150, K + Math.ceil((tEye - 4 * free - 6 * K) / 15) + 1);
+    const rec = (togo) => {
+      if (placed > CAP) return true;
+      const lit = lights(n, cells), dark = count(lit);
+      if (!togo) return dark === 0;
+      if (!dark) return true; // 남은 말은 아무 데나
+      const opts = new Map(), most = {};
+      for (let k = 0; k < N; k++) if (cells[k] !== WALL && !lit[k]) opts.set(k, []);
+      for (const t of ORDER) {
+        if (!left[t]) continue;
+        for (let c = 0; c < N; c++) {
+          if (cells[c]) continue;
+          cells[c] = t;
+          const l2 = lights(n, cells);
+          cells[c] = '';
+          let gain = 0;
+          for (const k of opts.keys()) if (l2[k]) { gain++; opts.get(k).push([t, c]); }
+          for (const o of opts.values()) { const last = o[o.length - 1]; if (last && last[0] === t && last[1] === c) last[2] = gain; }
+          most[t] = Math.max(most[t] || 0, gain);
+        }
+      }
+      let bound = 0;
+      for (const t in left) bound += left[t] * (most[t] || 0);
+      if (bound < dark) return false;
+      let best = null;
+      for (const o of opts.values()) { if (!o.length) return false; if (!best || o.length < best.length) best = o; }
+      for (const [t, c] of best.slice().sort((a, b) => b[2] - a[2])) {
+        cells[c] = t; left[t]--; placed++;
+        if (rec(togo - 1)) { cells[c] = ''; left[t]++; return true; }
+        cells[c] = ''; left[t]++;
+      }
+      return false;
+    };
+    rec(K);
+    const tDfs = 4 * free + 6 * K + 15 * Math.max(0, placed - K);
+    return Math.min(tDfs, tEye);
+  }
+  const count2 = (n, cs) => { const lit = lights(n, cs); let d = 0; for (let k = 0; k < n * n; k++) if (cs[k] !== WALL && !lit[k]) d++; return d; };
+
+  // 어려움 위끝: 따져 보기가 150번 놓기 상한에 닿은 판(어림이 2391초 근처에 몰림)은 실제로는 훨씬 어려워 뺀다
+  const BAND = { easy: [0, 250], normal: [250, 600], hard: [800, 1400] };
   function generate(diff, r) {
+    return PZ.banded(10, () => make(diff, r), humanTime, BAND[diff]);
+  }
+
+  function make(diff, r) {
     const { n, walls: [w0, w1], queens, cut } = DIFF[diff], N = n * n;
     for (;;) {
       const walls = [];
@@ -171,7 +247,7 @@
         for (const t of PZ.shuffle(r, ORDER.filter((x) => set.includes(x)))) {
           const i = set.indexOf(t);
           const fewer = set.slice(0, i).concat(set.slice(i + 1));
-          if (fewer.length && solveCount({ n, walls, pieces: fewer }, 1, 3e4) === 1) set = fewer;
+          if (fewer.length && solveCount({ n, walls, pieces: fewer }, 1, 8e3) === 1) set = fewer;
         }
       if (set.length < 2) continue; // 말 하나짜리는 너무 쉽다
       set.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
@@ -290,6 +366,6 @@
     howto: '아래에서 말을 고르고 빈칸을 누르면 놓입니다. 놓인 말을 누르면 다시 집어 들고, 끌면 다른 빈칸으로 옮깁니다. 밝힌 칸은 밝은 노랑, 아직 어두운 칸은 회색으로 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 놓거나 집어 듭니다.',
     diffs: { easy: '5×5', normal: '6×6', hard: '7×7' },
     unique: false,
-    generate, solveCount, evaluate, mount,
+    generate, solveCount, evaluate, mount, grade: humanTime,
   });
 })();

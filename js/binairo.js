@@ -78,13 +78,20 @@
       return false;
     };
     rec(Int8Array.from(p.givens.flat()));
+    PZ.solverNodes = nodes;
     return nodes > budget ? -1 : count;
   }
   const solveCount = (p, limit = 2, budget = 2e5) => search(p, limit, budget);
 
   const DIFF = { easy: { n: 6, keep: 0.3 }, normal: { n: 8, keep: 0.15 }, hard: { n: 10, keep: 0 } };
 
+  // 같은 단계 안에서도 판마다 풀기 수고가 크게 달라, 풀이기 마디 수가 단계 띠 안인 판을 고른다 (사람 풀이 시간 흉내와 순위 상관 0.5~0.9)
+  const BAND = { easy: [0, 1e9], normal: [0, 140], hard: [150, 1e9] };
   function generate(diff, r) {
+    return PZ.banded(10, () => make(diff, r), (p) => PZ.nodesOf(solveCount, p), BAND[diff]);
+  }
+
+  function make(diff, r) {
     const { n, keep } = DIFF[diff];
     const out = [];
     search({ n, givens: PZ.grid(n, n, 0) }, 1, 1e6, r, out);

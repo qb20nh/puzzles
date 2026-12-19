@@ -90,7 +90,48 @@
 
   const DIFF = { easy: { n: 5, keep: 0.14 }, normal: { n: 6, keep: 0.17 }, hard: { n: 7, keep: 0.16 } };
 
+  // 사람이 바로 채울 수 있는 만큼: 수마다 놓일 칸(앞뒤로 놓인 수와의 거리·홀짝이 맞는 빈칸)이 하나뿐이거나
+  // 칸에 들어갈 수가 하나뿐이면 채우기를 되풀이하고, 못 채운 빈 수의 비율을 돌려준다 (사람 풀이 시간 흉내와 순위 상관 0.74)
+  function stuck(p) {
+    const n = p.n, N = n * n, pos = new Int32Array(N + 2).fill(-1), val = new Int32Array(N);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (p.givens[i][j]) { val[i * n + j] = p.givens[i][j]; pos[p.givens[i][j]] = i * n + j; }
+    const dist = (a, b) => Math.abs(((a / n) | 0) - ((b / n) | 0)) + Math.abs((a % n) - (b % n));
+    let miss = 0;
+    for (let k = 1; k <= N; k++) if (pos[k] < 0) miss++;
+    if (!miss) return 0;
+    let left = miss;
+    for (let prog = true; prog; ) {
+      prog = false;
+      const byCell = new Map();
+      for (let k = 1; k <= N; k++) {
+        if (pos[k] >= 0) continue;
+        let lo = k - 1, hi = k + 1;
+        while (lo >= 1 && pos[lo] < 0) lo--;
+        while (hi <= N && pos[hi] < 0) hi++;
+        const cs = [];
+        for (let c = 0; c < N; c++) {
+          if (val[c]) continue;
+          let ok = true;
+          for (const j of [lo, hi]) {
+            if (j < 1 || j > N) continue;
+            const d = dist(c, pos[j]), g = Math.abs(k - j);
+            if (d > g || (g - d) % 2) { ok = false; break; }
+          }
+          if (ok) { cs.push(c); if (!byCell.has(c)) byCell.set(c, []); byCell.get(c).push(k); }
+        }
+        if (cs.length === 1) { val[cs[0]] = k; pos[k] = cs[0]; left--; prog = true; }
+      }
+      if (!prog) for (const [c, ks] of byCell) if (ks.length === 1 && !val[c] && pos[ks[0]] < 0) { val[c] = ks[0]; pos[ks[0]] = c; left--; prog = true; break; }
+    }
+    return left / miss;
+  }
+  // 단계마다 못 채운 비율의 띠: 쉬움은 바로 풀리는 게 많고, 보통·어려움은 거저 풀리는 판을 뺀다
+  const BAND = { easy: [0, 0.8], normal: [0.2, 0.9], hard: [0.5, 1] };
   function generate(diff, r) {
+    return PZ.banded(10, () => make(diff, r), stuck, BAND[diff]);
+  }
+
+  function make(diff, r) {
     const { n, keep } = DIFF[diff];
     const path = PZ.hamPath(n, n, r);
     const givens = PZ.grid(n, n, 0);

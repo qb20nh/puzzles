@@ -18,6 +18,11 @@
         st.typed = '';
         onChange();
       },
+      load(v) {
+        st.vals = v.map((r) => r.slice());
+        st.typed = '';
+        onChange();
+      },
       reset() {
         st.vals = givens.map((r) => r.slice());
         st.typed = '';

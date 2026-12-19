@@ -152,6 +152,9 @@
     }
     draw();
     return {
+      // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
+      save: () => g,
+      load: (s) => { g = s; draw(); },
       reset: () => { g = p.givens.map((r) => r.slice()); draw(); api.changed(); },
       key: board.key,
       check: () => {

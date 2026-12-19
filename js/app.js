@@ -21,6 +21,7 @@
   // 퍼즐·난이도·화면 폭마다 실제로 그려진 높이를 기억해 두었다가 다음에 그만큼 자리를 잡아 둔다
   let shownId = null;
   const sizeKey = (id, mode) => `pz-h-${id}-${mode}-${Math.round(innerWidth / 20)}-${Math.round(innerHeight / 40)}`;
+  const OWN_UNDO = new Set(['klotski', 'tilt']); // 숫자판에 '한 수 무르기'가 있는 퍼즐
   const PADDED = new Set(['klotski', 'tilt', 'numberlink', 'masyu']); // 숫자 입력 퍼즐 말고도 아래 단추판이 있는 퍼즐
   // 만드는 동안: aria-busy와 inert로 옛 판을 건드리거나 (키보드 포함) 화면 읽기 프로그램이 읽지 않게 한다
   const busy = (on) => { for (const el of [$('board'), $('pad')]) { el.inert = on; if (on) el.setAttribute('aria-busy', 'true'); else el.removeAttribute('aria-busy'); } };
@@ -92,8 +93,19 @@
     a.addEventListener('pointerdown', warm);
     a.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') warm(); });
     a.addEventListener('focus', warm);
-    const best = localStorage.getItem('pz-solved-' + p.id);
-    if (best) PZ.el('span', { class: 'cardbadge' }, a, `${best}문제 풂`);
+  }
+  // 목록에 돌아올 때마다 카드의 '풂' 수와 '이어 풀기'를 새로 적는다. 풀던 판이 있으면 카드가 그 판을 연다
+  function refreshCards() {
+    const saves = savedList();
+    for (const a of cards.querySelectorAll('.card')) {
+      const id = a.getAttribute('href').slice(1).split('/')[0];
+      for (const el of a.querySelectorAll('.cardbadge, .cardresume')) el.remove();
+      const open = saves.find((k) => k.startsWith(id + '/') && !readSave(k)?.done);
+      a.setAttribute('href', '#' + (open || id + '/normal'));
+      if (open) { const [, m, sd] = open.split('/'); PZ.el('span', { class: 'cardresume' }, a, `풀던 문제 이어 풀기 · ${DIFF_NAMES[m]} ${sd}번`); }
+      const best = localStorage.getItem('pz-solved-' + id);
+      if (best) PZ.el('span', { class: 'cardbadge' }, a, `${best}문제 풂`);
+    }
   }
 
   // ---------- 퍼즐 스크립트 받기 ----------
@@ -186,8 +198,77 @@
     return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`;
   };
   // 시간을 숨겼거나 탭이 안 보이면 글자를 바꾸지 않는다 (다시 보일 때 바로 맞춘다)
-  function tick() { if (!finished && !document.hidden && !$('pstatus').classList.contains('notime')) $('ptime').textContent = fmt(Date.now() - started); }
-  document.addEventListener('visibilitychange', tick);
+  // 탭을 떠나 있던 동안은 세지 않는다: 숨을 때 시각을 적어 두고, 돌아오면 그만큼 시작 시각을 늦춘다
+  let pausedAt = 0;
+  const elapsed = () => (pausedAt || Date.now()) - started;
+  function tick() { if (!finished && !document.hidden && !$('pstatus').classList.contains('notime')) $('ptime').textContent = fmt(elapsed()); }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (!pausedAt) pausedAt = Date.now(); persist(); }
+    else if (pausedAt) { started += Date.now() - pausedAt; pausedAt = 0; }
+    tick();
+  });
+  window.addEventListener('pagehide', () => persist());
+
+  // ---------- 되돌리기와 이어 풀기 ----------
+  // 판이 바뀔 때마다 퍼즐의 상태(ctrl.save())를 글자로 적어 두고, 바뀌기 전 것을 쌓는다 (되돌리기).
+  // 지금 상태와 걸린 시간은 판 주소(퍼즐/난이도/번호)마다 저장해 다시 열면 이어 푼다 (최근 SAVE_MAX판)
+  const SAVE_MAX = 30, LIST = 'pz-saves';
+  let hist = [], future = [], last = null, initial = null, pressing = false;
+  const snap = () => (ctrl && ctrl.save ? JSON.stringify(ctrl.save()) : null);
+  const keyOf = () => cur && `${cur.c.id}/${cur.mode}/${cur.seed}`;
+  const savedList = () => { try { return JSON.parse(localStorage.getItem(LIST)) || []; } catch (e) { return []; } };
+  const readSave = (k) => { try { return JSON.parse(localStorage.getItem('pz-save-' + k)); } catch (e) { return null; } };
+  function persist() {
+    const k = keyOf();
+    if (!k || !ctrl || last === null) return;
+    try {
+      let list = savedList().filter((x) => x !== k);
+      if (last === initial && !finished) localStorage.removeItem('pz-save-' + k);
+      else {
+        localStorage.setItem('pz-save-' + k, JSON.stringify({ s: last, t: finished ? spent : elapsed(), done: finished }));
+        list.unshift(k);
+      }
+      for (const old of list.splice(SAVE_MAX)) localStorage.removeItem('pz-save-' + old);
+      localStorage.setItem(LIST, JSON.stringify(list));
+    } catch (e) { /* 저장 못 해도 푸는 데는 지장 없다 */ }
+  }
+  function undoState() {
+    const own = !!(ctrl && ctrl.ownUndo);
+    $('bundo').hidden = own || !(ctrl && ctrl.save);
+    $('bundo').disabled = !hist.length;
+  }
+  function commit() {
+    const s = snap();
+    if (s === null || s === last) return;
+    if (last !== null) { hist.push(last); if (hist.length > 1000) hist.shift(); }
+    future = [];
+    last = s;
+    persist();
+    undoState();
+  }
+  function restore(s) {
+    ctrl.load(JSON.parse(s));
+    last = s;
+    $('msg').textContent = '';
+    setInfo();
+    persist();
+    undoState();
+  }
+  function undo() {
+    if (!ctrl || !hist.length) return;
+    future.push(last);
+    restore(hist.pop());
+  }
+  function redo() {
+    if (!ctrl || !future.length) return;
+    hist.push(last);
+    restore(future.pop());
+  }
+  // 끄는 동안 바뀐 것은 손을 뗄 때 한 번에 쌓는다 (선 하나를 긋는 것이 되돌리기 한 번)
+  $('board').addEventListener('pointerdown', () => { pressing = true; }, true);
+  const release = () => { if (!pressing) return; pressing = false; setTimeout(commit); };
+  window.addEventListener('pointerup', release, true);
+  window.addEventListener('pointercancel', release, true);
   // 걸린 시간은 알려 주기만 한다 (제한 시간 없음). 매초 바뀌는 글자가 거슬리면 숨길 수 있다 (KWCAG 6.2.2 정지 기능)
   const timeHidden = () => localStorage.getItem('pz-time-hidden') === '1';
   function showTimePref() {
@@ -213,15 +294,16 @@
     return r;
   }
 
+  let spent = 0;
   function changed() {
     const r = setInfo();
     $('msg').textContent = '';
     if (r && r.done && !finished) {
       finished = true;
       clearInterval(timer);
-      const spent = fmt(Date.now() - started);
-      $('ptime').textContent = spent;
-      $('donetime').textContent = `걸린 시간 ${spent}`;
+      spent = elapsed();
+      $('ptime').textContent = fmt(spent);
+      $('donetime').textContent = `걸린 시간 ${fmt(spent)}`;
       if (!done.open) done.showModal();
       if (!solvedOnce) {
         solvedOnce = true;
@@ -229,6 +311,7 @@
         localStorage.setItem(k, String(+(localStorage.getItem(k) || 0) + 1));
       }
     }
+    if (!pressing) commit();
   }
 
   function check() {
@@ -265,12 +348,30 @@
     shownId = p.id;
     rememberSize(p.id, mode);
     started = Date.now();
+    pausedAt = 0;
+    hist = []; future = [];
+    initial = last = snap();
+    // 이 판을 풀던 적이 있으면 그 상태와 시간에서 잇는다
+    const saved = keyOf() && readSave(keyOf());
+    let resumed = false;
+    if (saved && saved.s !== initial && ctrl.load) {
+      try {
+        ctrl.load(JSON.parse(saved.s));
+        last = saved.s;
+        started = Date.now() - (saved.t || 0);
+        resumed = true;
+        if (saved.done) { finished = solvedOnce = true; spent = saved.t || 0; }
+      } catch (e) { ctrl.load(JSON.parse(initial)); last = initial; }
+    }
     clearInterval(timer);
-    timer = setInterval(tick, 1000);
+    if (!finished) timer = setInterval(tick, 1000);
     $('btime').style.visibility = '';
+    $('ptime').textContent = fmt(finished ? spent : elapsed());
     tick();
     setInfo();
+    undoState();
     $('pinfo').textContent = label + ' · ' + $('pinfo').textContent;
+    if (resumed) $('msg').textContent = saved.done ? '이미 다 푼 판입니다. 처음부터를 누르면 다시 풀 수 있습니다.' : '풀던 곳에서 이어 풉니다. 처음부터를 눌러도 되돌리기로 돌아올 수 있습니다.';
   }
 
   function chooser(p, mode) {
@@ -293,6 +394,7 @@
   function route() {
     let [id, mode, seedStr] = location.hash.slice(1).split('/');
     const c = PZ.catalog.find((x) => x.id === id);
+    persist();
     clearInterval(timer);
     ctrl = null;
     if (updateReady) { location.reload(); return; } // 새 버전은 사용자가 화면을 옮길 때에만, 옮겨 갈 화면으로 읽는다
@@ -301,6 +403,8 @@
       cur = null;
       rulesFor = null; // 목록에 다녀오면 규칙 접기를 다시 정한다
       const wasPlaying = !$('play').hidden;
+      persist();
+      refreshCards();
       $('menu').hidden = false;
       $('play').hidden = true;
       closeDone();
@@ -324,6 +428,9 @@
     $('msg').textContent = '';
     closeDone();
     // 시간 자리는 보이지 않게 남겨 둔다 (나중에 시간이 나타나며 상태 줄이 두 줄로 바뀌지 않게)
+    // 만드는 동안에도 되돌리기 단추 자리를 미리 정해 둔다 (스스로 무르기 단추가 있는 퍼즐은 감춘다)
+    $('bundo').hidden = OWN_UNDO.has(c.id);
+    $('bundo').disabled = true;
     $('ptime').textContent = '0분 00초';
     $('btime').style.visibility = 'hidden';
     if ($('prules').dataset.id !== c.id) { $('prules').textContent = c.sub; $('prules').dataset.id = ''; $('phowto').textContent = ''; }
@@ -365,12 +472,17 @@
   }
 
   $('bcheck').addEventListener('click', check);
+  // 처음부터도 되돌리기로 무를 수 있으므로 묻지 않는다. 다 푼 판을 다시 풀 때만 시간을 새로 잰다
   $('breset').addEventListener('click', () => {
     if (!ctrl) return;
+    const was = last;
     ctrl.reset();
-    finished = false; started = Date.now(); clearInterval(timer); timer = setInterval(tick, 1000); tick();
-    $('msg').textContent = '';
+    if (finished) { finished = false; started = Date.now(); pausedAt = 0; clearInterval(timer); timer = setInterval(tick, 1000); tick(); }
+    setInfo();
+    commit();
+    $('msg').textContent = last !== was && ctrl.save && !ctrl.ownUndo ? '처음 상태로 돌렸습니다. 되돌리기를 누르면 방금 전으로 돌아갑니다.' : '';
   });
+  $('bundo').addEventListener('click', undo);
   $('bnew').addEventListener('click', newPuzzle);
   // 완료 창 단추는 <form method="dialog">로 닫힌다. '새 문제'면 값이 'new'
   done.addEventListener('close', () => {
@@ -393,6 +505,12 @@
     return $('pad').contains(t) && e.key !== ' ' && e.key !== 'Enter';
   };
   document.addEventListener('keydown', (e) => {
+    // Ctrl+Z 되돌리기, Ctrl+Y·Ctrl+Shift+Z 다시 하기 (스스로 무르기가 있는 퍼즐은 그 퍼즐이 받는다)
+    if (ctrl && !done.open && !ctrl.ownUndo && (e.ctrlKey || e.metaKey) && !e.altKey && !$('play').hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { undo(); e.preventDefault(); return; }
+      if (k === 'y' || (k === 'z' && e.shiftKey)) { redo(); e.preventDefault(); return; }
+    }
     if (!ctrl || done.open || e.altKey || ((e.ctrlKey || e.metaKey) && e.key !== 'z') || !boardKeys(e)) return;
     ctrl.key(e);
   });
@@ -403,6 +521,7 @@
     to.focus();
   });
   window.addEventListener('hashchange', route);
+  refreshCards();
   route();
 
   // 한 번 받은 파일을 저장해 두어 느린 네트워크·오프라인에서도 바로 열리게 (sw.js)

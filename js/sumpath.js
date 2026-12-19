@@ -327,6 +327,9 @@
     }
     draw();
     return {
+      // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
+      save: () => paths.map((pt) => ({ pt: [...pt], col: pt.col })),
+      load: (s) => { paths = s.map(({ pt, col }) => Object.assign(pt, { col })); drag = null; draw(); },
       reset: () => { paths = []; drag = null; draw(); api.changed(); },
       key: board.key,
       check: () => {

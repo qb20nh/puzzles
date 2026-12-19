@@ -50,8 +50,18 @@ const over = (c, bg) => { const a = c[3] === undefined ? 1 : c[3]; return [0, 1,
 const ref = arg('--ref');
 const read = (rel, at = ref) => (at ? execFileSync('git', ['show', `${at}:${rel}`], { cwd: root, encoding: 'utf8' }) : fs.readFileSync(path.join(root, rel), 'utf8'));
 
-function load(at) {
-  const css = read('style.css', at).replace(/\/\*[\s\S]*?\*\//g, '');
+// 어두운 화면 덩어리(@media (prefers-color-scheme: dark) { … })를 떼어 낸다: 판 색은 밝은 화면 값으로 재고,
+// 화면 글자·단추는 따로 어두운 값으로 한 번 더 잰다
+function splitDark(css) {
+  const i = css.search(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/);
+  if (i < 0) return [css, ''];
+  let k = css.indexOf('{', i) + 1, depth = 1;
+  for (; depth && k < css.length; k++) depth += css[k] === '{' ? 1 : css[k] === '}' ? -1 : 0;
+  return [css.slice(0, i) + css.slice(k), css.slice(css.indexOf('{', i) + 1, k - 1)];
+}
+function load(at, dark = false) {
+  const [light, darkCss] = splitDark(read('style.css', at).replace(/\/\*[\s\S]*?\*\//g, ''));
+  const css = dark ? light + darkCss : light;
   const vars = {}, rules = new Map();
   for (const m of css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
     const decl = {};
@@ -114,7 +124,7 @@ function nonoPx(at) {
 
 // ---------- 색 쌍 ----------
 // [이름, 글자(앞) 색, 배경 색, 종류, px, 굵기]
-function pairs(C, at) {
+function pairs(C, at, chromeOnly = false) {
   const { v, css, js, has, hex } = C;
   const read2 = (rel) => read(rel, at);
   const W = hex('#fff'), paper = v('--paper'), card = v('--card'), ink = v('--ink');
@@ -127,6 +137,7 @@ function pairs(C, at) {
   add('카드 제목 / 카드', ink, card, 'text', C.rem('.cardtitle', 1.375) * 16, 800);
   add('카드 설명 (.cardsub)', css('.cardsub', 'color'), card, 'text', C.rem('.cardsub', 1) * 16, 400);
   add('푼 문제 수 (.cardbadge)', css('.cardbadge', 'color'), card, 'text', C.rem('.cardbadge', 0.85) * 16, 700);
+  add('이어 풀기 (.cardresume)', css('.cardresume', 'color'), card, 'text', C.rem('.cardresume', 0.875) * 16, 700);
   add('규칙 글 / 규칙 상자', ink, card, 'body', 16, 400);
   add('조작법 (.howto)', css('.rules .howto', 'color', ink), card, 'body', C.rem('.rules .howto', 1) * 16, 400);
   add('난이도 단추 / 카드', ink, card, 'text', C.rem('.chip', 0.875) * 16, 700);
@@ -140,7 +151,8 @@ function pairs(C, at) {
   add('알림 (.toast)', css('.toast', 'color'), css('.toast', 'background'), 'text', 16, 400);
   add('초점 테두리 / 바탕', v('--accent'), paper, 'fine');
   add('초점 테두리 / 카드', v('--accent'), card, 'fine');
-  add('알림 닫기 초점 / 알림', W, css('.toast', 'background'), 'fine');
+  add('알림 닫기 초점 / 알림', v('--on-ink'), css('.toast', 'background'), 'fine');
+  if (chromeOnly) return out;
   // 판 공통
   add('주어진 수 / 칸', ink, css('.cell', 'fill'), 'text', 22.8, 800);
   add('주어진 수 / 고른 칸', ink, sel, 'text', 22.8, 800);
@@ -301,7 +313,8 @@ function pairs(C, at) {
 }
 
 function run(at) {
-  return pairs(load(at), at).map((p) => {
+  const dark = splitDark(read('style.css', at))[1] ? pairs(load(at, true), at, true).map((p) => ({ ...p, name: '어두운 화면: ' + p.name })) : [];
+  return [...pairs(load(at), at), ...dark].map((p) => {
     const lc = apca(p.fg, p.bg), cr = ratio(p.fg, p.bg), t = target(p.kind, p.px, p.w), wm = wcagMin(p.kind, p.px, p.w);
     // 12px보다 작은 글자는 어떤 색으로도 권장값(목표 100)에 못 미친다: 실패다 (글자를 키워야 한다). size는 그 까닭을 적으려고 둔다
     const okLc = Math.abs(lc) >= t - 0.05, okCr = cr >= wm - 0.005;

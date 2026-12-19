@@ -181,6 +181,10 @@
 
     const KEYS = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
     return {
+      // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
+      save: () => ({ pos, moves, history }),
+      load: (s) => { pos = s.pos; moves = s.moves; history.splice(0, history.length, ...s.history); draw(); },
+      ownUndo: true,
       reset: () => { pos = start(); moves = 0; history.length = 0; draw(); api.changed(); },
       key: (e) => {
         if (e.key in KEYS) { move(KEYS[e.key]); e.preventDefault(); return true; }

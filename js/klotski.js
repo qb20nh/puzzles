@@ -343,6 +343,10 @@
     };
 
     return {
+      // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
+      save: () => ({ pieces, moves, history }),
+      load: (s) => { pieces = s.pieces; moves = s.moves; history.splice(0, history.length, ...s.history); chain = null; select(-1); drawAll(); },
+      ownUndo: true,
       reset: () => { pieces = p.pieces.map((x) => ({ ...x })); moves = 0; history.length = 0; chain = null; drawAll(); api.changed(); },
       key: (e) => {
         if ((e.key === 'z' && (e.ctrlKey || e.metaKey)) || e.key === 'Backspace') { undo(); e.preventDefault(); return true; }

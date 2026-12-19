@@ -15,7 +15,7 @@
   /* 글자 크기 단계 (13·14·16·17·18·20·22·26·32px) */
   --fs-xs: .8125rem; --fs-s: .875rem; --fs-m: 1rem; --fs-ml: 1.0625rem; --fs-lg: 1.125rem;
   --fs-xl: 1.25rem; --fs-h3: 1.375rem; --fs-h2: 1.625rem; --fs-h1: 2rem;
-  color-scheme: light; /* 어두운 테마는 아직 없다: 브라우저가 스크롤 막대·단추를 어둡게 바꾸지 않게 */
+  color-scheme: light dark;
   font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
@@ -53,6 +53,8 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 }
 .cardtitle { margin: 0; font-size: var(--fs-h3); font-weight: 800; letter-spacing: -0.02em; }
 .cardsub { color: var(--muted); line-height: 1.5; font-size: var(--fs-m); }
+.cardresume { margin-top: auto; font-size: var(--fs-s); color: var(--accent); font-weight: 700; }
+.cardresume + .cardbadge { margin-top: 0; }
 .cardbadge { margin-top: auto; font-size: var(--fs-s); color: var(--good); font-weight: 700; }
 
 /* 퍼즐 화면 */
@@ -109,6 +111,7 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 }
 .btn.primary { background: var(--ink); color: var(--on-ink); }
 .btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: default; transform: none; } /* 되돌릴 것이 없을 때 (쓸 수 없는 단추는 대비 기준에서 빠진다) */
 .msg { text-align: center; font-size: var(--fs-ml); min-height: 1.6em; margin: 12px 0 0; font-weight: 600; }
 
 /* 숫자판 */
@@ -188,10 +191,33 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 /* 휴대폰·터치 */
 button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 화면이 확대되지 않게 */
 .board { -webkit-touch-callout: none; }
+/* 작은 화면에서 푸는 동안에는 맨 위 사이트 이름 줄을 감춘다 (판 위 '목록' 단추가 같은 일을 한다): 판을 한 화면에 */
+@media (max-width: 520px), (max-height: 560px) {
+  body:has(#play:not([hidden])) .top { display: none; }
+}
 @media (max-height: 560px) { /* 가로로 눕힌 휴대폰 */
   .top { padding: 8px 16px; }
   .play { padding-top: 6px; }
   .titlebar { margin: 0 0 6px; }
+}
+/* 가로로 눕힌 휴대폰: 판은 왼쪽에 화면 높이만큼, 나머지(제목·규칙·난이도·숫자판·단추)는 오른쪽에 */
+@media (max-height: 560px) and (min-width: 600px) {
+  .play { max-width: none; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; column-gap: 16px; align-items: start; padding: 8px 12px 12px; }
+  .play > * { grid-column: 2; }
+  .play .stage { display: contents; }
+  #board { grid-column: 1; grid-row: 1 / -1; width: auto; }
+  #pad { grid-column: 2; }
+  /* 높이를 화면에 맞추고 폭은 판 비율대로 (네모 로직처럼 세로로 긴 판도 잘리지 않게) */
+  #board .board, #board .board.wide, #board .board.tall { height: calc(100dvh - 20px); width: auto; max-width: 58vw; margin: 0; }
+  .rules p { font-size: var(--fs-s); }
+  .actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 8px; }
+  .actions .btn { padding: 6px 2px; font-size: var(--fs-m); min-height: 40px; }
+  .msg { text-align: left; margin-top: 6px; }
+  .choose { margin-bottom: 4px; }
+  .chip { padding: 4px 10px; }
+  .rules { padding: 4px 12px; margin-bottom: 8px; }
+  .keypad { grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 6px; }
+  .key { min-height: 40px; font-size: var(--fs-xl); }
 }
 
 @media (max-width: 520px) {
@@ -201,7 +227,16 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .rules p { font-size: var(--fs-m); }
   .titlebar h1 { font-size: var(--fs-h3); }
   .chip { min-width: 0; flex: 1; padding: 6px 4px; font-size: var(--fs-s); white-space: nowrap; }
-  .btn { padding: 10px 14px; }
+  .chip small { white-space: normal; text-align: center; } /* 긴 크기 설명은 두 줄로 (칸 밖으로 넘치지 않게) */
+  .choose { margin-bottom: 6px; }
+  .status { margin: 2px 2px 6px; }
+  .titlebar { margin: 0 0 8px; }
+  .stage { gap: 10px; }
+  /* 단추 네 개를 한 줄에 (두 줄로 넘치면 아래 단추가 화면 밖으로 밀린다) */
+  .actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 10px; }
+  .actions .btn { padding: 8px 2px; font-size: var(--fs-m); min-height: 44px; }
+  .keypad { gap: 6px; }
+  .key { min-height: 46px; }
 }
 
 /* 두 색 채우기 */
@@ -360,3 +395,33 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .stargets li { display: flex; flex-direction: column; align-items: center; line-height: 1.2; min-width: 52px; padding: 8px 12px; text-align: center; font-size: var(--fs-xl); font-weight: 700; border: 1.5px solid var(--ink); border-radius: var(--r); background: var(--card); color: var(--ink); }
 .stargets small { font-size: var(--fs-xs); font-weight: 600; }
 .stargets li.on { background: var(--ink); color: var(--on-ink); }
+@media (max-height: 560px) and (min-width: 600px) {
+  .pad:has(.stargets) { gap: 8px; }
+  .stargets { gap: 6px; }
+  .stargets li { min-width: 44px; padding: 4px 8px; font-size: var(--fs-ml); }
+}
+
+/* ---------- 어두운 화면 ----------
+   기기가 어두운 화면이면 바탕·카드·단추·글자를 어둡게 한다. 판은 종이 색 그대로 두고 (퍼즐마다 정한 색과
+   명도 대비를 그대로 지키려고) 판 둘레에 종이 바탕을 깐다. tests/contrast.js가 이 덩어리를 따로 읽어 잰다 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #18181a;
+    --ink: #ecebe6;
+    --muted: #d8d4ca;
+    --line: #4c4942;
+    --accent: #b8d4f8;
+    --good: #a2e6b7;
+    --bad: #ff9090;
+    --sel: #5b4a12;
+    --card: #242427;
+    --on-ink: #18181a;
+  }
+  .boardwrap {
+    --paper: #faf8f3; --ink: #1d1d1b; --muted: #5c5850; --line: #c9c4b8; --accent: #235fa6;
+    --good: #237a40; --bad: #b02a31; --sel: #ffe9a8; --card: #fff; --on-ink: #fff; --wall: #3a3a37;
+    color-scheme: light; color: var(--ink);
+  }
+  .boardwrap .board { background: var(--paper); border-radius: var(--r); }
+  .done::backdrop { background: rgba(0, 0, 0, .6); }
+}

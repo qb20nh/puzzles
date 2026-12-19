@@ -174,12 +174,12 @@
     return () => Date.now() - t0 > ms;
   };
 
-  // 난이도 띠에 맞는 판 고르기 (생성기용): make()가 만든 판을 score(판)로 재어 [lo, hi] 안이면 바로 쓰고,
-  // tries번 안에 못 찾으면 띠에 가장 가까웠던 판을 쓴다. make()가 null이면 그 시도는 건너뛴다
   // 풀이기가 마지막으로 쓴 마디 수 (풀이기마다 끝에 적는다). 판을 고를 때 난이도 눈금으로 쓴다
   PZ.solverNodes = 0;
   PZ.nodesOf = (solveCount, p, budget = 2e5) => (solveCount(p, 2, budget) < 0 ? budget : PZ.solverNodes);
 
+  // 난이도 띠에 맞는 판 고르기 (생성기용): make()가 만든 판을 score(판)로 재어 [lo, hi] 안이면 바로 쓰고,
+  // tries번 안에 못 찾으면 띠에 가장 가까웠던 판을 쓴다. make()가 null이면 그 시도는 건너뛴다
   PZ.banded = (tries, make, score, [lo, hi]) => {
     let best = null, gap = Infinity;
     for (let t = 0; t < tries; t++) {

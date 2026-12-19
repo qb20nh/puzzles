@@ -180,6 +180,7 @@
         return false;
       };
       rec(new Int8Array(ed.E));
+      PZ.solverNodes = nodes;
       return nodes > budget ? -1 : found;
     }
     // 찍지 않고 추론만으로 정해지지 않는 변의 수 (모순이면 -1)
@@ -305,10 +306,18 @@
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (pearls[i][j]) spots.push(i * n + j);
       // 흰 진주부터 지워 본다 (검은 진주가 더 남아 덜 단조롭게)
       const order = PZ.shuffle(r, spots).sort((x, y) => pearls[(x / n) | 0][x % n] - pearls[(y / n) | 0][y % n]);
+      // 진주를 지울 때 답이 하나인지 볼 때마다 많게는 0.4초씩 들어, 판에 따라 수십 번 겹치면 10초를 넘겼다.
+      // 한 번에 6천 마디, 모두 합쳐 3만 마디까지만 본다 (시간이 아니라 마디로 세어 같은 번호면 같은 판)
+      let spent = 0;
       PZ.removeClues(order, {
         get: (k) => pearls[(k / n) | 0][k % n],
         set: (k, v) => (pearls[(k / n) | 0][k % n] = v),
-        unique: () => solveCount(p, 2, 3e4) === 1,
+        unique: () => {
+          if (spent > 3e4) return false;
+          const ok = solveCount(p, 2, 6e3) === 1;
+          spent += PZ.solverNodes;
+          return ok;
+        },
         limit: spots.length - Math.ceil(spots.length * keep),
       });
       return p;

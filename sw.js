@@ -2,7 +2,8 @@
 // 내준 뒤 뒤에서 새로 받아 보고, 바뀐 파일이 있으면 저장한 파일을 모두 새로 받아
 // 다음 방문 때 옛 파일과 새 파일이 섞이지 않게 한다. 바뀌었으면 열린 화면에 알린다.
 const CACHE = 'pz';
-const SHELL = ['./', 'style.css', 'js/common.js', 'js/catalog.js', 'js/app.js', 'js/worker.js'];
+const APP = ['main', 'dom', 'store', 'loader', 'maker', 'toast', 'rules', 'menu', 'space', 'session'].map((m) => `js/app/${m}.js`);
+const SHELL = ['./', 'style.css', 'js/common.js', 'js/catalog.js', ...APP, 'js/worker.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -29,7 +30,8 @@ const fresh = (url) => fetch(url, { cache: 'no-cache' }); // HTTP 캐시를 건�
 let refreshing = null;
 const refreshAll = (cache) =>
   (refreshing = refreshing || cache.keys()
-    .then((keys) => Promise.all(keys.map((k) => fresh(k.url).then((r) => r.ok && cache.put(k, r)).catch(() => {}))))
+    // 없어진 파일(404)은 저장한 것에서도 지운다 (옛 버전의 파일이 쌓이지 않게)
+    .then((keys) => Promise.all(keys.map((k) => fresh(k.url).then((r) => (r.ok ? cache.put(k, r) : r.status === 404 && cache.delete(k))).catch(() => {}))))
     .finally(() => (refreshing = null)));
 
 self.addEventListener('fetch', (e) => {

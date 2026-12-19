@@ -38,20 +38,32 @@
 - 바닥글의 "퍼즐을 처음 만든 분들"(`#credits`)에 퍼즐 장르마다 처음 만든 사람을 적었습니다. 출처가 엇갈리거나 알려지지 않은 것은 그렇다고 적었습니다.
 - 퍼즐을 더할 때는 `js/catalog.js`에도 한 줄 적습니다 (`tests/check.js`가 제목과 설명이 맞는지 확인).
 
+## 구조
+
+- `js/<퍼즐>.js`: 퍼즐 하나. `PZ.register`에 문제 만들기(`generate`), 답 세기(`solveCount`), 규칙 검사(`evaluate`), 판 그리기(`mount`)를 넘깁니다. 지켜야 할 모양은 `js/types.d.ts`의 `Puzzle`입니다.
+- `js/common.js`, `js/entry.js`: 퍼즐들이 함께 쓰는 도구. `js/worker.js`: 문제를 화면과 따로 만드는 일꾼.
+- `js/app/`: 화면 (ES 모듈). `main.js` 길찾기와 단추·키, `session.js` 푸는 판 하나(시간·되돌리기·이어 풀기·완료), `menu.js` 목록과 만든 분들, `rules.js` 규칙 창, `maker.js` 문제 만들기, `loader.js` 퍼즐 스크립트 받기, `space.js` 만드는 동안 자리 잡기, `store.js` 이 기기에 적는 것, `toast.js` 알림, `dom.js` 공통.
+
 ## 실행
 
 ```
 bun tests/serve.js 8093
 ```
 
-그다음 http://localhost:8093/ 을 엽니다. `index.html`을 바로 열어도 동작합니다.
+그다음 http://localhost:8093/ 을 엽니다. 화면이 ES 모듈이라 `index.html`을 파일로 바로 열면 동작하지 않습니다.
 
 ## 확인
 
 ```
+bun install                   # 처음 한 번 (형식 검사용 TypeScript)
+bun run check                 # 아래 셋을 모두
+bun run typecheck             # 퍼즐과 화면이 js/types.d.ts의 약속을 지키는지
 bun tests/check.js            # 21종 모두: 난이도별로 만든 문제의 답이 하나뿐인지
 bun tests/check.js hashi 10   # 한 종류만, 10번씩
+bun tests/contrast.js         # 글자·그림 대비 (APCA)
 ```
+
+`main`에 푸시하면 배포 전에 CI가 `bun run check`를 돌립니다.
 
 ## 배포
 

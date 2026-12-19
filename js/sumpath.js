@@ -191,7 +191,7 @@
       else {
         if (k >= 0) paths.splice(k, 1);
         if (!canStart(cells[c])) return false;
-        const pt = [c];
+        const pt = /** @type {any} */ ([c]); // 길 = 칸 배열 + 색(col)
         pt.col = freeColor();
         paths.push(pt);
         drag = { k: paths.length - 1 };

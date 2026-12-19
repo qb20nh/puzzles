@@ -1,0 +1,181 @@
+// 화면 사이 길찾기와 단추·키 연결. 주소: #퍼즐id/난이도/번호, #credits, 빈 주소는 목록
+import { $, DIFF_NAMES, scriptURL, lightDismiss } from './dom.js';
+import { buildCards, refreshCards, focusCard, fillCredits } from './menu.js';
+import { loadPuzzle, findPuzzle } from './loader.js';
+import { generate, makeAhead, newSeed, warmUp } from './maker.js';
+import { setGoalOnly, firstRules } from './rules.js';
+import { holdSpace } from './space.js';
+import * as session from './session.js';
+
+/** @typedef {import('../types').Puzzle} Puzzle */
+/** @typedef {import('../types').CatalogEntry} CatalogEntry */
+
+const done = /** @type {HTMLDialogElement} */ ($('done'));
+const play = $('play'), menu = $('menu'), credits = $('credits');
+// 새 버전 파일을 받았으면, 사용자가 다른 화면으로 옮길 때 그 화면을 새 버전으로 연다 (푸는 중이면 목록으로 갈 때)
+let updateReady = false;
+
+// ---------- 난이도 단추 ----------
+// 난이도 단추를 눌러 왔으면 다시 그린 뒤에도 그 단추에 초점을 둔다 (초점이 사라지지 않게)
+let chipPressed = false;
+$('choose').addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest('.chip')) chipPressed = true; });
+/** 퍼즐 스크립트를 받기 전에는 크기 글자만 비워 같은 높이로 그려 둔다 @param {CatalogEntry | Puzzle} p */
+function chooser(p, mode) {
+  const box = $('choose');
+  const refocus = box.contains(document.activeElement) || chipPressed;
+  chipPressed = false;
+  box.textContent = '';
+  for (const d of ['easy', 'normal', 'hard']) {
+    const a = PZ.el('a', { class: 'chip' + (mode === d ? ' on' : ''), href: `#${p.id}/${d}/${newSeed()}` }, box, DIFF_NAMES[d]);
+    if (mode === d) a.setAttribute('aria-current', 'true');
+    PZ.el('small', null, a, 'diffs' in p ? p.diffs[d] : ' ');
+    if (mode === d && refocus) a.focus({ preventScroll: true });
+  }
+}
+
+// ---------- 화면 ----------
+function showCredits() {
+  session.closeDone();
+  menu.hidden = true;
+  play.hidden = true;
+  credits.hidden = false;
+  fillCredits();
+  document.title = '퍼즐을 처음 만든 분들 · 심심풀이 퍼즐';
+  window.scrollTo(0, 0);
+  $('fcredits').setAttribute('aria-current', 'page');
+  $('ctitle').focus();
+}
+
+function showMenu(from) {
+  const wasPlaying = !play.hidden;
+  refreshCards();
+  menu.hidden = false;
+  play.hidden = true;
+  session.closeDone();
+  document.title = '심심풀이 퍼즐';
+  if (wasPlaying && from) focusCard(from.c.id);
+}
+
+/** @param {CatalogEntry} c */
+function showPuzzle(c, mode, seed) {
+  const entering = play.hidden;
+  if (entering) window.scrollTo(0, 0); // 목록에서 들어올 때는 맨 위부터
+  menu.hidden = true;
+  play.hidden = false;
+  document.title = `${c.title} · 심심풀이 퍼즐`;
+  const me = session.begin(c, mode, seed);
+  $('ptitle').textContent = c.title;
+  if (entering) $('ptitle').focus({ preventScroll: true }); // 화면 읽기 프로그램이 새 화면의 제목부터 읽게
+  holdSpace(c, mode);
+  $('msg').textContent = '';
+  session.closeDone();
+  setGoalOnly(c);
+  const pinfo = $('pinfo');
+  const p0 = findPuzzle(c.id);
+  let slow = 0;
+  if (!p0) {
+    chooser(c, mode);
+    pinfo.textContent = `${seed}번 · 받는 중…`;
+    slow = setTimeout(() => { if (session.current() === me && !me.p) pinfo.textContent = `${seed}번 · 받는 중… (연결이 느립니다)`; }, 4000);
+  }
+  (p0 ? Promise.resolve(p0) : loadPuzzle(c)).then(
+    (p) => {
+      clearTimeout(slow);
+      if (session.current() !== me) return;
+      me.p = p;
+      chooser(p, mode);
+      // 다 만든 뒤와 같은 꼴로 써서 줄 수가 바뀌지 않게 한다
+      pinfo.textContent = `${seed}번 · 만드는 중…`;
+      return generate(c, p, mode, seed).then((q) => {
+        if (session.current() !== me) return;
+        session.show(p, q, `${seed}번`, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
+        firstRules(p);
+        me.next = makeAhead(c, p, mode, (s) => session.current()?.next === s);
+      });
+    },
+    () => {
+      clearTimeout(slow);
+      if (session.current() !== me) return;
+      pinfo.textContent = '퍼즐을 받지 못했습니다. 인터넷 연결을 확인하십시오. ';
+      PZ.el('button', { type: 'button', class: 'retry' }, pinfo, '다시 받기').addEventListener('click', route);
+    },
+  );
+}
+
+function route() {
+  const [id, mode, seedStr] = location.hash.slice(1).split('/');
+  const from = session.leave();
+  if (updateReady) { location.reload(); return; } // 새 버전은 사용자가 화면을 옮길 때에만, 옮겨 갈 화면으로 읽는다
+  if (id === 'credits') { showCredits(); return; }
+  credits.hidden = true;
+  $('fcredits').removeAttribute('aria-current');
+  const c = PZ.catalog.find((x) => x.id === id);
+  if (!c) showMenu(from);
+  else showPuzzle(c, DIFF_NAMES[mode] ? mode : 'normal', +seedStr || newSeed());
+}
+
+// ---------- 단추 ----------
+$('bcheck').addEventListener('click', session.check);
+$('breset').addEventListener('click', session.reset);
+$('bundo').addEventListener('click', session.undo);
+$('bnew').addEventListener('click', session.newPuzzle);
+// 완료 창 단추는 <form method="dialog">로 닫힌다. '새 문제'면 값이 'new'
+done.addEventListener('close', () => {
+  const v = done.returnValue;
+  done.returnValue = '';
+  if (v === 'new') session.newPuzzle();
+});
+// 본문 바로가기: 주소(#)를 바꾸면 화면이 바뀌므로 초점만 옮긴다
+$('skip').addEventListener('click', (e) => {
+  e.preventDefault();
+  (!play.hidden ? $('ptitle') : $('main')).focus();
+});
+lightDismiss();
+
+// ---------- 키 ----------
+// 판 조작 키는 판(또는 아무 곳도 고르지 않은 상태)과 숫자판에서만 받는다. 다른 단추·링크에 초점이 있으면
+// 숫자·화살표 키는 그쪽 것이다 (KWCAG 6.1.4 문자 단축키: 한 글자 키가 엉뚱한 곳에서 판을 바꾸지 않게)
+const boardKeys = (e) => {
+  const t = e.target, board = $('board');
+  if (board.contains(t)) return true;
+  if (t === document.body || t === document.documentElement) {
+    // 아무 곳에도 초점이 없을 때: 화살표만 받아 초점을 판으로 옮긴다 (그다음 키부터는 판이 받는다)
+    const svg = board.querySelector('svg');
+    if (!svg || !/^Arrow/.test(e.key)) return false;
+    svg.focus({ preventScroll: true });
+    return true;
+  }
+  return $('pad').contains(t) && e.key !== ' ' && e.key !== 'Enter';
+};
+document.addEventListener('keydown', (e) => {
+  const ctrl = session.controller();
+  if (!ctrl || done.open || play.hidden) return;
+  // Ctrl+Z 되돌리기, Ctrl+Y·Ctrl+Shift+Z 다시 하기 (스스로 무르기가 있는 퍼즐은 그 퍼즐이 받는다)
+  if (!ctrl.ownUndo && (e.ctrlKey || e.metaKey) && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(/** @type {Element} */ (e.target).tagName)) {
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { session.undo(); e.preventDefault(); return; }
+    if (k === 'y' || (k === 'z' && e.shiftKey)) { session.redo(); e.preventDefault(); return; }
+  }
+  if (e.altKey || ((e.ctrlKey || e.metaKey) && e.key !== 'z') || !boardKeys(e)) return;
+  ctrl.key(e);
+});
+
+// ---------- 시작 ----------
+buildCards();
+window.addEventListener('hashchange', route);
+route();
+warmUp();
+
+// 한 번 받은 파일을 저장해 두어 느린 네트워크·오프라인에서도 바로 열리게 (sw.js). 저절로 새로 읽지 않는다 (KWCAG 7.2.1)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.updated) updateReady = true; });
+  const conn = /** @type {any} */ (navigator).connection;
+  const slowNet = !!(conn && (conn.saveData || /2g|3g/.test(conn.effectiveType || '')));
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(scriptURL('sw.js')).then(() => navigator.serviceWorker.ready).then((reg) => {
+      // 빠른 연결이면 남은 퍼즐 파일도 조용히 받아 두어 어느 퍼즐이든 바로, 오프라인에서도 열리게 한다.
+      // 데이터 절약 모드나 느린 연결에서는 받지 않는다
+      if (!slowNet && reg.active) reg.active.postMessage({ precache: ['entry.js', ...PZ.catalog.map((c) => c.file)].map((f) => 'js/' + f) });
+    }).catch(() => {});
+  });
+}

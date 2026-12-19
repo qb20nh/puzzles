@@ -1,0 +1,93 @@
+// 퍼즐 한 개가 지켜야 하는 모양. 화면(js/app)과 퍼즐 파일(js/*.js)은 이 약속으로만 이어진다.
+// 형식 검사: bun run typecheck (tsconfig.json). 이 파일은 내려받지 않는다 (검사용)
+
+export type Mode = 'easy' | 'normal' | 'hard';
+
+/** 지금 판의 상태. 규칙으로 검사한 결과 (미리 정한 답과 비교하지 않는다) */
+export interface CheckResult {
+  done: boolean;
+  /** 규칙에 어긋난 곳의 수 */
+  errors: number;
+  /** 아직 채우지 않은 것의 수 (unit으로 센다) */
+  empty: number;
+  /** 남은 것의 이름 (없으면 '칸') */
+  unit?: string;
+  /** 상태 줄에 함께 보일 짧은 말 */
+  note?: string;
+}
+
+/** 화면이 mount에 넘기는 것 */
+export interface MountApi {
+  /** 숫자판 등 판 아래 단추를 넣을 자리 */
+  pad: HTMLElement;
+  /** 사용자가 판을 바꿀 때마다 부른다 (되돌리기·저장·완료 확인) */
+  changed(): void;
+  toast(text: string): void;
+}
+
+/** mount가 돌려주는 판 조작 손잡이 */
+export interface Controller {
+  reset(): void;
+  /** 판에 초점이 있을 때 누른 키 */
+  key(e: KeyboardEvent): boolean | void;
+  check(): CheckResult;
+  /** 지금 상태를 JSON으로 꺼낸다. 있으면 화면이 되돌리기와 이어 풀기를 맡는다 */
+  save?(): unknown;
+  /** save로 꺼낸 상태를 되살린다. 다시 그리기만 하고 changed는 부르지 않는다 */
+  load?(state: any): void;
+  /** 퍼즐이 스스로 한 수 무르기를 가진다 (화면의 되돌리기를 감춘다) */
+  ownUndo?: boolean;
+}
+
+export interface Puzzle<Q = any> {
+  /** 주소에 쓰는 이름 (#id/난이도/번호) */
+  id: string;
+  title: string;
+  /** 목표 한 줄 (catalog.js의 sub와 같아야 한다) */
+  goal: string;
+  /** 규칙. <b>와 <br>만 쓸 수 있다 */
+  rules: string[];
+  howto: string[];
+  /** 키보드 안내 */
+  keys?: string;
+  /** 난이도별 크기 설명 */
+  diffs: Record<Mode, string>;
+  /** false면 답이 하나일 필요가 없다 (블록 밀기 등): solveCount는 풀 수 있으면 1 이상 */
+  unique?: boolean;
+  /** 답이 하나뿐인 문제를 만든다. 일꾼(worker)에서도 돌므로 DOM을 쓰지 않는다 */
+  generate(mode: Mode, rng: () => number): Q;
+  /** 답의 수 (limit에서 멈춤, budget을 넘으면 -1) */
+  solveCount(q: Q, limit?: number, budget?: number): number;
+  /** 규칙으로 검사한다 (미리 정한 답과 비교하지 않는다) */
+  evaluate(q: Q, state: any): unknown;
+  mount(root: HTMLElement, q: Q, api: MountApi): Controller;
+  /** 판 크기 계산 (tests/contrast.js가 가장 작은 글자 크기를 잴 때 쓴다) */
+  layout?(q: Q): { px: number } & Record<string, any>;
+}
+
+export interface CatalogEntry {
+  id: string;
+  file: string;
+  /** 숫자 입력(js/entry.js)을 쓴다 */
+  entry?: boolean;
+  title: string;
+  sub: string;
+  credit?: string;
+}
+
+/** 공통 도구 (js/common.js). 약속을 지키는지 볼 것만 형식을 적고 나머지 도구는 열어 둔다 */
+export interface PZNamespace {
+  puzzles: Puzzle[];
+  catalog: CatalogEntry[];
+  register(p: Puzzle): void;
+  rng(seed: number): () => number;
+  el(tag: string, attrs?: Record<string, any> | null, parent?: Element | null, text?: string): any;
+  [helper: string]: any;
+}
+
+declare global {
+  var PZ: PZNamespace;
+  interface Window { PZ: PZNamespace }
+  // 아직 lib.dom에 없는 것 (있을 때만 쓴다)
+  interface Document { ariaNotify?(text: string, options?: { priority?: 'normal' | 'high' }): void }
+}

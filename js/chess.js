@@ -377,6 +377,6 @@
     ],
     diffs: { easy: '5×5', normal: '6×6', hard: '7×7' },
     unique: false,
-    generate, solveCount, evaluate, mount, grade: humanTime,
+    generate, solveCount, evaluate, mount,
   });
 })();

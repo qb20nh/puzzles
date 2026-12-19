@@ -40,7 +40,7 @@
   const PLACES = new Map();
   function placesFor(n) {
     if (PLACES.has(n)) return PLACES.get(n);
-    const nb = PZ.neighbours(n, n), wins = winsOf(n), out = [];
+    const nb = PZ.neighbours(n, n), wins = winsOf(n), out = /** @type {any} */ ([]); // out.byOut도 단다
     for (const { letter, cells } of SHAPES)
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {

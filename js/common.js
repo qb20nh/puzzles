@@ -1,34 +1,11 @@
 // 공통 도구: 난수, 섞기, 라틴 방진, SVG, 포인터 좌표
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
-  const PZ = (G.PZ = G.PZ || {});
+  const PZ = (G.PZ = G.PZ || /** @type {import('./types').PZNamespace} */ ({}));
   PZ.puzzles = [];
 
-  /**
-   * 퍼즐 모듈이 PZ.register에 넘기는 모양.
-   * @typedef {Object} Puzzle
-   * @property {string} id            주소에 쓰는 이름 (#id/난이도/번호)
-   * @property {string} title
-   * @property {string} rules         규칙 (HTML)
-   * @property {string} howto         조작법 (HTML)
-   * @property {{easy:string, normal:string, hard:string}} diffs  난이도별 크기 설명
-   * @property {(diff:string, rng:()=>number) => any} generate     답이 하나뿐인 문제를 만든다
-   * @property {(p:any, limit?:number, budget?:number) => number} solveCount  답 개수 (limit에서 멈춤, 예산을 넘으면 -1)
-   * @property {boolean} [unique]    false면 답이 하나일 필요가 없는 퍼즐 (블록 밀기 등): solveCount는 풀 수 있으면 1 이상
-   * @property {(p:any, state:any) => Object} evaluate             규칙으로 검사 (미리 정한 답과 비교하지 않음)
-   * @property {(root:Element, p:any, api:MountApi) => Mounted} mount
-   *
-   * @typedef {Object} MountApi
-   * @property {Element} pad                  숫자판 등을 넣을 자리
-   * @property {() => void} changed           사용자가 판을 바꿨을 때
-   * @property {(msg:string) => void} toast
-   *
-   * @typedef {Object} Mounted
-   * @property {() => void} reset
-   * @property {(ev:KeyboardEvent) => boolean} key  처리했으면 true
-   * @property {() => {done:boolean, errors:number, empty:number, unit?:string, note?:string}} check
-   */
-  const REQUIRED = ['id', 'title', 'rules', 'howto', 'diffs', 'generate', 'solveCount', 'evaluate', 'mount'];
+  // 퍼즐 모듈이 PZ.register에 넘기는 모양은 js/types.d.ts의 Puzzle (bun run typecheck가 확인)
+  const REQUIRED = ['id', 'title', 'goal', 'rules', 'howto', 'diffs', 'generate', 'solveCount', 'evaluate', 'mount'];
   PZ.register = (p) => {
     const missing = REQUIRED.filter((k) => !(k in p));
     if (missing.length) throw new Error(`퍼즐 ${p.id || '?'}: ${missing.join(', ')} 없음`);
@@ -587,7 +564,7 @@
 
   // 칸 상태 칠하기: 누르면 next 상태로 바꾸고, 누른 채 끌면 지나는 칸을 같은 상태로 칠한다
   // 빠르게 끌 때 여러 칸을 지나도 화면은 한 프레임에 한 번만 다시 그린다 (느린 휴대폰)
-  PZ.paintCells = (board, { get, set, next = (v) => (v + 1) % 3, locked = () => false, draw, changed }) => {
+  PZ.paintCells = (board, { get, set, next = (v) => (v + 1) % 3, locked = (_c) => false, draw, changed }) => {
     let paint = 0;
     const { later, now } = PZ.frames(draw);
     PZ.dragCells(board, {

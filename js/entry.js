@@ -5,7 +5,7 @@
 
   // givens: h×w (0 = 빈칸). max: 넣을 수 있는 가장 큰 수. blocked(r,c): 고를 수 없는 칸 (가쿠로의 검은 칸)
   // board(PZ.board)를 주면 칸을 눌러 고르고, pad를 주면 숫자판을 붙인다.
-  PZ.makeEntry = ({ h, w, max, givens, onChange, blocked = () => false, board, pad }) => {
+  PZ.makeEntry = ({ h, w, max, givens, onChange, blocked = (_r, _c) => false, board, pad }) => {
     const multi = max > 9;
     const st = {
       vals: givens.map((r) => r.slice()),

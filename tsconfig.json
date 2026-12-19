@@ -1,0 +1,15 @@
+{
+  // 형식 검사만 한다 (만들어 내는 파일 없음). bun run typecheck
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2024",
+    "lib": ["es2024", "esnext.promise", "dom", "dom.iterable"],
+    "module": "preserve",
+    "skipLibCheck": true,
+    "strict": false
+  },
+  "include": ["js/**/*.js", "js/types.d.ts"],
+  "exclude": ["js/worker.js"]
+}

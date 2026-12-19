@@ -226,7 +226,7 @@
       if (drag) {
         const [t, l, rh, rw] = rectOf(drag.a, drag.b);
         PZ.el('rect', { x: M + l * S + 0.6, y: M + t * S + 0.6, width: rw * S - 1.2, height: rh * S - 1.2, rx: 1.2, class: 'piece drag' }, svg);
-        PZ.el('text', { x: M + (l + rw / 2) * S, y: M + (t + rh / 2) * S, class: 'dragsize' }, svg, rh * rw);
+        PZ.el('text', { x: M + (l + rw / 2) * S, y: M + (t + rh / 2) * S, class: 'dragsize' }, svg, String(rh * rw));
       }
       for (const [y, x, v] of p.clues) PZ.el('text', { x: M + x * S + S / 2, y: M + y * S + S / 2, class: 'num given' }, svg, v);
       PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'frame' }, svg);

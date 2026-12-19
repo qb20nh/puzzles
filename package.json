@@ -1,0 +1,14 @@
+{
+  "name": "puzzles",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "bun tests/check.js 1",
+    "contrast": "bun tests/contrast.js --quiet",
+    "check": "bun run typecheck && bun run test && bun run contrast"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

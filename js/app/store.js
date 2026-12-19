@@ -1,0 +1,50 @@
+// 이 기기에 적어 두는 것 (localStorage). 저장하지 못해도 푸는 데는 지장이 없으므로 실패는 조용히 넘긴다
+const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const set = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+const json = (k) => { try { return JSON.parse(get(k)); } catch (e) { return null; } };
+
+// ---------- 이어 풀기 ----------
+// 판 주소(퍼즐/난이도/번호)마다 상태와 걸린 시간을 적는다. 최근 SAVE_MAX판만 남긴다
+/** @typedef {{ s: string, t: number, done: boolean }} Save  s: 퍼즐 상태(JSON), t: 걸린 시간(ms) */
+const SAVE_MAX = 30, LIST = 'pz-saves';
+/** @returns {string[]} 최근에 푼 판 주소, 새것부터 */
+export const savedKeys = () => json(LIST) || [];
+/** @returns {Save | null} */
+export const readSave = (k) => json('pz-save-' + k);
+/** @param {Save | null} save  null이면 지운다 (손대지 않은 판) */
+export function writeSave(k, save) {
+  try {
+    const list = savedKeys().filter((x) => x !== k);
+    if (!save) localStorage.removeItem('pz-save-' + k);
+    else {
+      localStorage.setItem('pz-save-' + k, JSON.stringify(save));
+      list.unshift(k);
+    }
+    for (const old of list.splice(SAVE_MAX)) localStorage.removeItem('pz-save-' + old);
+    localStorage.setItem(LIST, JSON.stringify(list));
+  } catch (e) { /* 저장 못 해도 푸는 데는 지장 없다 */ }
+}
+
+// ---------- 푼 문제 수 ----------
+export const solvedCount = (id) => +(get('pz-solved-' + id) || 0);
+export const addSolved = (id) => set('pz-solved-' + id, String(solvedCount(id) + 1));
+
+// ---------- 설정 ----------
+export const timeHidden = () => get('pz-time-hidden') === '1';
+export const setTimeHidden = (on) => set('pz-time-hidden', on ? '1' : '0');
+/** 이 퍼즐을 처음 여는지. 한 번 물으면 다음부터는 false (적지 못하면 다음에도 true) */
+export function firstVisit(id) {
+  const k = 'pz-rules-' + id;
+  if (get(k)) return false;
+  set(k, '1');
+  return true;
+}
+
+// ---------- 판 높이 ----------
+// 퍼즐·난이도·화면 폭마다 실제로 그려진 판·숫자판 높이 (만드는 동안 그만큼 자리를 잡아 두려고)
+/** @typedef {{ b: number, p: number }} Size  b: 판, p: 숫자판 */
+const sizeKey = (id, mode) => `pz-h-${id}-${mode}-${Math.round(innerWidth / 20)}-${Math.round(innerHeight / 40)}`;
+/** @returns {Size | null} */
+export const readSize = (id, mode) => json(sizeKey(id, mode));
+/** @param {Size} size */
+export const writeSize = (id, mode, size) => set(sizeKey(id, mode), JSON.stringify(size));

@@ -195,12 +195,172 @@
     return { x: p.x, y: p.y };
   };
 
+  // 선명하게 그리기 (고해상도 화면 포함): 판을 칸 하나가 기기 화소 정수 개가 되는 크기로 맞추고,
+  // 칸 경계가 화소 경계에 오게 viewBox를 조금 민 뒤, 그릴 때마다 곧은 선·네모의 굵기를 화소 정수 개로,
+  // 위치를 화소 격자에 맞춘다 (굵기가 홀수 화소면 화소 가운데, 짝수면 경계). 퍼즐 그리기 코드는 그대로 둔다.
+  // 둥근 것·비스듬한 선·돌린 묶음 안의 것은 손대지 않는다 (어차피 부드럽게 그려지는 모양)
+  PZ.crisp = (svg, { W, H, step, left, top }) => {
+    const orig = new WeakMap(), widths = new Map();
+    let s = 0, baseX = 0, baseY = 0, vx = 0, vy = 0, VW = W, VH = H; // s: 단위당 기기 화소, base: 단위 0의 기기 화소 위치
+    const num = (el, k) => parseFloat(el.getAttribute(k));
+    const TR = /^translate\(\s*(-?[\d.]+(?:e-?\d+)?)(?:px)?\s*[, ]\s*(-?[\d.]+(?:e-?\d+)?)(?:px)?\s*\)$/;
+    // 판까지 올라가며 평행 이동만 더한다. 돌리기·늘리기가 있으면 null
+    const shift = (el) => {
+      let tx = 0, ty = 0;
+      for (let e = el; e && e !== svg; e = e.parentNode) {
+        for (const t of [e.getAttribute('transform'), e.style && e.style.transform]) {
+          if (!t || t === 'none') continue;
+          const m = TR.exec(t.trim());
+          if (!m) return null;
+          tx += +m[1]; ty += +m[2];
+        }
+      }
+      return [tx, ty];
+    };
+    // 원래 굵기(단위)와 선이 있는지. 같은 class 사슬이면 같으므로 기억해 둔다
+    const strokeOf = (el) => {
+      let key = '';
+      for (let e = el; e && e !== svg; e = e.parentNode) key += (e.getAttribute('class') || '') + '/' + e.tagName + '|';
+      if (!widths.has(key)) {
+        el.style.strokeWidth = '';
+        const cs = getComputedStyle(el), w = parseFloat(cs.strokeWidth) || 0;
+        widths.set(key, cs.stroke && cs.stroke !== 'none' && w > 0 ? w : 0);
+      }
+      return widths.get(key);
+    };
+    // 단위 좌표 c (평행 이동 t) → 굵기 dw 화소 선이 화소에 딱 맞는 단위 좌표
+    const fitAt = (c, t, base, dw) => {
+      const P = base + (c + t) * s;
+      const Q = dw % 2 ? Math.round(P - 0.5) + 0.5 : Math.round(P);
+      return +((Q - base) / s - t).toFixed(4);
+    };
+    const snapEl = (el) => {
+      const tag = el.tagName;
+      // 같은 차례에 다시 그려 이미 빠진 것은 건너뛴다 (빠진 것은 계산된 스타일이 비어 굵기를 잘못 기억하게 된다)
+      if ((tag !== 'rect' && tag !== 'line' && tag !== 'path' && tag !== 'polyline') || !el.isConnected) return;
+      let o = orig.get(el);
+      if (!o) {
+        o = {};
+        for (const k of { rect: ['x', 'y', 'width', 'height'], line: ['x1', 'y1', 'x2', 'y2'], path: ['d'], polyline: ['points'] }[tag]) o[k] = el.getAttribute(k);
+        orig.set(el, o);
+      }
+      for (const k in o) if (o[k] !== null) el.setAttribute(k, o[k]);
+      el.style.strokeWidth = '';
+      const t = shift(el);
+      if (!t) return;
+      const w = strokeOf(el), dw = w ? Math.max(1, Math.round(w * s)) : 0;
+      const X = (c, d = dw) => fitAt(c, t[0], baseX, d), Y = (c, d = dw) => fitAt(c, t[1], baseY, d);
+      let pts = null;
+      if (tag === 'rect') {
+        const x = num(el, 'x') || 0, y = num(el, 'y') || 0, wd = num(el, 'width'), ht = num(el, 'height');
+        if (!(wd > 0 && ht > 0)) return;
+        const x1 = X(x), x2 = X(x + wd), y1 = Y(y), y2 = Y(y + ht);
+        if (x2 <= x1 || y2 <= y1) return;
+        el.setAttribute('x', x1); el.setAttribute('y', y1); el.setAttribute('width', +(x2 - x1).toFixed(4)); el.setAttribute('height', +(y2 - y1).toFixed(4));
+      } else if (tag === 'line') {
+        const x1 = num(el, 'x1'), y1 = num(el, 'y1'), x2 = num(el, 'x2'), y2 = num(el, 'y2');
+        if (y1 === y2) { el.setAttribute('y1', Y(y1)); el.setAttribute('y2', Y(y1)); el.setAttribute('x1', X(x1, 0)); el.setAttribute('x2', X(x2, 0)); }
+        else if (x1 === x2) { el.setAttribute('x1', X(x1)); el.setAttribute('x2', X(x1)); el.setAttribute('y1', Y(y1, 0)); el.setAttribute('y2', Y(y2, 0)); }
+        else return;
+      } else if (tag === 'polyline') {
+        pts = (o.points || '').trim().split(/[\s,]+/).map(Number);
+        if (pts.length < 4 || pts.some(isNaN)) return;
+        for (let i = 2; i < pts.length; i += 2) if (pts[i] !== pts[i - 2] && pts[i + 1] !== pts[i - 1]) return;
+        const out = [];
+        for (let i = 0; i < pts.length; i += 2) out.push(X(pts[i]) + ',' + Y(pts[i + 1]));
+        el.setAttribute('points', out.join(' '));
+      } else {
+        // 절대 좌표 M·L·H·V·Z만 있고 모두 가로·세로인 경로
+        const tok = (o.d || '').match(/[A-Za-z]|-?[\d.]+(?:e-?\d+)?/g);
+        if (!tok) return;
+        const out = [];
+        let i = 0, cx = 0, cy = 0, sx = 0, sy = 0;
+        while (i < tok.length) {
+          const cmd = tok[i++];
+          if (cmd === 'Z') { out.push('Z'); cx = sx; cy = sy; continue; }
+          if (cmd === 'H') { cx = +tok[i++]; out.push('H' + X(cx)); continue; }
+          if (cmd === 'V') { cy = +tok[i++]; out.push('V' + Y(cy)); continue; }
+          if (cmd !== 'M' && cmd !== 'L') return;
+          const nx = +tok[i++], ny = +tok[i++];
+          if (isNaN(nx) || isNaN(ny)) return;
+          if (cmd === 'L' && nx !== cx && ny !== cy) return;
+          cx = nx; cy = ny;
+          if (cmd === 'M') { sx = nx; sy = ny; }
+          out.push(cmd + X(nx) + ',' + Y(ny));
+        }
+        el.setAttribute('d', out.join(''));
+      }
+      if (dw) el.style.strokeWidth = +(dw / s).toFixed(4);
+    };
+    const snapTree = (n) => {
+      if (n.nodeType !== 1 || !n.isConnected) return;
+      snapEl(n);
+      for (const e of n.querySelectorAll('rect,line,path,polyline')) snapEl(e);
+    };
+    // 판 위치가 화소 사이에 걸치면 viewBox를 밀어 칸 경계를 화소 경계에 맞춘다
+    const align = () => {
+      const dpr = window.devicePixelRatio || 1, r = svg.getBoundingClientRect();
+      const ox = (r.left + window.scrollX) * dpr, oy = (r.top + window.scrollY) * dpr;
+      const fx = ((ox + left * s) % 1 + 1) % 1, fy = ((oy + top * s) % 1 + 1) % 1;
+      const nvx = fx > 1e-3 && fx < 1 - 1e-3 ? fx / s : 0, nvy = fy > 1e-3 && fy < 1 - 1e-3 ? fy / s : 0;
+      const changed = Math.abs(nvx - vx) > 1e-4 || Math.abs(nvy - vy) > 1e-4;
+      vx = nvx; vy = nvy;
+      baseX = ox - vx * s; baseY = oy - vy * s;
+      if (changed) svg.setAttribute('viewBox', `${+vx.toFixed(4)} ${+vy.toFixed(4)} ${VW} ${VH}`);
+      return changed;
+    };
+    let lastAvail = -1, lastDpr = 0;
+    const fit = () => {
+      if (!svg.isConnected) return stop();
+      const dpr = window.devicePixelRatio || 1;
+      const keepW = svg.style.width, keepH = svg.style.height;
+      svg.style.width = svg.style.height = '';
+      const avail = svg.getBoundingClientRect().width;
+      if (!(avail > 0)) { svg.style.width = keepW; svg.style.height = keepH; return; }
+      if (avail === lastAvail && dpr === lastDpr) { svg.style.width = keepW; svg.style.height = keepH; if (align()) snapTree(svg); return; }
+      lastAvail = avail; lastDpr = dpr;
+      const n = Math.max(1, Math.floor((avail * dpr * step) / W + 1e-6)); // 칸(간격 포함) 하나의 기기 화소 수
+      s = n / step;
+      const dW = Math.ceil(W * s - 1e-6), dH = Math.ceil(H * s - 1e-6); // 판 크기도 기기 화소 정수로
+      VW = +(dW / s).toFixed(4); VH = +(dH / s).toFixed(4);
+      svg.style.width = dW / dpr + 'px';
+      svg.style.height = dH / dpr + 'px';
+      vx = vy = -1;
+      align();
+      snapTree(svg);
+    };
+    const mo = new MutationObserver((list) => {
+      if (!s) return;
+      const changed = align();
+      if (changed) return snapTree(svg);
+      for (const m of list) {
+        if (m.type === 'childList') m.addedNodes.forEach(snapTree);
+        else snapTree(m.target);
+      }
+    });
+    mo.observe(svg, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => requestAnimationFrame(fit)) : null;
+    if (ro) { ro.observe(document.body); if (svg.parentNode) ro.observe(svg.parentNode); }
+    let mq = null;
+    const watchDpr = () => {
+      if (mq) mq.removeEventListener('change', onDpr);
+      mq = window.matchMedia && matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      if (mq) mq.addEventListener('change', onDpr);
+    };
+    const onDpr = () => { watchDpr(); fit(); };
+    watchDpr();
+    window.addEventListener('resize', fit);
+    function stop() { mo.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); if (mq) mq.removeEventListener('change', onDpr); }
+    requestAnimationFrame(fit);
+  };
+
   // 격자 판: SVG를 만들고 포인터 위치를 칸으로 바꿔 준다.
   // cell: 칸 크기, gap: 칸 사이 간격, pad 또는 left/top/right/bottom: 판 둘레 여백
   PZ.board = (root, { rows, cols, cell = 10, gap = 0, pad = 1, left = pad, top = pad, right = pad, bottom = pad, cls = 'board' }) => {
     const step = cell + gap;
     const W = left + cols * step - gap + right, H = top + rows * step - gap + bottom;
     const svg = PZ.el('svg', { viewBox: `0 0 ${W} ${H}`, class: cls }, root);
+    PZ.crisp(svg, { W, H, step, left, top });
     // 터치 화면: 두 번째 손가락과 마우스 오른쪽·가운데 단추는 무시하고, 길게 누를 때 뜨는 메뉴를 막는다
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
       svg.addEventListener(t, (ev) => { if (!ev.isPrimary || (t === 'pointerdown' && ev.button > 0)) ev.stopImmediatePropagation(); }, true);

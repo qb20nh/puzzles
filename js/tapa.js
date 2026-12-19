@@ -23,7 +23,7 @@
     return runs.sort((a, b) => a - b).join(',');
   }
   const KEYS = PZ.range(256).map(runsKey);
-  const clueKey = (clue) => clue.slice().sort((a, b) => a - b).join(',');
+  const clueKey = (clue) => clue.toSorted((a, b) => a - b).join(',');
 
   // 칸마다 둘레 칸 번호 (판 밖은 -1)
   const ringOf = (n) => PZ.neighbours(n, n, RING, true);

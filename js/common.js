@@ -54,7 +54,7 @@
   };
   PZ.range = (n, from = 0) => Array.from({ length: n }, (_, i) => i + from);
   PZ.grid = (h, w, v) => Array.from({ length: h }, () => Array(w).fill(v));
-  PZ.clone = (o) => JSON.parse(JSON.stringify(o));
+  PZ.clone = (o) => structuredClone(o);
   PZ.DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
   // 칸 번호(r*w+c)마다 offsets 쪽 이웃 칸 번호들. keepOff면 판 밖도 -1로 남겨 방향 순서를 지킨다
   PZ.neighbours = (h, w, offsets = PZ.DIRS, keepOff = false) => PZ.range(h * w).map((c) => {

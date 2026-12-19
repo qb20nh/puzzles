@@ -11,19 +11,19 @@
   let shownId = null;
   const sizeKey = (id, mode) => `pz-h-${id}-${mode}-${Math.round(innerWidth / 20)}-${Math.round(innerHeight / 40)}`;
   const PADDED = new Set(['klotski', 'tilt']); // 숫자 입력 퍼즐 말고도 아래 단추판이 있는 퍼즐
+  // 만드는 동안: aria-busy와 inert로 옛 판을 건드리거나 (키보드 포함) 화면 읽기 프로그램이 읽지 않게 한다
+  const busy = (on) => { for (const el of [$('board'), $('pad')]) { el.inert = on; if (on) el.setAttribute('aria-busy', 'true'); else el.removeAttribute('aria-busy'); } };
   function holdSpace(c, mode) {
     const board = $('board'), pad = $('pad');
     if (shownId === c.id && board.firstChild) {
       // 같은 퍼즐: 옛 판을 흐리게 둔 채 새 판을 기다린다
-      board.classList.add('loading');
-      pad.classList.add('loading');
+      busy(true);
       return;
     }
     shownId = null;
     board.textContent = '';
     pad.textContent = '';
-    board.classList.remove('loading');
-    pad.classList.remove('loading');
+    busy(true);
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(sizeKey(c.id, mode))); } catch (e) { /* 없으면 짐작 */ }
     const ph = PZ.el('div', { class: 'board boardph' + (c.id === 'klotski' ? ' tall' : c.id === 'nonogram' ? ' wide' : '') }, board);
@@ -120,8 +120,7 @@
     if (pending) { worker.terminate(); worker = null; pending = null; } // 아직 만들던 문제는 버린다
     if (!worker) startWorker();
     if (!worker && ahead) return null;
-    let resolve;
-    const promise = new Promise((r) => (resolve = r));
+    const { promise, resolve } = Promise.withResolvers();
     // '만드는 중'이 먼저 그려지도록 잠깐 미룬 뒤 만든다
     const local = () => setTimeout(() => resolve(p.generate(mode, PZ.rng(seed))), 30);
     if (!worker) { local(); return promise; }
@@ -206,8 +205,7 @@
     $('ptitle').textContent = p.title;
     setRules(p);
     touched = false;
-    $('board').classList.remove('loading');
-    $('pad').classList.remove('loading');
+    busy(false);
     ctrl = p.mount($('board'), puzzle, { pad: $('pad'), changed, toast });
     $('pad').hidden = !$('pad').childElementCount;
     shownId = p.id;

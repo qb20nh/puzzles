@@ -61,11 +61,11 @@
         if (!prefixOk(row, p.left[r], n) || !prefixOk(col, p.top[c], n)) ok = false;
         if (ok && c === n - 1) {
           if (p.left[r] && visible(row) !== p.left[r]) ok = false;
-          if (p.right[r] && visible(row.slice().reverse()) !== p.right[r]) ok = false;
+          if (p.right[r] && visible(row.toReversed()) !== p.right[r]) ok = false;
         }
         if (ok && r === n - 1) {
           if (p.top[c] && visible(col) !== p.top[c]) ok = false;
-          if (p.bottom[c] && visible(col.slice().reverse()) !== p.bottom[c]) ok = false;
+          if (p.bottom[c] && visible(col.toReversed()) !== p.bottom[c]) ok = false;
         }
         if (ok) {
           rowU[r] |= bit; colU[c] |= bit;

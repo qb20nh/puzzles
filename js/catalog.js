@@ -24,6 +24,6 @@
     { id: 'tapa', file: 'tapa.js', title: '둘레 덩어리 세기', sub: '칸을 칠해 하나로 이어진 벽을 만드십시오.' },
     { id: 'lits', file: 'lits.js', title: '네 칸 조각 칠하기', sub: '굵은 선으로 나뉜 구역마다 네 칸을 칠해 L·I·T·S 모양 조각을 하나씩 만드십시오 (돌리거나 뒤집어도 같은 모양).' },
     { id: 'chess', file: 'chess.js', title: '체스 말로 밝히기', sub: '주어진 체스 말을 모두 판에 놓아 벽이 아닌 모든 칸을 밝히십시오.' },
-    { id: 'sumpath', file: 'sumpath.js', title: '셈 길 찾기', sub: '아래 목표 수마다 그 값이 되는 길을 하나씩, 서로 겹치지 않게 그으십시오.' },
+    { id: 'sumpath', file: 'sumpath.js', title: '셈 길 찾기', sub: '아래 목표 수를 차례대로 숫자 2개, 3개, 4개, …를 이은 길로 하나씩 만드십시오.' },
   ];
 })();

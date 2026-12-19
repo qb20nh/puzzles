@@ -285,11 +285,14 @@ function pairs(C, at) {
       // 길 선 위의 숫자·기호는 흰 테두리(.snum·.ssym의 stroke) 위에 놓인다
       add(`셈 길 ${i + 1}: 숫자·기호 / 길 선 위 흰 테두리`, ink, css('.snum', 'stroke'), 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
       add(`셈 길 ${i + 1}: 흰 테두리 / 길 선 (글자 둘레가 보이는지)`, css('.snum', 'stroke'), line, 'decor');
+      add(`셈 길 ${i + 1}: 끝점 고리 / 칠한 칸`, hex(t), tint, 'solid');
       add(`셈 길 ${i + 1}: 길 값 / 칠한 칸`, css('.sval', 'fill'), tint, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
       add(`셈 길 ${i + 1}: 맞지 않는 길 값 / 칠한 칸`, css('.sval.err', 'fill'), tint, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
     }
     add('셈 길: 목표 수', ink, card, 'text', 20, 700);
     add('셈 길: 맞춘 목표 수', hex('#fff'), ink, 'text', 20, 700);
+    add('셈 길: 목표 숫자 개수', ink, card, 'text', 12, 600);
+    add('셈 길: 맞춘 목표 숫자 개수', hex('#fff'), ink, 'text', 12, 600);
   }
   return out;
 }

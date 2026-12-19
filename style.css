@@ -337,6 +337,9 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .snum { font-size: 6px; }
 .ssym { font-size: 6.6px; font-weight: 700; fill: var(--ink); }
 .spath { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .8; }
+.stint { stroke: none; pointer-events: none; }
+/* 길의 끝점: 길 색 고리 (끝점은 길마다 달라야 해서 눈에 띄게) */
+.send { fill: none; stroke-width: .9; pointer-events: none; }
 .spath.bad { stroke-dasharray: 1.6 1.4; }
 .sval { font-size: 3px; font-weight: 800; fill: var(--ink); }
 .sval.err { fill: var(--bad); }
@@ -344,4 +347,6 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .pad:has(.stargets) { flex-wrap: wrap; gap: 12px; }
 .stargets { order: -1; flex: 1 1 100%; justify-content: center; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; max-width: 560px; }
 .stargets li { min-width: 52px; padding: 8px 12px; text-align: center; font-size: 1.25rem; font-weight: 700; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--card); color: var(--ink); }
+.stargets li { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.stargets small { font-size: .75rem; font-weight: 600; }
 .stargets li.on { background: var(--ink); color: #fff; }

@@ -24,7 +24,7 @@
     { id: 'pipes', file: 'pipes.js', title: '배관 돌리기', sub: '관을 돌려 수도꼭지의 물이 모든 집에 닿게 하십시오.', credit: 'Net·NetWalk 계열(Pavils Jurjans의 FreeNet 등). 처음 만든 사람은 알려져 있지 않습니다.' },
     { id: 'tapa', file: 'tapa.js', title: '둘레 덩어리 세기', sub: '칸을 칠해 하나로 이어진 벽을 만드십시오.', credit: 'Serkan Yürekli가 2007년에 만들었습니다.' },
     { id: 'lits', file: 'lits.js', title: '네 칸 조각 칠하기', sub: '구역마다 네 칸을 칠해 L·I·T·S 조각을 하나씩 만드십시오.', credit: '니콜리 오리지널 퍼즐(2004, 처음 이름은 ‘Nuruomino’).' },
-    { id: 'chess', file: 'chess.js', title: '체스 말로 밝히기', sub: '주어진 말을 모두 놓아 벽이 아닌 모든 칸을 밝히십시오.', credit: '이 사이트에서 만든 퍼즐입니다.' },
-    { id: 'sumpath', file: 'sumpath.js', title: '셈 길 찾기', sub: '숫자와 기호를 이은 길로 아래 목표 수를 모두 만드십시오.', credit: '이 사이트에서 만든 퍼즐입니다.' },
+    { id: 'chess', file: 'chess.js', title: '체스 말로 밝히기', sub: '주어진 말을 모두 놓아 벽이 아닌 모든 칸을 밝히십시오.', credit: 'Pyrosphere의 게임 Chess Light(2014)에서 따온 퍼즐. 말이 놓인 칸도 밝아지는 점이 다릅니다.' },
+    { id: 'sumpath', file: 'sumpath.js', title: '셈 길 찾기', sub: '숫자와 기호를 이은 길로 아래 목표 수를 모두 만드십시오.', credit: 'Q42의 게임 Quento(2013)에서 따온 퍼즐입니다.' },
   ];
 })();

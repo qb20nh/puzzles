@@ -60,7 +60,8 @@ bun run dev                   # http://localhost:8093 (tests/serve.js)
 ```
 bun run check                 # 아래 셋을 모두
 bun run typecheck             # 퍼즐과 화면이 js/types.d.ts의 약속을 지키는지
-bun tests/check.js            # 21종 모두: 난이도별로 만든 문제의 답이 하나뿐인지
+bun tests/check.js            # 21종 모두, 3번씩: 난이도별로 만든 문제의 답이 하나뿐인지
+bun tests/check.js all 1      # 21종 모두, 1번씩 (bun run test)
 bun tests/check.js hashi 10   # 한 종류만, 10번씩
 bun tests/contrast.js         # 글자·그림 대비 (APCA)
 ```

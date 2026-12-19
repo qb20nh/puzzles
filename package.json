@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun tests/serve.js 8093",
     "typecheck": "bun --bun tsc -p .",
-    "test": "bun tests/check.js 1",
+    "test": "bun tests/check.js all 1",
     "contrast": "bun tests/contrast.js --quiet",
     "check": "bun run typecheck && bun run test && bun run contrast"
   },

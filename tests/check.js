@@ -1,4 +1,4 @@
-// bun tests/check.js [퍼즐id] [반복수]
+// bun tests/check.js [퍼즐id|all] [반복수]
 // 난이도별 생성기가 답이 하나뿐인(또는 unique:false면 풀 수 있는) 문제를 제때 만드는지 확인합니다.
 const fs = require('fs');
 const path = require('path');
@@ -18,7 +18,9 @@ for (const c of PZ.catalog) {
   if (!p || p.title !== c.title || sub !== c.sub) { console.log(`목록(catalog.js)과 퍼즐이 다릅니다: ${c.id}`); fail++; }
 }
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }
-const only = process.argv[2];
+const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : null;
+// 없는 퍼즐 이름이면 아무것도 검사하지 않고 통과해 버리므로 멈춘다
+if (only && !PZ.puzzles.some((p) => p.id === only)) { console.log(`그런 퍼즐이 없습니다: ${only} (반복수만 주려면 all을 먼저: bun tests/check.js all 2)`); process.exit(1); }
 const reps = +(process.argv[3] || 3);
 for (const p of PZ.puzzles) {
   if (only && p.id !== only) continue;

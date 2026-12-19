@@ -179,7 +179,7 @@
     PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'kbed' }, svg);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'kgrid' }, svg);
     PZ.el('rect', { x: M + p.goal[1] * S, y: M + p.goal[0] * S, width: 2 * S, height: 2 * S, class: 'kgoal', ...symDash(2 * S, 0, 9, 0.55) }, svg);
-    PZ.el('path', { d: `M${M},${M}H${M + w * S}V${M + h * S}H${M + (p.goal[1] + 2) * S}M${M + p.goal[1] * S},${M + h * S}H${M}Z`, class: 'kwall' }, svg);
+    PZ.el('path', { d: `M${M + p.goal[1] * S},${M + h * S}H${M}V${M}H${M + w * S}V${M + h * S}H${M + (p.goal[1] + 2) * S}` /* 출구 왼쪽 끝에서 시작해 한 줄로 (모서리가 끊기지 않게) */, class: 'kwall' }, svg);
     const layer = PZ.el('g', {}, svg);
     const els = pieces.map((pc) => {
       const [ph, pw] = SIZE[pc.t];

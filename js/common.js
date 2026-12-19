@@ -298,10 +298,20 @@
       snapEl(n);
       for (const e of n.querySelectorAll('rect,line,path,polyline')) snapEl(e);
     };
-    // 판 위치가 화소 사이에 걸치면 viewBox를 밀어 칸 경계를 화소 경계에 맞춘다
+    // 판 상자 자체를 기기 화소 경계로 옮기고 (브라우저는 SVG 상자를 화소에 붙여 그리므로, 보고된 위치가
+    // 화소 사이면 그린 위치와 어긋난다), 상자 안에서는 viewBox를 밀어 칸 경계를 화소 경계에 맞춘다
+    let nudgeX = 0, nudgeY = 0;
     const align = () => {
       const dpr = window.devicePixelRatio || 1, r = svg.getBoundingClientRect();
-      const ox = (r.left + window.scrollX) * dpr, oy = (r.top + window.scrollY) * dpr;
+      const ox0 = (r.left + window.scrollX - nudgeX) * dpr, oy0 = (r.top + window.scrollY - nudgeY) * dpr;
+      const ox = Math.round(ox0), oy = Math.round(oy0);
+      const nx = (ox - ox0) / dpr, ny = (oy - oy0) / dpr;
+      if (Math.abs(nx - nudgeX) > 1e-3 || Math.abs(ny - nudgeY) > 1e-3) {
+        nudgeX = nx; nudgeY = ny;
+        svg.style.position = 'relative';
+        svg.style.left = nx + 'px';
+        svg.style.top = ny + 'px';
+      }
       const fx = ((ox + left * s) % 1 + 1) % 1, fy = ((oy + top * s) % 1 + 1) % 1;
       const nvx = fx > 1e-3 && fx < 1 - 1e-3 ? fx / s : 0, nvy = fy > 1e-3 && fy < 1 - 1e-3 ? fy / s : 0;
       const changed = Math.abs(nvx - vx) > 1e-4 || Math.abs(nvy - vy) > 1e-4;

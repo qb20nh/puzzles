@@ -1,6 +1,6 @@
 // 서비스 워커: 한 번 받은 파일은 저장해 두고 먼저 내준다 (느린 네트워크·오프라인).
 // 내준 뒤 뒤에서 새로 받아 보고, 바뀐 파일이 있으면 저장한 파일을 모두 새로 받아
-// 다음 방문 때 옛 파일과 새 파일이 섞이지 않게 한다.
+// 다음 방문 때 옛 파일과 새 파일이 섞이지 않게 한다. 바뀌었으면 열린 화면에 알린다.
 const CACHE = 'pz';
 const SHELL = ['./', 'style.css', 'js/common.js', 'js/catalog.js', 'js/app.js', 'js/worker.js'];
 
@@ -40,7 +40,11 @@ self.addEventListener('fetch', (e) => {
       if (res.ok) {
         const changed = old && (await old) !== (await res.clone().text());
         await cache.put(key, res.clone());
-        if (changed) await refreshAll(cache);
+        if (changed) {
+          await refreshAll(cache);
+          // 열린 화면에 알려 새 파일로 다시 열게 한다 (app.js가 푸는 중이 아닐 때 다시 읽는다)
+          for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ updated: true });
+        }
       }
       return res;
     });

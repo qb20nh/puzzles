@@ -4,6 +4,9 @@
   const $ = (id) => document.getElementById(id);
   const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
   let ctrl = null, cur = null, started = 0, timer = 0, finished = false, solvedOnce = false, rulesFor = null;
+  // 새 버전 파일을 받았으면, 목록에 있거나 아직 손대지 않은 문제일 때 다시 읽는다 (푸는 중이면 목록으로 갈 때)
+  let updateReady = false, touched = false;
+  const applyUpdate = () => { if (updateReady && (!cur || !touched)) location.reload(); };
 
   // ---------- 메뉴 ----------
   const cards = $('cards');
@@ -112,6 +115,7 @@
   }
 
   function changed() {
+    touched = true;
     const r = setInfo();
     $('msg').textContent = '';
     if (r && r.done && !finished) {
@@ -155,6 +159,7 @@
       $('rulesbox').open = !small || !localStorage.getItem(k);
       localStorage.setItem(k, '1');
     }
+    touched = false;
     ctrl = p.mount($('board'), puzzle, { pad: $('pad'), changed, toast });
     $('pad').hidden = !$('pad').childElementCount;
     started = Date.now();
@@ -184,6 +189,7 @@
     if (!c) {
       cur = null;
       rulesFor = null; // 목록에 다녀오면 규칙 접기를 다시 정한다
+      applyUpdate();
       $('menu').hidden = false;
       $('play').hidden = true;
       $('done').hidden = true;
@@ -259,6 +265,8 @@
   // 한 번 받은 파일을 저장해 두어 느린 네트워크·오프라인에서도 바로 열리게 (sw.js)
   const conn = navigator.connection;
   const slowNet = !!(conn && (conn.saveData || /2g|3g/.test(conn.effectiveType || '')));
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.updated) { updateReady = true; applyUpdate(); } });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {

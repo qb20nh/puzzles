@@ -142,6 +142,10 @@
           PZ.el('rect', { x, y, width: S, height: S, class: 'qcell', style: `fill:${REGION_COLORS[p.region[r][c] % REGION_COLORS.length]}` }, svg);
         }
       // 구역 경계는 굵게
+      // 가는 칸 선은 칸마다 그리지 않고 한 모양으로 그린다 (반투명 선이 겹쳐 두 겹·진한 점이 생기지 않게)
+      let grid = '';
+      for (let i = 1; i < n; i++) grid += `M${M + i * S},${M}V${M + n * S}M${M},${M + i * S}H${M + n * S}`;
+      PZ.el('path', { d: grid, class: 'qgrid' }, svg);
       PZ.regionWalls(svg, p.region, S, M);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {

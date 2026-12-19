@@ -156,6 +156,7 @@
     const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
     let rects = [];
     let drag = null;
+    let anchor = null; // 누르기만 해서 만든 한 칸 조각: 다음에 다른 칸을 누르면 그 칸까지 넓힌다 (끌지 않고 두 번 눌러 만들기)
     const rectOf = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]) + 1, Math.abs(a[1] - b[1]) + 1];
     const hit = ([y, x]) => rects.findIndex(([t, l, rh, rw]) => y >= t && y < t + rh && x >= l && x < l + rw);
     const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
@@ -177,11 +178,21 @@
       const { a, b, moved } = drag;
       drag = null;
       const i = hit(a);
-      if (!moved && i >= 0) rects.splice(i, 1); // 누르기만 하면 그 조각을 지움
+      const ai = anchor ? hit(anchor) : -1;
+      // 그 한 칸 조각이 없어졌거나, 그대로 맞는 조각(숫자 1)이면 넓히지 않는다
+      if (ai < 0 || rects[ai][2] * rects[ai][3] !== 1 || !evaluate(p, rects).bad[ai]) anchor = null;
+      if (!moved && anchor && (anchor[0] !== a[0] || anchor[1] !== a[1])) {
+        // 두 번째 누름: 먼저 누른 칸부터 이 칸까지를 조각으로
+        const nr = rectOf(anchor, a);
+        rects = rects.filter((x) => !overlaps(x, nr));
+        rects.push(nr);
+        anchor = null;
+      } else if (!moved && i >= 0) { rects.splice(i, 1); anchor = null; } // 누르기만 하면 그 조각을 지움
       else {
         const nr = rectOf(a, b);
         rects = rects.filter((x) => !overlaps(x, nr));
         rects.push(nr);
+        anchor = moved ? null : a;
       }
       draw();
       api.changed();
@@ -222,7 +233,7 @@
     }
     draw();
     return {
-      reset: () => { rects = []; draw(); api.changed(); },
+      reset: () => { rects = []; anchor = null; draw(); api.changed(); },
       key: board.key,
       check: () => {
         const ev = evaluate(p, rects);
@@ -236,7 +247,7 @@
     id: 'shikaku',
     title: '칸 나누기',
     rules: '선을 그어 판 전체를 <b>네모(직사각형) 조각</b>으로 나누십시오. 조각마다 숫자가 꼭 <b>하나</b> 들어가고, 그 숫자는 그 조각의 <b>칸 수</b>입니다. <b>검은 칸</b>은 어느 조각에도 들어가지 않습니다.',
-    howto: '한 모서리 칸에서 반대쪽 모서리 칸까지 끌면 조각이 생깁니다. 조각을 한 번 누르면 지워집니다. 규칙에 맞는 조각은 초록 실선, 틀린 조각은 빨간 점 테두리로 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 한 모서리 칸에 간 뒤, Shift를 누른 채 화살표로 넓히고 Shift를 떼면 조각이 생깁니다 (Esc는 그만두기). Space나 Enter는 그 칸을 누른 것과 같습니다.',
+    howto: '한 모서리 칸에서 반대쪽 모서리 칸까지 끌면 조각이 생깁니다. 끌지 않고 한 모서리 칸을 누른 다음 반대쪽 모서리 칸을 눌러도 됩니다. 조각을 한 번 누르면 지워집니다. 규칙에 맞는 조각은 초록 실선, 틀린 조각은 빨간 점 테두리로 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 한 모서리 칸에 간 뒤, Shift를 누른 채 화살표로 넓히고 Shift를 떼면 조각이 생깁니다 (Esc는 그만두기). Space나 Enter는 그 칸을 누른 것과 같습니다.',
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });

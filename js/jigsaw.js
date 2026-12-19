@@ -139,7 +139,7 @@
   }
   // 색약이 있어도 이웃 구역이 확실히 갈리도록 밝기를 크게 다르게 하고, 색은 노랑·파랑 축(적록 색약에도 보이는)으로 고른다.
   // 흰색 L*100, 노랑 91, 파랑 87, 회갈색 82. 어느 색각이든 둘 사이 색차(ΔE)가 12 이상
-  const TINTS = ['#ffffff', '#f6e4a6', '#c6dbf2', '#d3cbbd'];
+  const TINTS = ['#ffffff', '#f6e4a6', '#d6e5f6', '#e2dccf']; // 써넣은 수(파랑)·틀린 수(빨강)가 어느 색 위에서도 APCA Lc 60 넘게
 
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;

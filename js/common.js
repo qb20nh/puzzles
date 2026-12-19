@@ -379,6 +379,8 @@
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
       svg.addEventListener(t, (ev) => { if (!ev.isPrimary || (t === 'pointerdown' && ev.button > 0)) ev.stopImmediatePropagation(); }, true);
     svg.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    // 누른 판에 초점을 준다 (퍼즐이 pointerdown을 막으면 브라우저가 초점을 옮기지 않는다): 누른 다음 키보드로 이어 하게
+    svg.addEventListener('pointerdown', () => { if (document.activeElement !== svg) svg.focus({ preventScroll: true }); });
     // 키보드·화면 읽기 프로그램: 판은 Tab으로 고르는 한 자리이고, 화살표 키는 판이 받는다 (이름은 app.js가 붙인다)
     svg.setAttribute('tabindex', '0');
     svg.setAttribute('role', 'application');
@@ -396,7 +398,16 @@
       clear: () => { svg.textContent = ''; },
       key: () => false,
       // 화면 읽기 프로그램에 칸 위치와 상태를 알린다 (describe가 있을 때)
-      say: (cell) => { if (board.describe) PZ.say(`${cell[0] + 1}행 ${cell[1] + 1}열, ${board.describe(cell)}`, svg); },
+      say: (cell) => { if (board.describe) PZ.say(`${cell[0] + 1}행 ${cell[1] + 1}열, ${board.describe(cell)}${errAt(cell) ? ', 규칙에 어긋남' : ''}`, svg); },
+    };
+    // 그 칸 안에 오류 표시(.err)가 있는지: 화면 읽기 프로그램에도 틀린 곳을 알린다 (KWCAG 7.3.1)
+    const errAt = ([r, c]) => {
+      const x0 = left + c * step, y0 = top + r * step;
+      for (const e of svg.querySelectorAll('.err')) {
+        const b = e.getBBox(), mx = b.x + b.width / 2, my = b.y + b.height / 2;
+        if (mx >= x0 && mx < x0 + cell && my >= y0 && my < y0 + cell) return true;
+      }
+      return false;
     };
     PZ.cursor(board, { rows, cols, x: (c) => left + c * step, y: (r) => top + r * step, cell });
     PZ.errUnderline(svg);
@@ -467,6 +478,19 @@
     });
     svg.addEventListener('blur', () => endDrag(false));
     board.keyboard = (h) => { hooks = h; };
+    // 판 아래 방향 단추 (PZ.stepPad): Shift+화살표 한 번과 같게, 커서 칸(마지막으로 누른 칸)에서 한 칸 끈다.
+    // 끄기 어려운 사람도 누르기만으로 선을 그을 수 있게 (KWCAG 6.5.1 단일 포인터 입력)
+    board.step = (d) => {
+      if (!hooks) return;
+      if (!at) at = [0, 0];
+      const next = [at[0] + d[0], at[1] + d[1]];
+      if (hooks.shift && hooks.shift(at, d) !== false) { place(); board.say(at); return; }
+      if (next[0] < 0 || next[0] >= rows || next[1] < 0 || next[1] >= cols) return;
+      if (hooks.drag && hooks.drag.down(at) !== false) { at = next; hooks.drag.over(at); hooks.drag.up(true, false); }
+      else at = next;
+      place();
+      board.say(at);
+    };
     board.key = (ev) => {
       if (!hooks) return false;
       const t = ev.target;
@@ -557,13 +581,23 @@
   // 선 잇기용 색 (흑백 인쇄 느낌을 해치지 않게 차분한 색)
   PZ.COLORS = ['#d1495b', '#2e86ab', '#3c9d5d', '#e08e0b', '#7b4fa8', '#1f9e95', '#c2549d', '#6b7a2b', '#a0522d', '#4a5fc1', '#8c8c8c', '#b8860b'];
 
-  // 숫자판 (빌딩/부등호/1부터 N까지)
+  // 숫자판 (빌딩/부등호/1부터 N까지). name: 기호(↑ 등)만 보이는 단추의 이름
   PZ.keypad = (container, keys, onKey) => {
     const pad = PZ.el('div', { class: 'keypad' }, container);
     for (const k of keys) {
-      const b = PZ.el('button', { type: 'button', class: 'key' + (k.cls ? ' ' + k.cls : '') }, pad, k.label);
+      const b = PZ.el('button', { type: 'button', class: 'key' + (k.cls ? ' ' + k.cls : ''), 'aria-label': k.name }, pad, k.label);
       b.addEventListener('click', () => onKey(k.value));
     }
     return pad;
+  };
+
+  // 방향 단추 넷: board.step으로 커서 칸에서 한 칸씩 긋는다. 커서(마지막으로 누른 칸)를 늘 보여 준다
+  PZ.ARROW_KEYS = [{ label: '↑', d: [-1, 0], to: '위로' }, { label: '→', d: [0, 1], to: '오른쪽으로' }, { label: '↓', d: [1, 0], to: '아래로' }, { label: '←', d: [0, -1], to: '왼쪽으로' }];
+  PZ.stepPad = (board, container, verb, extra = []) => {
+    board.svg.classList.add('steps');
+    return PZ.keypad(container, [...PZ.ARROW_KEYS.map((k, i) => ({ label: k.label, value: i, name: `${k.to} ${verb}` })), ...extra], (v) => {
+      if (typeof v === 'number') board.step(PZ.ARROW_KEYS[v].d);
+      else extra.find((k) => k.value === v).run();
+    });
   };
 })();

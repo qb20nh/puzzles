@@ -249,7 +249,7 @@
     return { bad, errors, left, connected, shapeOf, done: !errors && !left && connected };
   }
 
-  const TINT = { L: '#d98b3a', I: '#3a8fd9', T: '#8d5bbf', S: '#3c9d5d' };
+  const TINT = { L: '#eba865', I: '#8bb9e8', T: '#c6aee2', S: '#86c79b' }; // 검은 모양 글자가 잘 읽히는 밝기 (APCA Lc 60 넘게)
 
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;

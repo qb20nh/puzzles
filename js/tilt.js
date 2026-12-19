@@ -110,7 +110,8 @@
     const s = ((straight + (Math.PI * rx) / 4) / quarter) * per;
     return { pathLength: 4 * per, 'stroke-dasharray': `${fill} ${1 - fill}`, 'stroke-dashoffset': (((fill / 2 - s) % 1) + 1) % 1 };
   };
-  const COLORS = ['#d1495b', '#2e6fbf', '#3c9d5d', '#e08e0b'];
+  const COLORS = ['#c23a4c', '#235fa6', '#2f7f49', '#e08e0b'];
+  const NUMS = ['#fff', '#fff', '#fff', '#1d1d1b']; // 블록 번호 글자색 (색 없이도 블록과 목표 칸을 짝지을 수 있게 번호를 쓴다)
   const ARROWS = [{ label: '↑', value: 0 }, { label: '→', value: 1 }, { label: '↓', value: 2 }, { label: '←', value: 3 }];
 
   function mount(root, p, api) {
@@ -121,12 +122,16 @@
     const history = [];
     for (let r = 0; r < n; r++)
       for (let c = 0; c < n; c++) PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: walls[r][c] ? 'twall' : 'tcell' }, svg);
-    p.targets.forEach(([r, c], i) => PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'ttarget', style: `stroke:${COLORS[i]}`, ...symDash(S - 2.4, 1.2, 4, 0.62) }, svg));
+    p.targets.forEach(([r, c], i) => {
+      PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'ttarget', style: `stroke:${COLORS[i]}`, ...symDash(S - 2.4, 1.2, 4, 0.62) }, svg);
+      PZ.el('text', { x: M + c * S + S / 2, y: M + r * S + S / 2, class: 'ttnum' }, svg, i + 1); // 번호로도 짝을 알 수 있게
+    });
     PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
     const els = pos.map((_, i) => {
       const g = PZ.el('g', { class: 'tblock' }, svg);
       PZ.el('rect', { x: 1, y: 1, width: S - 2, height: S - 2, rx: 2, style: `fill:${COLORS[i]}` }, g);
-      PZ.el('circle', { cx: S / 2, cy: S / 2, r: 1.3, class: 'tdot' }, g);
+      PZ.el('text', { x: S / 2, y: S / 2, class: 'tnum', style: `fill:${NUMS[i]}` }, g, i + 1);
+      PZ.el('circle', { cx: S - 2.4, cy: 2.4, r: 0.9, class: 'tdot' }, g); // 제자리에 오면 오른쪽 위에 흰 점
       return g;
     });
     const draw = () => {
@@ -146,6 +151,12 @@
       moves++;
       draw();
       api.changed();
+      tell();
+    };
+    // 화면 읽기 프로그램: 기울일 때마다 블록 자리를 알린다
+    const tell = () => {
+      const ev = evaluate(p, pos);
+      PZ.say(pos.map((x, i) => `${i + 1}번 ${((x / n) | 0) + 1}행 ${(x % n) + 1}열${ev.on[i] ? ' 제자리' : ''}`).join(', '), svg);
     };
     const undo = () => {
       if (!history.length) return;
@@ -154,7 +165,7 @@
       draw();
       api.changed();
     };
-    PZ.keypad(api.pad, [...ARROWS, { label: '한 수 무르기', value: 'undo', cls: 'wide' }], (v) => (v === 'undo' ? undo() : move(v)));
+    PZ.keypad(api.pad, [...ARROWS.map((a) => ({ ...a, name: PZ.ARROW_KEYS[a.value].to + ' 기울이기' })), { label: '한 수 무르기', value: 'undo', cls: 'wide' }], (v) => (v === 'undo' ? undo() : move(v)));
 
     // 판 위에서 쓸어 넘기기
     let swipe = null;
@@ -186,7 +197,7 @@
   PZ.register({
     id: 'tilt',
     title: '블록 기울이기',
-    rules: '판을 기울이면 <b>모든 블록이 한꺼번에</b> 그쪽으로 벽이나 다른 블록에 막힐 때까지 미끄러집니다. 블록마다 <b>같은 색 테두리 칸</b>에 동시에 올려놓으십시오.',
+    rules: '판을 기울이면 <b>모든 블록이 한꺼번에</b> 그쪽으로 벽이나 다른 블록에 막힐 때까지 미끄러집니다. 블록마다 <b>같은 색·같은 번호의 테두리 칸</b>에 동시에 올려놓으십시오.',
     howto: '판 위에서 손가락이나 마우스로 쓸어 넘기거나, 아래 화살표 단추(또는 키보드 화살표)로 기울입니다. 한 수씩 무를 수 있습니다.',
     diffs: { easy: '6×6 · 블록 2개', normal: '7×7 · 블록 3개', hard: '8×8 · 블록 4개' },
     unique: false,

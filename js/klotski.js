@@ -168,7 +168,7 @@
     const s = ((straight + (Math.PI * rx) / 4) / quarter) * per;
     return { pathLength: 4 * per, 'stroke-dasharray': `${fill} ${1 - fill}`, 'stroke-dashoffset': (((fill / 2 - s) % 1) + 1) % 1 };
   };
-  const COLORS = { B: '#c8453b', V: '#d9a55b', H: '#c98f45', S: '#b98a5a' };
+  const COLORS = { B: '#c8453b', V: '#cf9748', H: '#c98f45', S: '#b98a5a' };
 
   function mount(root, p, api) {
     const { w, h } = p, S = 10, M = 2;
@@ -196,12 +196,29 @@
     drawAll();
 
     const pieceAt = ([y, x]) => pieces.findIndex(({ t, r, c }) => { const [ph, pw] = SIZE[t]; return y >= r && y < r + ph && x >= c && x < c + pw; });
+    // 고른 블록: 마지막으로 누른 블록. 아래 방향 단추와 키보드가 이 블록을 민다
+    let sel = -1, chain = null; // chain: 바로 앞에 단추·키로 민 블록과 방향 (같은 쪽으로 이어 밀면 한 수로 센다)
+    const select = (i) => { sel = i; els.forEach((g, k) => g.classList.toggle('sel', k === sel)); };
+    // 블록 i를 d쪽으로 한 칸 민다. 못 밀면 false
+    const push = (i, d) => {
+      if (i < 0 || reach(pieces, i, d, w, h) < 1) return false;
+      if (!(chain && chain.i === i && chain.d === d && chain.moves === moves)) { history.push(pieces.map((x) => ({ ...x }))); moves++; }
+      pieces[i] = { ...pieces[i], r: pieces[i].r + PZ.DIRS[d][0], c: pieces[i].c + PZ.DIRS[d][1] };
+      chain = { i, d, moves };
+      place(i);
+      api.changed();
+      return true;
+    };
+    const NAMES = { B: '빨간 큰 블록', V: '세로 블록', H: '가로 블록', S: '작은 블록' };
+    const where = (i) => `${pieces[i].r + 1}행 ${pieces[i].c + 1}열`;
     let drag = null;
     svg.addEventListener('pointerdown', (ev) => {
       const cell = board.cellAt(ev);
       if (!cell) return;
       const i = pieceAt(cell);
       if (i < 0) return;
+      select(i);
+      chain = null;
       ev.preventDefault();
       const pt = board.point(ev);
       drag = { i, x: pt.x, y: pt.y, d: -1, k: 0 };
@@ -262,16 +279,41 @@
       if (!history.length) return;
       pieces = history.pop();
       moves--;
+      chain = null;
       drawAll();
       api.changed();
     };
-    PZ.keypad(api.pad, [{ label: '한 수 무르기', value: 'undo', cls: 'wide' }], undo);
+    // 끌지 않고 밀기: 블록을 누른 뒤 방향 단추로 한 칸씩 (KWCAG 6.5.1)
+    PZ.keypad(api.pad, [
+      ...PZ.ARROW_KEYS.map((k, d) => ({ label: k.label, value: d, name: `고른 블록을 ${k.to} 밀기` })),
+      { label: '한 수 무르기', value: 'undo', cls: 'wide' },
+    ], (v) => {
+      if (v === 'undo') return undo();
+      if (sel < 0) return api.toast('먼저 밀 블록을 누르십시오.');
+      if (!push(sel, v)) return api.toast('그쪽으로는 막혀 있습니다.');
+      PZ.say(`${NAMES[pieces[sel].t]} ${where(sel)}`, svg);
+    });
+    // 키보드: 화살표로 칸을 옮기고, Enter·Space로 그 칸의 블록을 고르고, Shift+화살표로 커서 칸의 블록을 민다
+    board.keyboard({
+      tap: (at) => { const i = pieceAt(at); select(i); chain = null; },
+      shift: (at, [dy, dx]) => {
+        const i = pieceAt(at);
+        if (i < 0) return false;
+        select(i);
+        if (push(i, PZ.DIRS.findIndex(([y, x]) => y === dy && x === dx))) { at[0] += dy; at[1] += dx; }
+        return true;
+      },
+    });
+    board.describe = (at) => {
+      const i = pieceAt(at), goal = at[0] >= p.goal[0] && at[0] < p.goal[0] + 2 && at[1] >= p.goal[1] && at[1] < p.goal[1] + 2;
+      return (i < 0 ? '빈칸' : `${NAMES[pieces[i].t]}${i === sel ? ', 고름' : ''}`) + (goal ? ', 출구 자리' : '');
+    };
 
     return {
-      reset: () => { pieces = p.pieces.map((x) => ({ ...x })); moves = 0; history.length = 0; drawAll(); api.changed(); },
+      reset: () => { pieces = p.pieces.map((x) => ({ ...x })); moves = 0; history.length = 0; chain = null; drawAll(); api.changed(); },
       key: (e) => {
         if ((e.key === 'z' && (e.ctrlKey || e.metaKey)) || e.key === 'Backspace') { undo(); e.preventDefault(); return true; }
-        return false;
+        return board.key(e);
       },
       check: () => ({ ...evaluate(p, pieces), errors: 0, empty: 0, note: `${moves}수 · 가장 적게는 ${p.min}수` }),
     };
@@ -281,7 +323,7 @@
     id: 'klotski',
     title: '블록 밀기',
     rules: '블록을 밀어 <b>빨간 큰 블록</b>을 아래쪽 <b>출구</b>(점선 자리)로 옮기십시오. 블록은 빈 곳으로만 가로·세로로 밀 수 있고, 들어 올리거나 돌릴 수 없습니다.',
-    howto: '블록을 누른 채 밀고 싶은 쪽으로 끕니다. 한 번에 여러 칸을 밀어도 한 수입니다. 끄는 도중 방향을 꺾어 이어 밀 수 있고, 꺾을 때마다 한 수로 셉니다. 아래 단추로 한 수씩 무를 수 있습니다.',
+    howto: '블록을 누른 채 밀고 싶은 쪽으로 끕니다. 한 번에 여러 칸을 밀어도 한 수입니다. 끄는 도중 방향을 꺾어 이어 밀 수 있고, 꺾을 때마다 한 수로 셉니다. 끌기 어려우면 블록을 누른 뒤 아래 화살표 단추로 한 칸씩 밀어도 됩니다 (같은 쪽으로 이어 밀면 한 수). 아래 단추로 한 수씩 무를 수 있습니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Shift를 누른 채 화살표를 누르면 그 칸의 블록을 그쪽으로 밉니다.',
     diffs: { easy: '4×5 · 8~16수', normal: '4×5 · 22~40수', hard: '4×5 · 45수 이상' },
     unique: false,
     generate, solveCount, evaluate, mount,

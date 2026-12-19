@@ -254,6 +254,7 @@
         up: end,
       },
     });
+    PZ.stepPad(board, api.pad, '잇기');
     board.describe = (at) => {
       const c = cellNo(at), k = endOf.has(c) ? endOf.get(c) : ownerOf(c);
       if (endOf.has(c)) return `숫자 ${k + 1}` + (complete(k) ? ', 이어짐' : '');
@@ -297,7 +298,7 @@
     id: 'numberlink',
     title: '같은 숫자 잇기',
     rules: '같은 숫자끼리 <b>가로·세로</b> 선으로 이으십시오. 선끼리 만나거나 엇갈리면 안 되고, <b>모든 칸</b>을 빠짐없이 지나야 합니다.',
-    howto: '숫자에서 시작해 손가락(마우스)으로 끌어 선을 그립니다. 그어 둔 선의 칸을 누르면 그 뒤를 지우고 이어 그릴 수 있습니다. 숫자를 누르면 그 선이 지워집니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, 숫자나 선 위에서 Shift를 누른 채 화살표를 누르면 선을 그립니다. Space나 Enter는 그 칸을 누른 것과 같습니다.',
+    howto: '숫자에서 시작해 손가락(마우스)으로 끌어 선을 그립니다. 끌기 어려우면 숫자나 선 끝을 누른 뒤 아래 화살표 단추로 한 칸씩 이어도 됩니다. 그어 둔 선의 칸을 누르면 그 뒤를 지우고 이어 그릴 수 있습니다. 숫자를 누르면 그 선이 지워집니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, 숫자나 선 위에서 Shift를 누른 채 화살표를 누르면 선을 그립니다. Space나 Enter는 그 칸을 누른 것과 같습니다.',
     diffs: { easy: '5×5', normal: '6×6', hard: '7×7' },
     generate, solveCount, evaluate, mount,
   });

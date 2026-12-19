@@ -140,7 +140,7 @@
           const v = g[r][c];
           const x = M + c * S, y = M + r * S;
           PZ.el('rect', { x: x + 0.5, y: y + 0.5, width: S - 1, height: S - 1, rx: 1.6, class: 'bin v' + v + (ev.bad[r][c] ? ' err' : '') }, svg);
-          if (p.givens[r][c]) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.9, class: 'pin' }, svg);
+          if (p.givens[r][c]) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.9, class: 'pin' + (v === 2 ? ' light' : '') }, svg); // 남색 칸에는 밝은 점
         }
     }
     draw();

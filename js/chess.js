@@ -218,7 +218,7 @@
       kinds.forEach((t, i) => {
         const b = buttons[i], left = leftOf(t);
         b.textContent = `${KINDS[t].glyph} ${KINDS[t].name} ${left}`;
-        b.setAttribute('aria-label', `${KINDS[t].name}, 남은 ${left}개`);
+        b.setAttribute('aria-label', `${KINDS[t].name} ${left}개 남음`); // 보이는 글자(이름과 개수)가 이름 안에 그대로 들어가게
         b.setAttribute('aria-pressed', String(pick === t));
         b.disabled = !left;
       });
@@ -283,7 +283,7 @@
     id: 'chess',
     title: '체스 말로 밝히기',
     rules: '주어진 <b>체스 말을 모두</b> 판에 놓아 벽이 아닌 <b>모든 칸을 밝히십시오</b>. 말이 놓인 칸과 그 말이 <b>움직여 갈 수 있는 칸</b>이 밝아집니다. 퀸·룩·비숍은 다른 말이나 벽에 <b>막히고</b>, 나이트는 뛰어넘습니다.',
-    howto: '아래에서 말을 고르고 빈칸을 누르면 놓입니다. 놓인 말을 누르면 다시 집어 들고, 끌면 다른 빈칸으로 옮깁니다. 밝은 칸은 노랗게 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 놓거나 집어 듭니다.',
+    howto: '아래에서 말을 고르고 빈칸을 누르면 놓입니다. 놓인 말을 누르면 다시 집어 들고, 끌면 다른 빈칸으로 옮깁니다. 밝힌 칸은 밝은 노랑, 아직 어두운 칸은 회색으로 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 놓거나 집어 듭니다.',
     diffs: { easy: '5×5', normal: '6×6', hard: '7×7' },
     unique: false,
     generate, solveCount, evaluate, mount,

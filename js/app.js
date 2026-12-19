@@ -15,17 +15,20 @@
   const closeDone = () => { if (done.open) done.close(); };
   const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
   let ctrl = null, cur = null, started = 0, timer = 0, finished = false, solvedOnce = false, rulesFor = null;
-  // 새 버전 파일을 받았으면, 목록에 있거나 아직 손대지 않은 문제일 때 다시 읽는다 (푸는 중이면 목록으로 갈 때)
-  let updateReady = false, touched = false;
+  // 새 버전 파일을 받았으면, 사용자가 다른 화면으로 옮길 때 그 화면을 새 버전으로 연다 (푸는 중이면 목록으로 갈 때)
+  let updateReady = false;
   // 문제를 만드는 동안 판·숫자판 자리를 비우지 않는다 (아래 단추가 튀거나 스크롤이 움직이지 않게).
   // 퍼즐·난이도·화면 폭마다 실제로 그려진 높이를 기억해 두었다가 다음에 그만큼 자리를 잡아 둔다
   let shownId = null;
   const sizeKey = (id, mode) => `pz-h-${id}-${mode}-${Math.round(innerWidth / 20)}-${Math.round(innerHeight / 40)}`;
-  const PADDED = new Set(['klotski', 'tilt']); // 숫자 입력 퍼즐 말고도 아래 단추판이 있는 퍼즐
+  const PADDED = new Set(['klotski', 'tilt', 'numberlink', 'masyu']); // 숫자 입력 퍼즐 말고도 아래 단추판이 있는 퍼즐
   // 만드는 동안: aria-busy와 inert로 옛 판을 건드리거나 (키보드 포함) 화면 읽기 프로그램이 읽지 않게 한다
   const busy = (on) => { for (const el of [$('board'), $('pad')]) { el.inert = on; if (on) el.setAttribute('aria-busy', 'true'); else el.removeAttribute('aria-busy'); } };
+  // 새 문제를 만드는 동안 판이 inert가 되면 초점이 빠진다: 판에 초점이 있었으면 새 판에 다시 준다
+  let boardHadFocus = false;
   function holdSpace(c, mode) {
     const board = $('board'), pad = $('pad');
+    boardHadFocus = board.contains(document.activeElement);
     if (shownId === c.id && board.firstChild) {
       // 같은 퍼즐: 옛 판을 흐리게 둔 채 새 판을 기다린다
       busy(true);
@@ -77,7 +80,6 @@
       else if (part) el.append(bold ? PZ.el('b', null, null, part) : part);
     }
   }
-  const applyUpdate = () => { if (updateReady && (!cur || !touched)) location.reload(); };
 
   // ---------- 메뉴 ----------
   const cards = $('cards');
@@ -160,6 +162,7 @@
 
   // ---------- 퍼즐 화면 ----------
   // 잠깐 뜨는 알림: 맨 위 층(popover)에 띄우고 화면 읽기 프로그램에도 알린다
+  // 4초 뒤 저절로 닫히지만, 마우스를 올리거나 초점이 들어가 있는 동안은 닫지 않는다 (KWCAG 6.2.1 응답시간 조절)
   function toast(text) {
     if (done.open) return; // 완료 창이 열려 있으면 띄우지 않는다
     const t = $('toast');
@@ -167,14 +170,33 @@
     if (!t.matches(':popover-open')) t.showPopover();
     if (document.ariaNotify) document.ariaNotify(text);
     else { const a = $('announce'); a.textContent = ''; requestAnimationFrame(() => (a.textContent = text)); }
-    clearTimeout(toast.t);
-    toast.t = setTimeout(() => { if (t.matches(':popover-open')) t.hidePopover(); }, 4000);
+    toastLater();
   }
+  const toastLater = () => {
+    const t = $('toast');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => { if (t.matches(':hover, :focus-within')) return toastLater(); if (t.matches(':popover-open')) t.hidePopover(); }, 4000);
+  };
+  $('toast').addEventListener('pointerenter', () => clearTimeout(toast.t));
+  $('toast').addEventListener('pointerleave', toastLater);
+  $('toast').addEventListener('focusin', () => clearTimeout(toast.t));
+  $('toast').addEventListener('focusout', toastLater);
   const fmt = (ms) => {
     const s = Math.floor(ms / 1000);
     return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`;
   };
   function tick() { if (!finished) $('ptime').textContent = fmt(Date.now() - started); }
+  // 걸린 시간은 알려 주기만 한다 (제한 시간 없음). 매초 바뀌는 글자가 거슬리면 숨길 수 있다 (KWCAG 6.2.2 정지 기능)
+  const timeHidden = () => localStorage.getItem('pz-time-hidden') === '1';
+  function showTimePref() {
+    const off = timeHidden();
+    $('pstatus').classList.toggle('notime', off);
+  }
+  $('btime').addEventListener('click', () => {
+    try { localStorage.setItem('pz-time-hidden', timeHidden() ? '0' : '1'); } catch (e) { /* 저장 못 해도 이번에는 바꾼다 */ }
+    showTimePref();
+  });
+  showTimePref();
 
   function setInfo() {
     if (!ctrl) return;
@@ -189,7 +211,6 @@
   }
 
   function changed() {
-    touched = true;
     const r = setInfo();
     $('msg').textContent = '';
     if (r && r.done && !finished) {
@@ -230,19 +251,20 @@
     solvedOnce = false;
     $('ptitle').textContent = p.title;
     setRules(p);
-    touched = false;
     busy(false);
     ctrl = p.mount($('board'), puzzle, { pad: $('pad'), changed, toast });
     $('pad').hidden = !$('pad').childElementCount;
     // 판 이름과 조작법 (화면 읽기 프로그램이 판에 들어갈 때 읽는다)
     const bsvg = $('board').querySelector('svg');
     if (bsvg) { bsvg.setAttribute('aria-label', p.title); bsvg.setAttribute('aria-describedby', 'phowto'); }
+    if (bsvg && boardHadFocus) bsvg.focus({ preventScroll: true });
+    boardHadFocus = false;
     shownId = p.id;
     rememberSize(p.id, mode);
     started = Date.now();
     clearInterval(timer);
     timer = setInterval(tick, 1000);
-    $('ptime').style.visibility = '';
+    $('btime').style.visibility = '';
     tick();
     setInfo();
     $('pinfo').textContent = label + ' · ' + $('pinfo').textContent;
@@ -250,14 +272,19 @@
 
   function chooser(p, mode) {
     const box = $('choose');
+    // 난이도 단추를 눌러 왔으면 다시 그린 뒤에도 그 단추에 초점을 둔다 (초점이 사라지지 않게)
+    const refocus = box.contains(document.activeElement) || chooser.pending;
+    chooser.pending = false;
     box.textContent = '';
     // 퍼즐 스크립트를 받기 전에는 크기 글자만 비워 같은 높이로 그려 둔다 (p.diffs가 아직 없음)
     for (const d of ['easy', 'normal', 'hard']) {
       const a = PZ.el('a', { class: 'chip' + (mode === d ? ' on' : ''), href: `#${p.id}/${d}/${newSeed()}` }, box, DIFF_NAMES[d]);
       if (mode === d) a.setAttribute('aria-current', 'true');
       PZ.el('small', null, a, p.diffs ? p.diffs[d] : '\u00a0');
+      if (mode === d && refocus) a.focus({ preventScroll: true });
     }
   }
+  $('choose').addEventListener('click', (e) => { if (e.target.closest('.chip')) chooser.pending = true; });
   const newSeed = () => Math.floor(Math.random() * 1e6);
 
   function route() {
@@ -265,16 +292,22 @@
     const c = PZ.catalog.find((x) => x.id === id);
     clearInterval(timer);
     ctrl = null;
+    if (updateReady) { location.reload(); return; } // 새 버전은 사용자가 화면을 옮길 때에만, 옮겨 갈 화면으로 읽는다
     if (!c) {
+      const from = cur && cur.c.id;
       cur = null;
       rulesFor = null; // 목록에 다녀오면 규칙 접기를 다시 정한다
-      applyUpdate();
+      const wasPlaying = !$('play').hidden;
       $('menu').hidden = false;
       $('play').hidden = true;
       closeDone();
       document.title = '심심풀이 퍼즐';
+      // 퍼즐에서 목록으로 돌아오면 방금 하던 퍼즐 카드에 초점을 둔다 (초점이 사라지지 않게)
+      const back = wasPlaying && from && cards.querySelector(`a[href^="#${from}/"]`);
+      if (back) back.focus();
       return;
     }
+    const entering = $('play').hidden;
     if ($('play').hidden) window.scrollTo(0, 0); // 목록에서 들어올 때는 맨 위부터
     $('menu').hidden = true;
     $('play').hidden = false;
@@ -283,12 +316,13 @@
     const seed = +seedStr || newSeed();
     const me = (cur = { c, p: null, mode, seed, next: null });
     $('ptitle').textContent = c.title;
+    if (entering) $('ptitle').focus({ preventScroll: true }); // 화면 읽기 프로그램이 새 화면의 제목부터 읽게
     holdSpace(c, mode);
     $('msg').textContent = '';
     closeDone();
     // 시간 자리는 보이지 않게 남겨 둔다 (나중에 시간이 나타나며 상태 줄이 두 줄로 바뀌지 않게)
     $('ptime').textContent = '0분 00초';
-    $('ptime').style.visibility = 'hidden';
+    $('btime').style.visibility = 'hidden';
     if ($('prules').dataset.id !== c.id) { $('prules').textContent = c.sub; $('prules').dataset.id = ''; $('phowto').textContent = ''; }
     rulesOpen(c.id);
     const p0 = PZ.puzzles.find((x) => x.id === id);
@@ -341,9 +375,29 @@
     done.returnValue = '';
     if (v === 'new') newPuzzle();
   });
+  // 판 조작 키는 판(또는 아무 곳도 고르지 않은 상태)과 숫자판에서만 받는다. 다른 단추·링크에 초점이 있으면
+  // 숫자·화살표 키는 그쪽 것이다 (KWCAG 6.1.4 문자 단축키: 한 글자 키가 엉뚱한 곳에서 판을 바꾸지 않게)
+  const boardKeys = (e) => {
+    const t = e.target;
+    if ($('board').contains(t)) return true;
+    if (t === document.body || t === document.documentElement) {
+      // 아무 곳에도 초점이 없을 때: 화살표만 받아 초점을 판으로 옮긴다 (그다음 키부터는 판이 받는다)
+      const svg = $('board').querySelector('svg');
+      if (!svg || !/^Arrow/.test(e.key)) return false;
+      svg.focus({ preventScroll: true });
+      return true;
+    }
+    return $('pad').contains(t) && e.key !== ' ' && e.key !== 'Enter';
+  };
   document.addEventListener('keydown', (e) => {
-    if (!ctrl || done.open || e.altKey || ((e.ctrlKey || e.metaKey) && e.key !== 'z')) return;
+    if (!ctrl || done.open || e.altKey || ((e.ctrlKey || e.metaKey) && e.key !== 'z') || !boardKeys(e)) return;
     ctrl.key(e);
+  });
+  // 본문 바로가기: 주소(#)를 바꾸면 화면이 바뀌므로 초점만 옮긴다
+  $('skip').addEventListener('click', (e) => {
+    e.preventDefault();
+    const to = !$('play').hidden ? $('ptitle') : $('main');
+    to.focus();
   });
   window.addEventListener('hashchange', route);
   route();
@@ -352,7 +406,7 @@
   const conn = navigator.connection;
   const slowNet = !!(conn && (conn.saveData || /2g|3g/.test(conn.effectiveType || '')));
   if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
-    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.updated) { updateReady = true; applyUpdate(); } });
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.updated) updateReady = true; }); // 저절로 새로 읽지 않는다 (KWCAG 7.2.1)
   if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
     window.addEventListener('load', () => {
       navigator.serviceWorker.register(scriptURL('sw.js')).then(() => navigator.serviceWorker.ready).then((reg) => {

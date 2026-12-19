@@ -134,6 +134,8 @@ function pairs(C, at, chromeOnly = false) {
   // 화면 글자
   add('본문 글자 / 바탕', ink, paper, 'body', 16, 400);
   add('목록 안내문 (.lead)', css('.lead', 'color'), paper, 'body', C.rem('.lead', 1.1) * 16, 400);
+  add('만든 분들 설명 (.creditrow dd)', css('.creditrow dd', 'color'), paper, 'text', C.rem('.creditrow dd', 1) * 16, 400);
+  add('바닥글 (.foot)', css('.foot', 'color'), paper, 'text', C.rem('.foot', 1) * 16, 400);
   add('카드 제목 / 카드', ink, card, 'text', C.rem('.cardtitle', 1.375) * 16, 800);
   add('카드 설명 (.cardsub)', css('.cardsub', 'color'), card, 'text', C.rem('.cardsub', 1) * 16, 400);
   add('푼 문제 수 (.cardbadge)', css('.cardbadge', 'color'), card, 'text', C.rem('.cardbadge', 0.85) * 16, 700);

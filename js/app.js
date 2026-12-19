@@ -117,6 +117,16 @@
     a.addEventListener('focus', warm);
   }
   // 목록에 돌아올 때마다 카드의 '풂' 수와 '이어 풀기'를 새로 적는다. 풀던 판이 있으면 카드가 그 판을 연다
+  // 퍼즐을 처음 만든 분들 (목록의 credit을 그대로 보인다)
+  function fillCredits() {
+    const dl = $('creditlist');
+    if (dl.childElementCount) return;
+    for (const c of PZ.catalog) {
+      const row = PZ.el('div', { class: 'creditrow' }, dl);
+      PZ.el('dt', {}, row, c.title);
+      PZ.el('dd', {}, row, c.credit || '');
+    }
+  }
   function refreshCards() {
     const saves = savedList();
     for (const a of cards.querySelectorAll('.card')) {
@@ -420,6 +430,19 @@
     clearInterval(timer);
     ctrl = null;
     if (updateReady) { location.reload(); return; } // 새 버전은 사용자가 화면을 옮길 때에만, 옮겨 갈 화면으로 읽는다
+    if (id === 'credits') {
+      cur = null;
+      closeDone();
+      $('menu').hidden = true;
+      $('play').hidden = true;
+      $('credits').hidden = false;
+      fillCredits();
+      document.title = '퍼즐을 처음 만든 분들 · 심심풀이 퍼즐';
+      window.scrollTo(0, 0);
+      $('main').focus();
+      return;
+    }
+    $('credits').hidden = true;
     if (!c) {
       const from = cur && cur.c.id;
       cur = null;

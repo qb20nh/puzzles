@@ -40,6 +40,19 @@ html { scroll-padding-top: 72px; }
 /* 메뉴 */
 .menu { max-width: 900px; margin: 0 auto; padding: 20px; }
 .lead { font-size: var(--fs-lg); color: var(--muted); margin: 6px 0 20px; line-height: 1.6; }
+/* 퍼즐을 처음 만든 분들: 넓은 화면에서는 두 단으로 한 화면에 */
+.pagetitle { margin: 4px 0 0; font-size: var(--fs-h2); letter-spacing: -0.02em; }
+.credits { max-width: 1240px; padding-bottom: 12px; }
+body:has(#credits:not([hidden])) .foot { max-width: 1240px; } /* 바닥글도 본문 폭에 맞춘다 */
+.credits .lead { margin-bottom: 14px; }
+.creditlist { margin: 0; columns: 3 300px; column-gap: 28px; }
+.creditrow { break-inside: avoid; padding: 6px 0 7px; border-top: 1px solid var(--line); }
+.creditrow dt { font-weight: 800; font-size: var(--fs-ml); }
+.creditrow dd { margin: 1px 0 0; color: var(--muted); font-size: var(--fs-m); line-height: 1.45; }
+/* 바닥글: 목록·만든 분들 화면에만 (푸는 동안은 판이 한 화면에 들어오게 감춘다) */
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; max-width: 900px; margin: 0 auto; padding: 14px 20px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-m); }
+.foot a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+body:has(#play:not([hidden])) .foot { display: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; list-style: none; margin: 0; padding: 0; }
 .card {
   position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%;

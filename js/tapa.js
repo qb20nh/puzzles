@@ -1,0 +1,237 @@
+// 타파 (둘레 덩어리 세기)
+// 문제: { n, clues: n×n (null 또는 숫자 배열) }
+// 칸 상태: 0 모름, 1 칠함, 2 안 칠함(· 표시)
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const PZ = G.PZ;
+
+  // 시계 방향 둘레 8칸
+  const RING = [[-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1], [0, -1]];
+
+  // 8칸 비트에서 이어진 칠한 칸 덩어리 길이들 (둥글게 이어짐). 작은 것부터 정렬한 문자열
+  function runsKey(mask) {
+    if (mask === 255) return '8';
+    if (!mask) return '0';
+    let s = 0;
+    while (mask & (1 << s)) s++; // 빈 칸에서 시작
+    const runs = [];
+    let run = 0;
+    for (let i = 1; i <= 8; i++) {
+      if (mask & (1 << ((s + i) % 8))) run++;
+      else if (run) { runs.push(run); run = 0; }
+    }
+    return runs.sort((a, b) => a - b).join(',');
+  }
+  const KEYS = PZ.range(256).map(runsKey);
+  const clueKey = (clue) => clue.slice().sort((a, b) => a - b).join(',');
+
+  // 칸마다 둘레 칸 번호 (판 밖은 -1)
+  const ringOf = (n) => PZ.range(n * n).map((c) => RING.map(([dy, dx]) => { const r = ((c / n) | 0) + dy, k = (c % n) + dx; return r >= 0 && r < n && k >= 0 && k < n ? r * n + k : -1; }));
+
+  // 단서마다 가능한 둘레 모양들
+  function patternsFor(p, ring) {
+    const n = p.n, out = [];
+    for (let c = 0; c < n * n; c++) {
+      const clue = p.clues[(c / n) | 0][c % n];
+      if (!clue) continue;
+      const key = clueKey(clue), ms = [];
+      for (let m = 0; m < 256; m++) if (KEYS[m] === key && ring[c].every((o, i) => o >= 0 || !(m & (1 << i)))) ms.push(m);
+      out.push({ c, ms });
+    }
+    return out;
+  }
+
+  // 2×2 창 (왼쪽 위 칸 번호들)
+  const windows = (n) => { const w = []; for (let r = 0; r < n - 1; r++) for (let c = 0; c < n - 1; c++) w.push([r * n + c, r * n + c + 1, r * n + c + n, r * n + c + n + 1]); return w; };
+
+  // 칠한 칸이 (칠함+모름) 칸을 거쳐 모두 이어질 수 있는지
+  function shadedConnectable(st, n) {
+    const N = n * n;
+    let s = -1, total = 0;
+    for (let c = 0; c < N; c++) if (st[c] === 1) { total++; if (s < 0) s = c; }
+    if (s < 0) return true;
+    const seen = new Uint8Array(N), stack = [s];
+    seen[s] = 1;
+    let got = 0;
+    while (stack.length) {
+      const c = stack.pop();
+      if (st[c] === 1) got++;
+      const r = (c / n) | 0, k = c % n;
+      for (const [dy, dx] of PZ.DIRS) {
+        const a = r + dy, b = k + dx;
+        if (a < 0 || a >= n || b < 0 || b >= n) continue;
+        const o = a * n + b;
+        if (!seen[o] && st[o] !== 2) { seen[o] = 1; stack.push(o); }
+      }
+    }
+    return got === total;
+  }
+
+  function solveCount(p, limit = 2, budget = 3e4, sols) {
+    const n = p.n, N = n * n, ring = ringOf(n), win = windows(n);
+    const pats0 = patternsFor(p, ring);
+    const st0 = new Int8Array(N);
+    for (const { c } of pats0) st0[c] = 2;
+
+    function propagate(st, pats) {
+      for (let changed = true; changed; ) {
+        changed = false;
+        for (const q of pats) {
+          const rc = ring[q.c];
+          q.ms = q.ms.filter((m) => rc.every((o, i) => o < 0 || (m & (1 << i) ? st[o] !== 2 : st[o] !== 1)));
+          if (!q.ms.length) return false;
+          let and = 255, or = 0;
+          for (const m of q.ms) { and &= m; or |= m; }
+          for (let i = 0; i < 8; i++) {
+            const o = rc[i];
+            if (o < 0 || st[o]) continue;
+            if (and & (1 << i)) { st[o] = 1; changed = true; }
+            else if (!(or & (1 << i))) { st[o] = 2; changed = true; }
+          }
+        }
+        for (const w of win) {
+          let sh = 0, unk = -1;
+          for (const c of w) { if (st[c] === 1) sh++; else if (!st[c]) unk = c; }
+          if (sh === 4) return false;
+          if (sh === 3 && unk >= 0) { st[unk] = 2; changed = true; }
+        }
+        if (!shadedConnectable(st, n)) return false;
+      }
+      return true;
+    }
+
+    let count = 0, nodes = 0;
+    const rec = (st, pats) => {
+      if (++nodes > budget) return true;
+      if (!propagate(st, pats)) return false;
+      // 후보가 가장 적은 단서 둘레의 모르는 칸부터
+      let pick = -1, bestN = 1e9;
+      for (const q of pats) {
+        if (q.ms.length < 2 || q.ms.length >= bestN) continue;
+        const o = ring[q.c].find((x) => x >= 0 && !st[x]);
+        if (o !== undefined) { pick = o; bestN = q.ms.length; }
+      }
+      if (pick < 0) pick = st.indexOf(0);
+      if (pick < 0) {
+        if (!st.includes(1)) return false;
+        count++;
+        if (sols) sols.push(Array.from(st));
+        return count >= limit;
+      }
+      for (const v of [1, 2]) {
+        const s2 = st.slice();
+        s2[pick] = v;
+        if (rec(s2, pats.map((q) => ({ c: q.c, ms: q.ms })))) return true;
+      }
+      return false;
+    };
+    rec(st0, pats0);
+    return nodes > budget ? -1 : count;
+  }
+
+  const DIFF = { easy: { n: 6, keep: 0.45 }, normal: { n: 8, keep: 0.2 }, hard: { n: 10, keep: 0 } };
+
+  // 2×2 덩어리 없이 가지처럼 뻗는 벽을 만들고, 남은 칸 모두에 단서를 단 뒤 답이 하나인 동안 단서를 뺀다
+  function generate(diff, r) {
+    const { n, keep } = DIFF[diff], N = n * n, ring = ringOf(n), win = windows(n);
+    for (;;) {
+      const sh = new Uint8Array(N);
+      const s = PZ.randInt(r, N);
+      sh[s] = 1;
+      let size = 1;
+      const target = Math.round(N * (0.48 + r() * 0.08));
+      const makes2x2 = (c) => win.some((w) => w.includes(c) && w.every((x) => x === c || sh[x]));
+      for (let t = 0; t < N * 30 && size < target; t++) {
+        const c = PZ.randInt(r, N);
+        if (sh[c]) continue;
+        const rr = (c / n) | 0, cc = c % n;
+        if (!PZ.DIRS.some(([dy, dx]) => { const a = rr + dy, b = cc + dx; return a >= 0 && a < n && b >= 0 && b < n && sh[a * n + b]; })) continue;
+        if (makes2x2(c)) continue;
+        sh[c] = 1;
+        size++;
+      }
+      const clues = PZ.grid(n, n, null);
+      for (let c = 0; c < N; c++) {
+        if (sh[c]) continue;
+        const m = ring[c].reduce((acc, o, i) => acc | (o >= 0 && sh[o] ? 1 << i : 0), 0);
+        clues[(c / n) | 0][c % n] = KEYS[m].split(',').map(Number);
+      }
+      const p = { n, clues };
+      if (solveCount(p, 2, 3e4) !== 1) continue;
+      const spots = PZ.range(N).filter((c) => !sh[c]);
+      PZ.removeClues(PZ.shuffle(r, spots), {
+        get: (k) => clues[(k / n) | 0][k % n],
+        set: (k, v) => (clues[(k / n) | 0][k % n] = v || null),
+        unique: () => solveCount(p, 2, 3e4) === 1,
+        limit: spots.length - Math.ceil(spots.length * keep),
+      });
+      return p;
+    }
+  }
+
+  // ---------- 규칙 검사 ---------- (모름은 안 칠한 것으로 본다)
+  function evaluate(p, g) {
+    const n = p.n, N = n * n, ring = ringOf(n);
+    const bad = new Array(N).fill(false);
+    let errors = 0, left = 0;
+    for (const w of windows(n)) if (w.every((c) => g[c] === 1)) { for (const c of w) bad[c] = true; errors++; }
+    for (const { c, ms } of patternsFor(p, ring)) {
+      const rc = ring[c];
+      const now = rc.reduce((acc, o, i) => acc | (o >= 0 && g[o] === 1 ? 1 << i : 0), 0);
+      if (!ms.includes(now)) left++;
+      // 지금 칠한 칸과 · 표시로는 어떤 모양도 맞출 수 없으면 오류
+      if (!ms.some((m) => rc.every((o, i) => o < 0 || (m & (1 << i) ? g[o] !== 2 : g[o] !== 1)))) { bad[c] = true; errors++; }
+    }
+    const connected = PZ.connected(n, n, (a, b) => g[a * n + b] === 1);
+    return { bad, errors, left, connected, done: !errors && !left && connected };
+  }
+
+  function mount(root, p, api) {
+    const n = p.n, S = 10, M = 1;
+    const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
+    let g = new Array(n * n).fill(0);
+    const isClue = (r, c) => !!p.clues[r][c];
+    let paint = 0;
+    PZ.dragCells(board, {
+      down: ([r, c]) => { if (isClue(r, c)) return false; paint = g[r * n + c] = (g[r * n + c] + 1) % 3; draw(); }, // 모름 → 칠함 → · → 모름
+      over: ([r, c]) => { if (!isClue(r, c)) { g[r * n + c] = paint; draw(); } },
+      up: () => api.changed(),
+    });
+    // 단서 숫자 배치 (개수에 따라)
+    const SPOTS = { 1: [[0, 0]], 2: [[-0.2, -0.2], [0.2, 0.2]], 3: [[0, -0.22], [-0.22, 0.18], [0.22, 0.18]], 4: [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]] };
+    function draw() {
+      board.clear();
+      const ev = evaluate(p, g);
+      for (let r = 0; r < n; r++)
+        for (let c = 0; c < n; c++) {
+          const k = r * n + c, x = M + c * S, y = M + r * S, v = g[k];
+          PZ.el('rect', { x, y, width: S, height: S, class: 'tpcell' + (v === 1 ? ' on' : '') + (ev.bad[k] && v === 1 ? ' err' : '') }, svg);
+          if (v === 2) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.7, class: 'tpdot' }, svg);
+          const clue = p.clues[r][c];
+          if (clue) {
+            const spots = SPOTS[clue.length];
+            clue.forEach((num, i) => PZ.el('text', { x: x + S / 2 + spots[i][0] * S, y: y + S / 2 + spots[i][1] * S, class: 'tpclue' + (clue.length > 1 ? ' small' : '') + (ev.bad[k] ? ' err' : '') }, svg, num));
+          }
+        }
+      PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+    }
+    draw();
+    return {
+      reset: () => { g = new Array(n * n).fill(0); draw(); api.changed(); },
+      key: () => false,
+      check: () => {
+        const ev = evaluate(p, g);
+        return { done: ev.done, errors: ev.errors, empty: ev.left, unit: '단서', note: !ev.left && !ev.errors && !ev.connected ? '칠한 칸이 모두 이어져야 합니다.' : undefined };
+      },
+    };
+  }
+
+  PZ.register({
+    id: 'tapa',
+    title: '둘레 덩어리 세기',
+    rules: '칸을 칠해 <b>하나로 이어진 벽</b>을 만드십시오. 숫자 칸은 칠하지 않습니다. 숫자는 그 칸 <b>둘레 8칸</b>에서 칠한 칸이 이어진 <b>덩어리의 길이</b>들입니다 (예: "3 1"은 3칸짜리와 1칸짜리 덩어리). 칠한 칸이 <b>2×2로 뭉치면 안 됩니다</b>.',
+    howto: '칸을 누를 때마다 칠함 → ·(안 칠함 표시) → 빈칸으로 바뀝니다. 누른 채 끌면 이어서 바꿉니다.',
+    diffs: { easy: '6×6', normal: '8×8', hard: '10×10' },
+    generate, solveCount, evaluate, mount,
+  });
+})();

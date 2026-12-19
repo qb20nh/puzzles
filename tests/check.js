@@ -1,14 +1,17 @@
 // node tests/check.js [퍼즐id] [반복수]
-// 난이도별 생성기가 답이 하나뿐인 문제를 제때 만드는지 확인합니다.
+// 난이도별 생성기가 답이 하나뿐인(또는 unique:false면 풀 수 있는) 문제를 제때 만드는지 확인합니다.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
 const dir = path.join(__dirname, '..', 'js');
 const ctx = vm.createContext({ console, Date, Math, JSON });
-for (const f of ['common.js', 'entry.js', 'skyscraper.js', 'numberlink.js', 'shikaku.js', 'hashi.js', 'futoshiki.js', 'numbrix.js', 'binairo.js', 'seen.js', 'queens.js', 'jigsaw.js', 'nonogram.js', 'kakuro.js', 'hitori.js', 'masyu.js']) {
+// index.html이 싣는 순서대로 (app.js 빼고)
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const scripts = [...html.matchAll(/src="js\/([\w-]+\.js)"/g)].map((m) => m[1]).filter((f) => f !== 'app.js');
+for (const f of scripts) {
   const file = path.join(dir, f);
-  if (fs.existsSync(file)) vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: f });
+  vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: f });
 }
 const PZ = ctx.PZ;
 const only = process.argv[2];
@@ -26,7 +29,8 @@ for (const p of PZ.puzzles) {
       const dt = Date.now() - t;
       const k = p.solveCount(q, 2, 5e7);
       times.push(dt);
-      if (k !== 1) { fail++; console.log(`  ${d} #${i}: 답 ${k}개!`, JSON.stringify(q)); }
+      const ok = p.unique === false ? k >= 1 : k === 1;
+      if (!ok) { fail++; console.log(`  ${d} #${i}: 답 ${k}개!`, JSON.stringify(q)); }
     }
     console.log(`  ${d}: 생성 ${times.join(', ')}ms`);
   }

@@ -14,6 +14,7 @@
    * @property {{easy:string, normal:string, hard:string}} diffs  난이도별 크기 설명
    * @property {(diff:string, rng:()=>number) => any} generate     답이 하나뿐인 문제를 만든다
    * @property {(p:any, limit?:number, budget?:number) => number} solveCount  답 개수 (limit에서 멈춤, 예산을 넘으면 -1)
+   * @property {boolean} [unique]    false면 답이 하나일 필요가 없는 퍼즐 (블록 밀기 등): solveCount는 풀 수 있으면 1 이상
    * @property {(p:any, state:any) => Object} evaluate             규칙으로 검사 (미리 정한 답과 비교하지 않음)
    * @property {(root:Element, p:any, api:MountApi) => Mounted} mount
    *

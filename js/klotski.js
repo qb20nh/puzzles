@@ -1,0 +1,259 @@
+// 블록 밀기 (클로츠키 계열)
+// 문제: { w, h, pieces: [{ t, r, c }], goal: [r, c], min }
+// t: 'B' 2×2(꺼낼 블록), 'V' 세로 1×2, 'H' 가로 2×1, 'S' 1×1
+// 한 수 = 블록 하나를 한 방향으로 한 칸 이상 곧게 미는 것
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const PZ = G.PZ;
+
+  const SIZE = { B: [2, 2], V: [2, 1], H: [1, 2], S: [1, 1] };
+
+  // 상태 = 칸마다 0(빈칸·덮인 칸) 또는 그 칸에 왼쪽 위가 놓인 블록 종류(1 B, 2 V, 3 H, 4 S)를 5진수로 적은 수.
+  // 덮인 칸은 블록 자리로 정해지므로 이것만으로 상태가 하나로 정해진다. 같은 모양 블록은 구별하지 않는다.
+  const CODE = { B: 1, V: 2, H: 3, S: 4 }, TYPE = [null, 'B', 'V', 'H', 'S'];
+  const encode = (arr) => { let v = 0; for (let k = arr.length - 1; k >= 0; k--) v = v * 5 + arr[k]; return v; };
+  const decode = (num, arr) => { for (let k = 0; k < arr.length; k++) { arr[k] = num % 5; num = Math.floor(num / 5); } return arr; };
+  const keyOf = (pieces, w, h) => { const arr = new Array(w * h).fill(0); for (const { t, r, c } of pieces) arr[r * w + c] = CODE[t]; return encode(arr); };
+  const piecesOf = (key, w, h) => decode(key, new Array(w * h)).flatMap((v, k) => (v ? [{ t: TYPE[v], r: (k / w) | 0, c: k % w }] : []));
+
+  // 블록 i를 d방향으로 몇 칸까지 밀 수 있는지 (화면용)
+  function reach(pieces, i, d, w, h) {
+    const occ = new Uint8Array(w * h);
+    pieces.forEach(({ t, r, c }, j) => {
+      if (j === i) return;
+      const [ph, pw] = SIZE[t];
+      for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) occ[(r + y) * w + c + x] = 1;
+    });
+    const { t, r, c } = pieces[i], [ph, pw] = SIZE[t], [dy, dx] = PZ.DIRS[d];
+    let k = 0;
+    for (;;) {
+      const nr = r + dy * (k + 1), nc = c + dx * (k + 1);
+      if (nr < 0 || nc < 0 || nr + ph > h || nc + pw > w) break;
+      let free = true;
+      for (let y = 0; y < ph && free; y++) for (let x = 0; x < pw; x++) if (occ[(nr + y) * w + nc + x]) { free = false; break; }
+      if (!free) break;
+      k++;
+    }
+    return k;
+  }
+
+  // 한 수로 갈 수 있는 상태들을 visit(열쇠)로 넘긴다
+  function makeStepper(w, h) {
+    const N = w * h, arr = new Array(N), occ = new Int8Array(N);
+    return (key, visit) => {
+      decode(key, arr);
+      occ.fill(-1);
+      for (let k = 0; k < N; k++) {
+        if (!arr[k]) continue;
+        const [ph, pw] = SIZE[TYPE[arr[k]]], r = (k / w) | 0, c = k % w;
+        for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) occ[(r + y) * w + c + x] = k;
+      }
+      for (let k = 0; k < N; k++) {
+        const t = arr[k];
+        if (!t) continue;
+        const [ph, pw] = SIZE[TYPE[t]], r = (k / w) | 0, c = k % w;
+        for (const [dy, dx] of PZ.DIRS) {
+          for (let s = 1; ; s++) {
+            const nr = r + dy * s, nc = c + dx * s;
+            if (nr < 0 || nc < 0 || nr + ph > h || nc + pw > w) break;
+            let free = true;
+            for (let y = 0; y < ph && free; y++) for (let x = 0; x < pw; x++) { const o = occ[(nr + y) * w + nc + x]; if (o !== -1 && o !== k) { free = false; break; } }
+            if (!free) break;
+            const nk = nr * w + nc;
+            arr[k] = 0; arr[nk] = t;
+            visit(encode(arr));
+            arr[nk] = 0; arr[k] = t;
+          }
+        }
+      }
+    };
+  }
+
+  const atGoal = (key, w, goal) => Math.floor(key / 5 ** (goal[0] * w + goal[1])) % 5 === 1;
+
+  // 시작에서 목표까지 최소 수 (못 가면 -1)
+  function minMoves(p, cap = 5e5) {
+    const { w, h } = p, step = makeStepper(w, h);
+    const start = keyOf(p.pieces, w, h);
+    const seen = new Set([start]);
+    let frontier = [start];
+    for (let d = 0; frontier.length && seen.size < cap; d++) {
+      const next = [];
+      for (const k of frontier) {
+        if (atGoal(k, w, p.goal)) return d;
+        step(k, (n) => { if (!seen.has(n)) { seen.add(n); next.push(n); } });
+      }
+      frontier = next;
+    }
+    return -1;
+  }
+  const solveCount = (p) => (minMoves(p) >= 0 ? 1 : 0);
+
+  // 블록 구성: 20칸 가운데 18칸을 덮고 빈칸 2개 (2×2 하나 + 세로·가로·작은 블록으로 14칸)
+  const SETS = {
+    easy: [{ B: 1, V: 3, H: 2, S: 4 }, { B: 1, V: 2, H: 3, S: 4 }],
+    normal: [{ B: 1, V: 4, H: 1, S: 4 }, { B: 1, V: 3, H: 2, S: 4 }],
+    hard: [{ B: 1, V: 4, H: 1, S: 4 }, { B: 1, V: 4, H: 2, S: 2 }, { B: 1, V: 5, H: 0, S: 4 }],
+  };
+  const RANGE = { easy: [8, 16], normal: [22, 40], hard: [45, 999] };
+
+  function randomLayout(w, h, set, r) {
+    for (let tries = 0; tries < 200; tries++) {
+      const occ = new Uint8Array(w * h), pieces = [];
+      const order = [];
+      for (const t of ['B', 'V', 'H', 'S']) for (let k = 0; k < (set[t] || 0); k++) order.push(t);
+      let ok = true;
+      for (const t of order) {
+        const [ph, pw] = SIZE[t], spots = [];
+        for (let y = 0; y + ph <= h; y++)
+          for (let x = 0; x + pw <= w; x++) {
+            let free = true;
+            for (let a = 0; a < ph && free; a++) for (let b = 0; b < pw; b++) if (occ[(y + a) * w + x + b]) { free = false; break; }
+            if (free) spots.push([y, x]);
+          }
+        if (!spots.length) { ok = false; break; }
+        const [y, x] = spots[PZ.randInt(r, spots.length)];
+        for (let a = 0; a < ph; a++) for (let b = 0; b < pw; b++) occ[(y + a) * w + x + b] = 1;
+        pieces.push({ t, r: y, c: x });
+      }
+      if (ok) return pieces;
+    }
+    return null;
+  }
+
+  // 무작위 배치에서 갈 수 있는 모든 상태를 펼치고, 목표에서 거꾸로 잰 거리가 난이도에 맞는 상태를 시작으로 고른다
+  function generate(diff, r) {
+    const w = 4, h = 5, goal = [3, 1];
+    const [lo, hi] = RANGE[diff];
+    let best = null;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const set = SETS[diff][PZ.randInt(r, SETS[diff].length)];
+      const pieces = randomLayout(w, h, set, r);
+      if (!pieces) continue;
+      const step = makeStepper(w, h);
+      const seen = new Set([keyOf(pieces, w, h)]), all = [...seen];
+      for (let i = 0; i < all.length && all.length < 3e5; i++) step(all[i], (n) => { if (!seen.has(n)) { seen.add(n); all.push(n); } });
+      if (all.length >= 3e5) continue; // 너무 넓으면 거리가 틀릴 수 있어 버린다
+      const goals = all.filter((k) => atGoal(k, w, goal));
+      if (!goals.length) continue;
+      // 목표 상태들에서 거꾸로 너비 우선 (움직임은 되돌릴 수 있으므로 같은 이웃 관계)
+      const dist = new Map(goals.map((k) => [k, 0]));
+      let frontier = goals;
+      while (frontier.length) {
+        const next = [];
+        for (const k of frontier) { const dk = dist.get(k) + 1; step(k, (n) => { if (!dist.has(n)) { dist.set(n, dk); next.push(n); } }); }
+        frontier = next;
+      }
+      const cands = [...dist].filter(([, d]) => d >= lo && d <= hi);
+      if (cands.length) {
+        // 쉬움·보통은 범위 안에서 무작위, 어려움은 가장 먼 쪽
+        const pick = diff === 'hard' ? cands.reduce((a, b) => (b[1] > a[1] ? b : a)) : cands[PZ.randInt(r, cands.length)];
+        return { w, h, goal, pieces: piecesOf(pick[0], w, h), min: pick[1] };
+      }
+      const far = [...dist].reduce((a, b) => (b[1] > a[1] ? b : a));
+      if (!best || far[1] > best[1]) best = far;
+    }
+    // 범위에 맞는 것을 못 찾으면 찾은 것 가운데 가장 먼 것
+    return { w, h, goal, pieces: piecesOf(best[0], w, h), min: best[1] };
+  }
+
+  function evaluate(p, pieces) {
+    const big = pieces.find((x) => x.t === 'B');
+    return { done: big.r === p.goal[0] && big.c === p.goal[1] };
+  }
+
+  const COLORS = { B: '#c8453b', V: '#d9a55b', H: '#c98f45', S: '#b98a5a' };
+
+  function mount(root, p, api) {
+    const { w, h } = p, S = 10, M = 2;
+    const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M, bottom: M + 2, cls: 'board tall' }), { svg } = board;
+    let pieces = p.pieces.map((x) => ({ ...x })), moves = 0;
+    const history = [];
+    // 판과 출구
+    PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'kbed' }, svg);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'kgrid' }, svg);
+    PZ.el('rect', { x: M + p.goal[1] * S, y: M + p.goal[0] * S, width: 2 * S, height: 2 * S, class: 'kgoal' }, svg);
+    PZ.el('path', { d: `M${M},${M}H${M + w * S}V${M + h * S}H${M + (p.goal[1] + 2) * S}M${M + p.goal[1] * S},${M + h * S}H${M}Z`, class: 'kwall' }, svg);
+    const layer = PZ.el('g', {}, svg);
+    const els = pieces.map((pc) => {
+      const [ph, pw] = SIZE[pc.t];
+      const g = PZ.el('g', { class: 'kpiece' }, layer);
+      PZ.el('rect', { x: 0.4, y: 0.4, width: pw * S - 0.8, height: ph * S - 0.8, rx: 1.6, style: `fill:${COLORS[pc.t]}` }, g);
+      return g;
+    });
+    const place = (i, dx = 0, dy = 0, smooth = true) => {
+      const pc = pieces[i];
+      els[i].style.transition = smooth ? '' : 'none';
+      els[i].style.transform = `translate(${M + pc.c * S + dx}px, ${M + pc.r * S + dy}px)`;
+    };
+    const drawAll = () => pieces.forEach((_, i) => place(i));
+    drawAll();
+
+    const pieceAt = ([y, x]) => pieces.findIndex(({ t, r, c }) => { const [ph, pw] = SIZE[t]; return y >= r && y < r + ph && x >= c && x < c + pw; });
+    let drag = null;
+    svg.addEventListener('pointerdown', (ev) => {
+      const cell = board.cellAt(ev);
+      if (!cell) return;
+      const i = pieceAt(cell);
+      if (i < 0) return;
+      ev.preventDefault();
+      const pt = board.point(ev);
+      drag = { i, x: pt.x, y: pt.y, d: -1, k: 0 };
+      svg.setPointerCapture(ev.pointerId);
+    });
+    svg.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      const pt = board.point(ev), dx = pt.x - drag.x, dy = pt.y - drag.y;
+      if (Math.hypot(dx, dy) < 1.5) { place(drag.i, 0, 0, false); drag.k = 0; return; }
+      const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
+      const max = reach(pieces, drag.i, d, w, h) * S;
+      const along = Math.min(Math.abs(d % 2 ? dx : dy), max);
+      drag.d = d;
+      drag.k = Math.round(along / S);
+      const [uy, ux] = PZ.DIRS[d];
+      place(drag.i, ux * along, uy * along, false);
+    });
+    const finish = () => {
+      if (!drag) return;
+      const { i, d, k } = drag;
+      drag = null;
+      if (k > 0) {
+        history.push(pieces.map((x) => ({ ...x })));
+        pieces[i] = { ...pieces[i], r: pieces[i].r + PZ.DIRS[d][0] * k, c: pieces[i].c + PZ.DIRS[d][1] * k };
+        moves++;
+      }
+      place(i);
+      api.changed();
+    };
+    svg.addEventListener('pointerup', finish);
+    svg.addEventListener('pointercancel', finish);
+
+    const undo = () => {
+      if (!history.length) return;
+      pieces = history.pop();
+      moves--;
+      drawAll();
+      api.changed();
+    };
+    PZ.keypad(api.pad, [{ label: '한 수 무르기', value: 'undo', cls: 'wide' }], undo);
+
+    return {
+      reset: () => { pieces = p.pieces.map((x) => ({ ...x })); moves = 0; history.length = 0; drawAll(); api.changed(); },
+      key: (e) => {
+        if ((e.key === 'z' && (e.ctrlKey || e.metaKey)) || e.key === 'Backspace') { undo(); e.preventDefault(); return true; }
+        return false;
+      },
+      check: () => ({ ...evaluate(p, pieces), errors: 0, empty: 0, note: `${moves}수 · 가장 적게는 ${p.min}수` }),
+    };
+  }
+
+  PZ.register({
+    id: 'klotski',
+    title: '블록 밀기',
+    rules: '블록을 밀어 <b>빨간 큰 블록</b>을 아래쪽 <b>출구</b>(점선 자리)로 옮기십시오. 블록은 빈 곳으로만 가로·세로로 밀 수 있고, 들어 올리거나 돌릴 수 없습니다.',
+    howto: '블록을 누른 채 밀고 싶은 쪽으로 끕니다. 한 번에 여러 칸을 밀어도 한 수입니다. 아래 단추로 한 수씩 무를 수 있습니다.',
+    diffs: { easy: '4×5 · 8~16수', normal: '4×5 · 22~40수', hard: '4×5 · 45수 이상' },
+    unique: false,
+    generate, solveCount, evaluate, mount,
+  });
+})();

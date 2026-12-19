@@ -162,6 +162,7 @@ a { color: inherit; }
 
 /* 네모 로직 */
 .board.wide { width: min(100%, 640px, 76vh); }
+.board.tall { width: min(100%, 440px, 52vh); margin: 0 auto; }
 .ncell { fill: #fff; stroke: var(--line); stroke-width: .35; }
 .ncell.on { fill: var(--ink); stroke: #555; }
 .nfive { stroke: var(--ink); stroke-width: .6; pointer-events: none; }
@@ -195,3 +196,48 @@ a { color: inherit; }
 .pearl.black.err { fill: var(--bad); }
 .mdot.err { fill: var(--bad); pointer-events: none; }
 .mend { fill: #fff; stroke: var(--accent); stroke-width: .8; pointer-events: none; }
+
+/* 블록 밀기 */
+.kbed { fill: #efe6d6; }
+.kgrid { fill: none; stroke: #e0d4bf; stroke-width: .3; }
+.kgoal { fill: none; stroke: #c8453b; stroke-width: .5; stroke-dasharray: 1.2 1; }
+.kwall { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
+.kpiece { transition: transform .12s ease-out; cursor: grab; }
+.kpiece rect { stroke: rgba(0, 0, 0, .35); stroke-width: .4; }
+
+/* 블록 기울이기 */
+.tcell { fill: #fbf8f1; stroke: var(--line); stroke-width: .3; }
+.twall { fill: #5b5a55; stroke: #5b5a55; stroke-width: .3; }
+.ttarget { fill: rgba(255, 255, 255, .6); stroke-width: .9; stroke-dasharray: 1.4 .8; }
+.tblock { transition: transform .16s ease-out; pointer-events: none; }
+.tblock rect { stroke: rgba(0, 0, 0, .3); stroke-width: .4; }
+.tdot { fill: rgba(255, 255, 255, .0); }
+.tblock.home .tdot { fill: #fff; }
+
+/* 배관 돌리기 */
+.pcell { fill: #f6f2e8; stroke: var(--line); stroke-width: .3; }
+.ptile { transition: transform .15s ease-out; pointer-events: none; }
+.pipe { stroke: #9a958a; stroke-width: 2.2; stroke-linecap: butt; fill: none; }
+.pjoint { fill: #9a958a; }
+.pjoint.end { fill: #fff; stroke: #9a958a; stroke-width: .8; }
+.ptile.lit .pipe { stroke: #2e86ab; }
+.ptile.lit .pjoint:not(.end) { fill: #2e86ab; }
+.ptile.lit .pjoint.end { stroke: #2e86ab; fill: #d9eef7; }
+.ptile.done .pipe { stroke: #3c9d5d; }
+.ptile.done .pjoint:not(.end) { fill: #3c9d5d; }
+.psrc { fill: #2e86ab; stroke: #fff; stroke-width: .7; pointer-events: none; }
+
+/* 둘레 덩어리 세기 */
+.tpcell { fill: #fff; stroke: var(--line); stroke-width: .35; }
+.tpcell.on { fill: #3a3a37; stroke: #3a3a37; }
+.tpcell.on.err { fill: var(--bad); }
+.tpdot { fill: #8a877e; pointer-events: none; }
+.tpclue { font-size: 5.4px; font-weight: 800; fill: var(--ink); }
+.tpclue.small { font-size: 4px; }
+.tpclue.err { fill: var(--bad); }
+
+/* 네 칸 조각 칠하기 */
+.lcell { fill: #fff; stroke: var(--line); stroke-width: .35; }
+.lcell.on { fill: #55534d; }
+.lcell.err { fill: var(--bad); }
+.lletter { font-size: 4px; font-weight: 800; fill: rgba(255, 255, 255, .85); }

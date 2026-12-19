@@ -274,7 +274,7 @@ function pairs(C, at) {
     add('체스: 키보드 커서 / 어두운 칸', v('--accent'), css('.ccell', 'fill'), 'fine');
     add('체스: 고른 말 단추', hex('#fff'), ink, 'text', 16.8, 700);
   }
-  // 셈 길 나누기: 6×6 판이 375px 화면(판 폭 343px)에서 단위 하나가 5.5px. 숫자·기호는 반투명(80%) 길 선 위에도 놓인다
+  // 셈 길 찾기: 6×6 판이 375px 화면(판 폭 343px)에서 단위 하나가 5.5px. 숫자·기호는 반투명(80%) 길 선 위에도 놓인다
   if (has('.ssign', 'fill')) {
     const u = 343 / 62, sg = css('.ssign', 'fill'), alpha = (t, a) => [...hex(t).slice(0, 3), a];
     add('셈 길: 숫자 / 칸', ink, W, 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);

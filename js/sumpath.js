@@ -1,21 +1,28 @@
-// 셈 길 나누기
-// 문제: { n, cells: ['3', '+', '×', ...] (길이 n*n, 숫자 1~9 또는 '+'·'×'), targets: [오름차순 목표 수] }
-// 판 전체를 숫자·기호·숫자·…·숫자로 번갈아 이어지는 길로 남김없이 나눈다. 길마다 계산한 값(곱셈 먼저)이 목표 수와 하나씩 맞아야 한다.
-// 덧셈과 곱셈만 쓰고 곱셈을 먼저 하므로 길을 어느 쪽에서 읽어도 값이 같다
+// 셈 길 찾기
+// 문제: { n, cells: ['3', '+', '−', '×', ...] (길이 n*n, 바둑판 무늬로 숫자 1~9와 기호), targets: [오름차순 목표 수], maxLen }
+// 목표 수마다 숫자·기호·숫자·…·숫자로 이어지는 길을 하나씩 긋는다. 길끼리 겹치면 안 되고, 남는 칸이 있어도 된다.
+// 곱셈을 먼저 하고 덧셈·뺄셈은 읽는 차례대로. 뺄셈이 있으면 읽는 방향에 따라 값이 달라지므로 어느 끝에서 읽어도 맞게 친다
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
   const PZ = G.PZ;
 
-  const isNum = (v) => v !== '+' && v !== '×';
-  // 곱셈 먼저: 덧셈으로 나뉜 곱들의 합
+  const SIGNS = ['+', '−', '×'];
+  const isNum = (v) => !SIGNS.includes(v);
+  // 곱셈 먼저, 덧셈·뺄셈은 읽는 차례대로
   function valueOf(cells, path) {
-    let sum = 0, prod = +cells[path[0]];
+    let sum = 0, sgn = 1, prod = +cells[path[0]];
     for (let i = 1; i < path.length; i += 2) {
-      const d = +cells[path[i + 1]];
-      if (cells[path[i]] === '+') { sum += prod; prod = d; } else prod *= d;
+      const op = cells[path[i]], d = +cells[path[i + 1]];
+      if (op === '×') prod *= d;
+      else { sum += sgn * prod; sgn = op === '+' ? 1 : -1; prod = d; }
     }
-    return sum + prod;
+    return sum + sgn * prod;
   }
+  // 길은 어느 끝에서 읽어도 된다: 두 방향의 값
+  const readings = (cells, path) => {
+    const a = valueOf(cells, path), b = valueOf(cells, path.toReversed());
+    return a === b ? [a] : [a, b];
+  };
   const neighbours = (n) => PZ.neighbours(n, n);
 
   // 길이 맞는 모양인지: 숫자로 시작·끝, 숫자와 기호가 번갈아, 세 칸 이상, 가로·세로로 붙어 있음
@@ -29,20 +36,15 @@
     return true;
   }
 
-  // 답 세기 (정확 덮기). 목표 수가 되는 길을 모두 모아 두고, 덮을 길이 가장 적은 빈칸부터 고른다
-  function solveCount(p, limit = 2, budget = 5e6) {
-    const { n, cells, targets } = p, N = n * n, nb = neighbours(n);
-    const top = Math.max(...targets), want = new Set(targets), maxLen = p.maxLen || 9;
-    const cands = [];
-    const byCell = PZ.range(N).map(() => []);
-    const path = [], used = new Uint8Array(N);
-    const walk = (c, sum, prod) => {
-      const v = sum + prod;
-      if (v > top) return; // 값은 길이 길어질수록 줄지 않는다
-      if (path.length >= 3 && c > path[0] && want.has(v)) { // 같은 길을 두 번 세지 않게 (끝 번호가 큰 쪽에서만)
-        const k = cands.length;
-        cands.push({ cells: path.slice(), v });
-        for (const x of path) byCell[x].push(k);
+  // 목표 수가 되는 길(어느 방향으로든)을 모두 모은다. 같은 길을 두 번 세지 않게 끝 번호가 큰 쪽에서만 센다
+  // want가 없으면 모든 길을 모은다 (생성기가 값마다 길이 몇 개인지 셀 때)
+  function candidates(p, want = new Set(p.targets)) {
+    const { n, cells } = p, N = n * n, nb = neighbours(n), maxLen = p.maxLen || 7;
+    const out = [], path = [], used = new Uint8Array(N);
+    const walk = (c) => {
+      if (path.length >= 3 && c > path[0]) {
+        const vs = want ? readings(cells, path).filter((v) => want.has(v)) : readings(cells, path);
+        if (vs.length) out.push({ cells: path.slice(), vs });
       }
       if (path.length + 2 > maxLen) return;
       for (const s of nb[c]) {
@@ -51,147 +53,102 @@
         for (const d of nb[s]) {
           if (used[d] || !isNum(cells[d])) continue;
           used[d] = 1; path.push(d);
-          if (cells[s] === '+') walk(d, sum + prod, +cells[d]); else walk(d, sum, prod * +cells[d]);
+          walk(d);
           path.pop(); used[d] = 0;
         }
         path.pop(); used[s] = 0;
       }
     };
-    for (let c = 0; c < N; c++) if (isNum(cells[c])) { used[c] = 1; path.push(c); walk(c, 0, +cells[c]); path.pop(); used[c] = 0; }
+    for (let c = 0; c < N; c++) if (isNum(cells[c])) { used[c] = 1; path.push(c); walk(c); path.pop(); used[c] = 0; }
+    return out;
+  }
 
-    const left = new Map();
-    for (const t of targets) left.set(t, (left.get(t) || 0) + 1);
-    const cover = new Uint8Array(N);
-    let count = 0, nodes = 0, free = N;
-    const fits = (k) => left.get(cands[k].v) > 0 && cands[k].cells.every((x) => !cover[x]);
-    const rec = () => {
+  // 답 세기: 목표 수마다 겹치지 않는 길 하나씩. 맞는 길이 적은 목표부터 고른다.
+  // 같은 목표 수가 여럿이면 길 번호가 커지는 차례로만 골라 같은 답을 두 번 세지 않는다
+  function solveCount(p, limit = 2, budget = 5e6) {
+    const cands = candidates(p), N = p.n * p.n;
+    const opts = (t) => cands.map((x, k) => (x.vs.includes(t) ? k : -1)).filter((k) => k >= 0);
+    const order = [...p.targets].map((t) => ({ t, o: opts(t) })).sort((a, b) => a.o.length - b.o.length || a.t - b.t);
+    const used = new Uint8Array(N), pick = [];
+    let count = 0, nodes = 0;
+    const rec = (i) => {
       if (++nodes > budget) return true;
-      if (!free) { count++; return count >= limit; }
-      let best = null;
-      for (let c = 0; c < N; c++) {
-        if (cover[c]) continue;
-        const opts = byCell[c].filter(fits);
-        if (!opts.length) return false;
-        if (!best || opts.length < best.length) { best = opts; if (opts.length === 1) break; }
-      }
-      for (const k of best) {
-        const { cells: cs, v } = cands[k];
-        for (const x of cs) cover[x] = 1;
-        free -= cs.length; left.set(v, left.get(v) - 1);
-        const stop = rec();
-        for (const x of cs) cover[x] = 0;
-        free += cs.length; left.set(v, left.get(v) + 1);
+      if (i === order.length) { count++; return count >= limit; }
+      const { t, o } = order[i];
+      const prev = i && order[i - 1].t === t ? pick[i - 1] : -1;
+      for (const k of o) {
+        if (k <= prev) continue;
+        const cs = cands[k].cells;
+        if (cs.some((x) => used[x])) continue;
+        for (const x of cs) used[x] = 1;
+        pick[i] = k;
+        const stop = rec(i + 1);
+        for (const x of cs) used[x] = 0;
         if (stop) return true;
       }
       return false;
     };
-    rec();
+    rec(0);
     return nodes > budget ? -1 : count;
   }
 
+  // 숫자와 기호는 바둑판 무늬로 놓는다 (이웃 칸이 늘 숫자↔기호라 어떤 길이든 번갈아 이어진다)
   const DIFF = {
-    easy: { n: 4, lens: [3, 5], top: 30 },
-    normal: { n: 5, lens: [3, 5, 7], top: 45 },
-    hard: { n: 6, lens: [3, 5, 7], top: 60 },
+    easy: { n: 4, k: 3, lens: [3, 5], top: 30, rare: false },
+    normal: { n: 5, k: 4, lens: [3, 5, 7], top: 50, rare: true },
+    hard: { n: 6, k: 5, lens: [5, 7], top: 80, rare: true },
   };
 
-  // 판을 길이가 홀수인 길로 나눈다. 남은 빈칸 덩어리가 1·2·4칸이면 (홀수 길이 3·5·7…로 못 채우므로) 되돌린다
-  function partition(n, lens, r) {
-    const N = n * n, nb = neighbours(n), own = new Int16Array(N).fill(-1), paths = [];
-    const okRest = () => {
-      const seen = new Uint8Array(N);
-      for (let s = 0; s < N; s++) {
-        if (own[s] >= 0 || seen[s]) continue;
-        let size = 0;
-        const st = [s];
-        seen[s] = 1;
-        while (st.length) { const c = st.pop(); size++; for (const d of nb[c]) if (own[d] < 0 && !seen[d]) { seen[d] = 1; st.push(d); } }
-        if (size === 1 || size === 2 || size === 4) return false;
-      }
-      return true;
-    };
-    let tries = 0;
-    const rec = () => {
-      if (++tries > 4000) return false;
-      const f = own.indexOf(-1);
-      if (f < 0) return true;
-      for (const L of PZ.shuffle(r, lens.slice())) {
-        const path = [f];
-        own[f] = paths.length;
-        const grow = () => {
-          if (path.length === L) {
-            if (!okRest()) return false;
-            paths.push(path.slice());
-            if (rec()) return true;
-            paths.pop();
-            return false;
-          }
-          for (const d of PZ.shuffle(r, nb[path[path.length - 1]].slice())) {
-            if (own[d] >= 0) continue;
-            own[d] = paths.length; path.push(d);
-            if (grow()) return true;
-            path.pop(); own[d] = -1;
-            if (tries > 4000) return false;
-          }
-          return false;
-        };
-        if (grow()) return true;
-        own[f] = -1;
-      }
-      return false;
-    };
-    return rec() ? paths : null;
-  }
-
   function generate(diff, r) {
-    const { n, lens, top } = DIFF[diff];
+    const { n, k, lens, top, rare } = DIFF[diff], N = n * n;
     for (;;) {
-      const paths = partition(n, lens, r);
-      if (!paths) continue;
-      // 같은 나누기에 수를 몇 번 다시 넣어 본다
-      for (let t = 0; t < 12; t++) {
-        const cells = new Array(n * n);
-        let ok = true;
-        const targets = [];
-        for (const path of paths) {
-          let v;
-          for (let a = 0; a < 20; a++) {
-            path.forEach((c, i) => { cells[c] = i % 2 ? (PZ.randInt(r, 10) < 4 ? '×' : '+') : String(1 + PZ.randInt(r, 9)); });
-            v = valueOf(cells, path);
-            if (v <= top) break;
-          }
-          if (v > top) { ok = false; break; }
-          targets.push(v);
-        }
-        if (!ok) continue;
-        targets.sort((a, b) => a - b);
-        const p = { n, cells, targets, maxLen: Math.max(...lens) };
-        if (solveCount(p, 2, 2e5) === 1) return p;
+      const cells = PZ.range(N).map((c) => (((c / n) | 0) + (c % n)) % 2 === 0
+        ? String(1 + PZ.randInt(r, 9))
+        : SIGNS[[0, 0, 0, 1, 1, 1, 2, 2, 2, 2][PZ.randInt(r, 10)]]);
+      // 값마다 그 값이 되는 길이 몇 개인지. 어려울수록 드문 값부터 목표로 삼는다 (맞는 길이 적어 찾기 어렵다)
+      const all = candidates({ n, cells, maxLen: Math.max(...lens) }, null), ways = new Map();
+      for (const x of all) for (const v of x.vs) ways.set(v, (ways.get(v) || 0) + 1);
+      const pool = PZ.shuffle(r, all.filter((x) => lens.includes(x.cells.length)).map((x) => ({ cells: x.cells, vs: x.vs.filter((v) => v >= 1 && v <= top) })).filter((x) => x.vs.length));
+      if (rare) pool.sort((a, b) => Math.min(...a.vs.map((v) => ways.get(v))) - Math.min(...b.vs.map((v) => ways.get(v))));
+      // 겹치지 않는 길 k개를 골라 그 값을 목표 수로 삼는다. 고른 길이 곧 답이므로 늘 풀 수 있다
+      const used = new Uint8Array(N), targets = [];
+      for (const x of pool) {
+        if (targets.length === k) break;
+        if (x.cells.some((c) => used[c]) || x.vs.some((v) => targets.includes(v))) continue;
+        for (const c of x.cells) used[c] = 1;
+        targets.push(rare ? x.vs.reduce((a, b) => (ways.get(b) < ways.get(a) ? b : a)) : x.vs[PZ.randInt(r, x.vs.length)]);
       }
+      if (targets.length < k) continue;
+      return { n, cells, targets: targets.sort((a, b) => a - b), maxLen: Math.max(...lens) };
     }
   }
 
-  // 규칙 검사. paths: 칸 번호 배열들 (그리다 만 길 포함)
+  // 규칙 검사. paths: 칸 번호 배열들 (그리다 만 길 포함).
+  // 다 그린 길마다 맞는 목표 수(두 방향 중 하나)를 하나씩 짝지어 준다 (이분 짝짓기)
   function evaluate(p, paths) {
-    const left = new Map();
-    for (const t of p.targets) left.set(t, (left.get(t) || 0) + 1);
-    const covered = new Set();
-    const info = paths.map((pt) => {
-      for (const c of pt) covered.add(c);
-      if (!wellFormed(p, pt)) return { v: null, ok: false, open: true };
-      const v = valueOf(p.cells, pt);
-      const ok = left.get(v) > 0;
-      if (ok) left.set(v, left.get(v) - 1);
-      return { v, ok, open: false };
+    const T = p.targets, owner = new Array(T.length).fill(-1);
+    const info = paths.map((pt) => (wellFormed(p, pt) ? { vs: readings(p.cells, pt), open: false } : { vs: [], open: true }));
+    const tryMatch = (k, seen) => {
+      for (let j = 0; j < T.length; j++) {
+        if (seen[j] || !info[k].vs.includes(T[j])) continue;
+        seen[j] = 1;
+        if (owner[j] < 0 || tryMatch(owner[j], seen)) { owner[j] = k; return true; }
+      }
+      return false;
+    };
+    info.forEach((x, k) => { if (!x.open) tryMatch(k, []); });
+    info.forEach((x, k) => {
+      const j = owner.indexOf(k);
+      x.ok = j >= 0;
+      // 보여 줄 값: 맞춘 목표 수, 아니면 첫 읽기
+      x.v = x.ok ? T[j] : x.open ? null : x.vs[0];
     });
     const hit = new Map(); // 맞춘 목표 수: 값 → 개수
-    for (const t of p.targets) hit.set(t, (hit.get(t) || 0) + 1);
-    for (const [t, k] of left) hit.set(t, hit.get(t) - k);
-    const empty = p.n * p.n - covered.size;
+    owner.forEach((k, j) => { if (k >= 0) hit.set(T[j], (hit.get(T[j]) || 0) + 1); });
     const bad = info.filter((x) => !x.open && !x.ok).length;
     const open = info.filter((x) => x.open).length;
-    const unused = [...left.values()].reduce((s, k) => s + k, 0);
-    return { info, hit, empty, bad, open, unused, done: !empty && !bad && !open && !unused };
+    const unused = owner.filter((k) => k < 0).length;
+    return { info, hit, bad, open, unused, done: !bad && !open && !unused };
   }
 
   function mount(root, p, api) {
@@ -292,7 +249,7 @@
     PZ.stepPad(board, api.pad, '잇기');
     const list = PZ.el('ul', { class: 'stargets', 'aria-label': '목표 수' }, api.pad);
     board.describe = (at) => {
-      const c = cellNo(at), k = ownerOf(c), sign = { '+': '더하기', '×': '곱하기' }[cells[c]];
+      const c = cellNo(at), k = ownerOf(c), sign = { '+': '더하기', '−': '빼기', '×': '곱하기' }[cells[c]];
       let s = sign || `숫자 ${cells[c]}`;
       if (k >= 0) {
         const x = evaluate(p, paths).info[k];
@@ -343,8 +300,8 @@
       check: () => {
         const ev = evaluate(p, paths);
         return {
-          done: ev.done, errors: ev.bad, empty: ev.empty, unit: '빈칸',
-          note: ev.open ? `그리다 만 길 ${ev.open}개 (숫자로 끝나야 합니다)` : !ev.empty && !ev.bad && ev.unused ? `안 쓴 목표 수 ${ev.unused}개` : undefined,
+          done: ev.done, errors: ev.bad, empty: ev.unused, unit: '목표 수',
+          note: ev.open ? `그리다 만 길 ${ev.open}개 (숫자로 끝나야 합니다)` : undefined,
         };
       },
     };
@@ -352,10 +309,11 @@
 
   PZ.register({
     id: 'sumpath',
-    title: '셈 길 나누기',
-    rules: '판 전체를 <b>숫자와 기호가 번갈아</b> 이어지는 길로 <b>남김없이</b> 나누어, 길마다 계산한 값이 아래 <b>목표 수와 하나씩</b> 맞게 하십시오. 길은 숫자에서 시작해 숫자로 끝나고 가로·세로로만 이어집니다. <b>곱셈(×)을 덧셈(+)보다 먼저</b> 계산합니다.',
-    howto: '숫자 칸에서 끌어 길을 그립니다. 다 그린 길의 값은 끝 칸 위에 작게 보이고, 맞는 목표 수가 없으면 점선과 밑줄로 보입니다. 맞춘 목표 수에는 ✓가 붙습니다. 그은 길의 칸을 누르면 그 뒤를 지우고 이어 그릴 수 있고, 길의 첫 칸을 누르면 길이 지워집니다. 끌기 어려우면 칸을 누른 뒤 아래 화살표 단추로 한 칸씩 이어도 됩니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Shift를 누른 채 화살표를 누르면 길을 그립니다. Space나 Enter는 그 칸을 누른 것과 같습니다.',
+    title: '셈 길 찾기',
+    rules: '아래 <b>목표 수마다</b> 그 값이 되는 길을 하나씩, <b>서로 겹치지 않게</b> 그으십시오. 길은 숫자에서 시작해 기호와 숫자를 번갈아 지나 숫자로 끝나고, 가로·세로로만 이어집니다. <b>곱셈(×)을 먼저</b> 하고 덧셈(+)·뺄셈(−)은 읽는 차례대로 계산하며, 길은 <b>어느 끝에서 읽어도</b> 됩니다. 쓰지 않는 칸이 남아도 괜찮습니다.',
+    howto: '숫자 칸에서 끌어 길을 그립니다. 다 그린 길의 값(목표 수와 맞으면 맞는 쪽으로 읽은 값)은 끝 칸 위에 작게 보이고, 맞는 목표 수가 없으면 점선과 밑줄로 보입니다. 맞춘 목표 수에는 ✓가 붙습니다. 그은 길의 칸을 누르면 그 뒤를 지우고 이어 그릴 수 있고, 길의 첫 칸을 누르면 길이 지워집니다. 끌기 어려우면 칸을 누른 뒤 아래 화살표 단추로 한 칸씩 이어도 됩니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Shift를 누른 채 화살표를 누르면 길을 그립니다. Space나 Enter는 그 칸을 누른 것과 같습니다.',
     diffs: { easy: '4×4', normal: '5×5', hard: '6×6' },
+    unique: false, // 남는 칸이 있어도 되므로 답이 여럿일 수 있다. 맞음 판단은 규칙으로만 한다
     generate, solveCount, evaluate, mount,
   });
 })();

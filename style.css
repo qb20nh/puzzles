@@ -330,7 +330,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .tkey[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .tkey:disabled { opacity: .45; cursor: default; }
 
-/* 셈 길 나누기 */
+/* 셈 길 찾기 */
 .ssign { fill: #ece8de; }
 /* 숫자·기호는 흰 테두리를 둘러 길 선 위에서도 흰 바탕 위 글자처럼 읽힌다 */
 .snum, .ssym { paint-order: stroke; stroke: #fff; stroke-width: 1.4px; stroke-linejoin: round; }

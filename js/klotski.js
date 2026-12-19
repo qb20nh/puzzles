@@ -97,9 +97,11 @@
   };
   const RANGE = { easy: [8, 16], normal: [22, 40], hard: [45, 999] };
 
-  function randomLayout(w, h, set, r) {
+  // taken: 미리 막아 둘 칸 번호들
+  function randomLayout(w, h, set, r, taken = []) {
     for (let tries = 0; tries < 200; tries++) {
       const occ = new Uint8Array(w * h), pieces = [];
+      for (const k of taken) occ[k] = 1;
       const order = [];
       for (const t of ['B', 'V', 'H', 'S']) for (let k = 0; k < (set[t] || 0); k++) order.push(t);
       let ok = true;
@@ -121,10 +123,42 @@
     return null;
   }
 
-  // 무작위 배치에서 갈 수 있는 모든 상태를 펼치고, 목표에서 거꾸로 잰 거리가 난이도에 맞는 상태를 시작으로 고른다
+  // 쉬움·보통: 큰 블록을 출구에 둔 배치에서 hi수 안쪽만 펼쳐 거리가 맞을 만한 상태를 고르고, 앞으로 너비 우선으로
+  // 참 최소 수를 다시 잰다 (다른 목표 상태가 더 가까울 수 있으므로). 갈 수 있는 상태 전체(수십만)를 펼치지 않는다
+  function nearGoal(w, h, goal, set, lo, hi, r) {
+    const rest = { ...set, B: 0 }, occ = [];
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) occ.push((goal[0] + y) * w + goal[1] + x);
+    const pieces = randomLayout(w, h, rest, r, occ);
+    if (!pieces) return null;
+    pieces.push({ t: 'B', r: goal[0], c: goal[1] });
+    const step = makeStepper(w, h), start = keyOf(pieces, w, h);
+    const dist = new Map([[start, 0]]);
+    let frontier = [start];
+    for (let d = 1; d <= hi && frontier.length; d++) {
+      const next = [];
+      for (const k of frontier) step(k, (n) => { if (!dist.has(n)) { dist.set(n, d); next.push(n); } });
+      frontier = next;
+    }
+    const cands = [...dist].filter(([k, d]) => d >= lo && !atGoal(k, w, goal));
+    for (let t = 0; t < 6 && cands.length; t++) {
+      const [k] = cands.splice(PZ.randInt(r, cands.length), 1)[0];
+      const p = { w, h, goal, pieces: piecesOf(k, w, h) };
+      const m = minMoves(p);
+      if (m >= lo && m <= hi) return { ...p, min: m };
+    }
+    return null;
+  }
+
+  // 어려움: 무작위 배치에서 갈 수 있는 모든 상태를 펼치고, 목표에서 거꾸로 잰 거리가 가장 먼 상태를 시작으로 고른다
   function generate(diff, r) {
     const w = 4, h = 5, goal = [3, 1];
     const [lo, hi] = RANGE[diff];
+    if (diff !== 'hard') {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const p = nearGoal(w, h, goal, SETS[diff][PZ.randInt(r, SETS[diff].length)], lo, hi, r);
+        if (p) return p;
+      }
+    }
     let best = null;
     for (let attempt = 0; attempt < 60; attempt++) {
       const set = SETS[diff][PZ.randInt(r, SETS[diff].length)];

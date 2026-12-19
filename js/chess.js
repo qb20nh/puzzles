@@ -21,27 +21,31 @@
   const WALL = '#';
 
   // cells: 길이 n*n, '' 빈칸, '#' 벽, 그 밖은 말 종류. 밝은 칸이면 1
+  // k칸에 놓인 t 말 하나가 밝히는 칸마다 mark(칸 번호)를 부른다 (자기 칸 포함)
+  function reach(n, cells, k, t, mark) {
+    mark(k);
+    const r = (k / n) | 0, c = k % n, kind = KINDS[t];
+    if (kind.jump) {
+      for (const [dr, dc] of kind.jump) {
+        const y = r + dr, x = c + dc;
+        if (y >= 0 && y < n && x >= 0 && x < n && cells[y * n + x] !== WALL) mark(y * n + x);
+      }
+    } else {
+      for (const [dr, dc] of kind.slide)
+        for (let y = r + dr, x = c + dc; y >= 0 && y < n && x >= 0 && x < n; y += dr, x += dc) {
+          const v = cells[y * n + x];
+          if (v === WALL) break;
+          mark(y * n + x);
+          if (v) break; // 다른 말에 막힌다 (그 말이 있는 칸까지는 밝다)
+        }
+    }
+  }
+
   function lights(n, cells) {
-    const lit = new Uint8Array(n * n);
+    const lit = new Uint8Array(n * n), mark = (j) => { lit[j] = 1; };
     for (let k = 0; k < n * n; k++) {
       const t = cells[k];
-      if (!t || t === WALL) continue;
-      lit[k] = 1;
-      const r = (k / n) | 0, c = k % n, kind = KINDS[t];
-      if (kind.jump) {
-        for (const [dr, dc] of kind.jump) {
-          const y = r + dr, x = c + dc;
-          if (y >= 0 && y < n && x >= 0 && x < n && cells[y * n + x] !== WALL) lit[y * n + x] = 1;
-        }
-      } else {
-        for (const [dr, dc] of kind.slide)
-          for (let y = r + dr, x = c + dc; y >= 0 && y < n && x >= 0 && x < n; y += dr, x += dc) {
-            const v = cells[y * n + x];
-            if (v === WALL) break;
-            lit[y * n + x] = 1;
-            if (v) break; // 다른 말에 막힌다 (그 말이 있는 칸까지는 밝다)
-          }
-      }
+      if (t && t !== WALL) reach(n, cells, k, t, mark);
     }
     return lit;
   }
@@ -88,7 +92,8 @@
       // 어두운 칸 하나를 고른다 (밝힐 수 있는 놓기가 가장 적은 칸)
       let best = null;
       if (dark) {
-        // 놓을 수 있는 (종류, 자리)마다 한 번만 밝혀 보고, 어두운 칸마다 그 칸을 밝히는 놓기를 모은다
+        // 놓을 수 있는 (종류, 자리)마다, 어두운 칸 가운데 그 말이 밝히는 칸에 그 놓기를 모은다.
+        // 새 말은 다른 말의 줄을 막을 뿐이므로, 어두운 칸이 밝아지는 것은 새 말이 직접 밝힐 때뿐이다
         const opts = new Map();
         for (let k = 0; k < N; k++) if (!lit[k] && cells[k] !== WALL) opts.set(k, []);
         for (const t of ORDER) {
@@ -96,9 +101,8 @@
           for (let s = 0; s < N; s++) {
             if (cells[s]) continue;
             cells[s] = t;
-            const l2 = lights(n, cells);
+            reach(n, cells, s, t, (j) => { const o = opts.get(j); if (o) o.push([t, s]); });
             cells[s] = '';
-            for (const [k, o] of opts) if (l2[k]) o.push([t, s]);
           }
         }
         for (const o of opts.values()) {

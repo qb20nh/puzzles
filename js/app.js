@@ -185,12 +185,15 @@
     const s = Math.floor(ms / 1000);
     return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`;
   };
-  function tick() { if (!finished) $('ptime').textContent = fmt(Date.now() - started); }
+  // 시간을 숨겼거나 탭이 안 보이면 글자를 바꾸지 않는다 (다시 보일 때 바로 맞춘다)
+  function tick() { if (!finished && !document.hidden && !$('pstatus').classList.contains('notime')) $('ptime').textContent = fmt(Date.now() - started); }
+  document.addEventListener('visibilitychange', tick);
   // 걸린 시간은 알려 주기만 한다 (제한 시간 없음). 매초 바뀌는 글자가 거슬리면 숨길 수 있다 (KWCAG 6.2.2 정지 기능)
   const timeHidden = () => localStorage.getItem('pz-time-hidden') === '1';
   function showTimePref() {
     const off = timeHidden();
     $('pstatus').classList.toggle('notime', off);
+    tick();
   }
   $('btime').addEventListener('click', () => {
     try { localStorage.setItem('pz-time-hidden', timeHidden() ? '0' : '1'); } catch (e) { /* 저장 못 해도 이번에는 바꾼다 */ }

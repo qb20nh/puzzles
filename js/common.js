@@ -177,7 +177,8 @@
   PZ.el = (tag, attrs, parent, text) => {
     const svgTags = PZ.svgTags;
     const e = svgTags.has(tag) ? document.createElementNS(NS, tag) : document.createElement(tag);
-    if (attrs) for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+    // style은 속성 문자열 대신 CSSOM으로 넣는다 (style-src 'self' 보안 정책에서도 동작)
+    if (attrs) for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) { if (k === 'style') e.style.cssText = attrs[k]; else e.setAttribute(k, attrs[k]); }
     if (text !== undefined) e.textContent = text;
     if (parent) parent.appendChild(e);
     return e;

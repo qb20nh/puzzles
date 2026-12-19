@@ -2,7 +2,11 @@
 // 받는 것: { preload: [주소] } (미리 받기) 또는 { job, id, mode, seed, scripts } / 보내는 것: { job, puzzle } 또는 { job, error }
 // scripts는 처음 보는 것만 받는다. 화면이 이미 받은 파일이라 보통 캐시에서 바로 나온다
 const loaded = new Set();
+// 이 사이트의 js/ 폴더 파일만 받는다 (메시지로 온 주소를 그대로 믿지 않는다)
+const base = new URL('./', self.location.href).href;
+const allowed = (s) => typeof s === 'string' && s.startsWith(base) && /^[\w-]+\.js$/.test(s.slice(base.length));
 const need = (scripts) => {
+  if (!Array.isArray(scripts) || !scripts.every(allowed)) throw new Error('허락하지 않은 스크립트 주소');
   const todo = scripts.filter((s) => !loaded.has(s));
   if (todo.length) { importScripts(...todo); todo.forEach((s) => loaded.add(s)); }
 };

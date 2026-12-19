@@ -13,6 +13,9 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('message', (e) => {
   const list = e.data && e.data.precache;
   if (!Array.isArray(list)) return;
+  // 이 사이트 안의 js 파일만 받는다 (메시지로 온 주소를 그대로 믿지 않는다)
+  const scope = self.registration.scope;
+  if (!list.every((f) => typeof f === 'string' && new URL(f, scope).href.startsWith(scope + 'js/'))) return;
   e.waitUntil(caches.open(CACHE).then(async (cache) => {
     for (const f of list) {
       const key = new URL(f, self.registration.scope).href;

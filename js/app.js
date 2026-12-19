@@ -2,6 +2,17 @@
 (function () {
   const PZ = window.PZ;
   const $ = (id) => document.getElementById(id);
+  // 보안 정책(Trusted Types)이 스크립트 주소에 요구하는 규칙: 이 사이트의 js/ 파일과 sw.js만 허락한다
+  const base = new URL('./', location.href).href;
+  const checkURL = (u) => {
+    const href = new URL(u, base).href, rest = href.slice(base.length);
+    if (!href.startsWith(base) || !/^(js\/[\w-]+\.js|sw\.js)$/.test(rest)) throw new TypeError('허락하지 않은 스크립트 주소: ' + u);
+    return href;
+  };
+  const policy = window.trustedTypes && trustedTypes.createPolicy('pz', { createScriptURL: checkURL });
+  const scriptURL = (u) => (policy ? policy.createScriptURL(u) : checkURL(u));
+  const done = $('done');
+  const closeDone = () => { if (done.open) done.close(); };
   const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
   let ctrl = null, cur = null, started = 0, timer = 0, finished = false, solvedOnce = false, rulesFor = null;
   // 새 버전 파일을 받았으면, 목록에 있거나 아직 손대지 않은 문제일 때 다시 읽는다 (푸는 중이면 목록으로 갈 때)
@@ -52,16 +63,27 @@
     rulesOpen(p.id);
     if ($('prules').dataset.id === p.id) return;
     $('prules').dataset.id = p.id;
-    $('prules').innerHTML = p.rules;
+    richText($('prules'), p.rules);
     $('phowto').textContent = p.howto;
+  }
+  // 규칙 글에 쓰는 굵은 글씨(<b>)와 줄바꿈(<br>)만 요소로 만든다 (innerHTML을 쓰지 않는다)
+  function richText(el, str) {
+    el.textContent = '';
+    let bold = false;
+    for (const part of str.split(/(<\/?b>|<br>)/)) {
+      if (part === '<b>') bold = true;
+      else if (part === '</b>') bold = false;
+      else if (part === '<br>') el.append(document.createElement('br'));
+      else if (part) el.append(bold ? PZ.el('b', null, null, part) : part);
+    }
   }
   const applyUpdate = () => { if (updateReady && (!cur || !touched)) location.reload(); };
 
   // ---------- 메뉴 ----------
   const cards = $('cards');
   for (const p of PZ.catalog) {
-    const a = PZ.el('a', { class: 'card', href: '#' + p.id + '/normal' }, cards);
-    PZ.el('span', { class: 'cardtitle' }, a, p.title);
+    const a = PZ.el('a', { class: 'card', href: '#' + p.id + '/normal' }, PZ.el('li', null, cards));
+    PZ.el('h2', { class: 'cardtitle' }, a, p.title);
     PZ.el('span', { class: 'cardsub' }, a, p.sub);
     // 누르기 시작하거나 마우스를 올리면 퍼즐 스크립트를 미리 받기 시작한다 (느린 네트워크에서 손을 떼는 사이에 받는다)
     const warm = () => loadPuzzle(p).catch(() => {});
@@ -81,7 +103,7 @@
     if (!loading.has(f))
       loading.set(f, new Promise((resolve, reject) => {
         const el = document.createElement('script');
-        el.src = 'js/' + f;
+        el.src = scriptURL('js/' + f);
         el.onload = resolve;
         el.onerror = () => { loading.delete(f); el.remove(); reject(new Error(f)); }; // 다음에 다시 시도할 수 있게
         document.head.appendChild(el);
@@ -96,7 +118,7 @@
   let worker = null, jobs = 0, pending = null, ready = null;
   function startWorker() {
     try {
-      worker = new Worker('js/worker.js');
+      worker = new Worker(scriptURL('js/worker.js'));
       worker.postMessage({ preload: [urlOf('common.js')] });
       worker.onmessage = ({ data }) => {
         if (!pending || data.job !== pending.job) return;
@@ -137,12 +159,16 @@
   }
 
   // ---------- 퍼즐 화면 ----------
+  // 잠깐 뜨는 알림: 맨 위 층(popover)에 띄우고 화면 읽기 프로그램에도 알린다
   function toast(text) {
+    if (done.open) return; // 완료 창이 열려 있으면 띄우지 않는다
     const t = $('toast');
-    t.textContent = text;
-    t.hidden = false;
+    $('toasttext').textContent = text;
+    if (!t.matches(':popover-open')) t.showPopover();
+    if (document.ariaNotify) document.ariaNotify(text);
+    else { const a = $('announce'); a.textContent = ''; requestAnimationFrame(() => (a.textContent = text)); }
     clearTimeout(toast.t);
-    toast.t = setTimeout(() => (t.hidden = true), 1800);
+    toast.t = setTimeout(() => { if (t.matches(':popover-open')) t.hidePopover(); }, 4000);
   }
   const fmt = (ms) => {
     const s = Math.floor(ms / 1000);
@@ -172,7 +198,7 @@
       const spent = fmt(Date.now() - started);
       $('ptime').textContent = spent;
       $('donetime').textContent = `걸린 시간 ${spent}`;
-      $('done').hidden = false;
+      if (!done.open) done.showModal();
       if (!solvedOnce) {
         solvedOnce = true;
         const k = 'pz-solved-' + cur.p.id;
@@ -199,7 +225,7 @@
     $('board').textContent = '';
     $('pad').textContent = '';
     $('msg').textContent = '';
-    $('done').hidden = true;
+    closeDone();
     finished = false;
     solvedOnce = false;
     $('ptitle').textContent = p.title;
@@ -219,15 +245,15 @@
     $('pinfo').textContent = label + ' · ' + $('pinfo').textContent;
   }
 
-  function chooser(p, active) {
+  function chooser(p, mode) {
     const box = $('choose');
     box.textContent = '';
-    const add = (key, text, href) => {
-      const a = PZ.el('a', { class: 'chip' + (active === key ? ' on' : ''), href }, box);
-      a.innerHTML = text;
-    };
     // 퍼즐 스크립트를 받기 전에는 크기 글자만 비워 같은 높이로 그려 둔다 (p.diffs가 아직 없음)
-    for (const d of ['easy', 'normal', 'hard']) add(d, `${DIFF_NAMES[d]}<small>${p.diffs ? p.diffs[d] : '&nbsp;'}</small>`, `#${p.id}/${d}/${newSeed()}`);
+    for (const d of ['easy', 'normal', 'hard']) {
+      const a = PZ.el('a', { class: 'chip' + (mode === d ? ' on' : ''), href: `#${p.id}/${d}/${newSeed()}` }, box, DIFF_NAMES[d]);
+      if (mode === d) a.setAttribute('aria-current', 'true');
+      PZ.el('small', null, a, p.diffs ? p.diffs[d] : '\u00a0');
+    }
   }
   const newSeed = () => Math.floor(Math.random() * 1e6);
 
@@ -242,7 +268,7 @@
       applyUpdate();
       $('menu').hidden = false;
       $('play').hidden = true;
-      $('done').hidden = true;
+      closeDone();
       document.title = '심심풀이 퍼즐';
       return;
     }
@@ -256,7 +282,7 @@
     $('ptitle').textContent = c.title;
     holdSpace(c, mode);
     $('msg').textContent = '';
-    $('done').hidden = true;
+    closeDone();
     // 시간 자리는 보이지 않게 남겨 둔다 (나중에 시간이 나타나며 상태 줄이 두 줄로 바뀌지 않게)
     $('ptime').textContent = '0분 00초';
     $('ptime').style.visibility = 'hidden';
@@ -306,11 +332,14 @@
     $('msg').textContent = '';
   });
   $('bnew').addEventListener('click', newPuzzle);
-  $('dnew').addEventListener('click', newPuzzle);
-  $('dclose').addEventListener('click', () => ($('done').hidden = true));
+  // 완료 창 단추는 <form method="dialog">로 닫힌다. '새 문제'면 값이 'new'
+  done.addEventListener('close', () => {
+    const v = done.returnValue;
+    done.returnValue = '';
+    if (v === 'new') newPuzzle();
+  });
   document.addEventListener('keydown', (e) => {
-    if (!ctrl || e.altKey || ((e.ctrlKey || e.metaKey) && e.key !== 'z')) return;
-    if (e.key === 'Escape') { $('done').hidden = true; return; }
+    if (!ctrl || done.open || e.altKey || ((e.ctrlKey || e.metaKey) && e.key !== 'z')) return;
     ctrl.key(e);
   });
   window.addEventListener('hashchange', route);
@@ -323,7 +352,7 @@
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.updated) { updateReady = true; applyUpdate(); } });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
+      navigator.serviceWorker.register(scriptURL('sw.js')).then(() => navigator.serviceWorker.ready).then((reg) => {
         // 빠른 연결이면 남은 퍼즐 파일도 조용히 받아 두어 어느 퍼즐이든 바로, 오프라인에서도 열리게 한다.
         // 데이터 절약 모드나 느린 연결에서는 받지 않는다
         if (!slowNet && reg.active) reg.active.postMessage({ precache: ['entry.js', ...PZ.catalog.map((c) => c.file)].map((f) => 'js/' + f) });

@@ -62,6 +62,12 @@ a { color: inherit; }
 
 .stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .boardwrap { width: 100%; display: flex; justify-content: center; }
+/* 문제를 만드는 동안: 옛 판은 흐리게, 처음이면 판 크기만큼 빈 자리 */
+.loading { opacity: .35; pointer-events: none; transition: opacity .2s; }
+.boardph { aspect-ratio: 1; border-radius: 6px; background: repeating-linear-gradient(135deg, rgba(0, 0, 0, .025) 0 10px, transparent 10px 20px); }
+.boardph.tall { aspect-ratio: .78; }
+.padph { width: 100%; }
+.choose { min-height: 2.6rem; }
 .board { width: min(100%, 560px, 68vh); height: auto; touch-action: none; user-select: none; -webkit-user-select: none; display: block; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }

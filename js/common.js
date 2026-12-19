@@ -362,6 +362,8 @@
     watchDpr();
     window.addEventListener('resize', fit);
     function stop() { mo.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); if (mq) mq.removeEventListener('change', onDpr); }
+    // 판이 이미 화면에 붙어 있으면 바로 크기를 맞춘다 (다음 장면까지 미루면 한 번 다른 크기로 그려졌다가 바뀐다)
+    if (svg.isConnected) fit();
     requestAnimationFrame(fit);
   };
 

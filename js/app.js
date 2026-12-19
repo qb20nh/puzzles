@@ -6,6 +6,55 @@
   let ctrl = null, cur = null, started = 0, timer = 0, finished = false, solvedOnce = false, rulesFor = null;
   // 새 버전 파일을 받았으면, 목록에 있거나 아직 손대지 않은 문제일 때 다시 읽는다 (푸는 중이면 목록으로 갈 때)
   let updateReady = false, touched = false;
+  // 문제를 만드는 동안 판·숫자판 자리를 비우지 않는다 (아래 단추가 튀거나 스크롤이 움직이지 않게).
+  // 퍼즐·난이도·화면 폭마다 실제로 그려진 높이를 기억해 두었다가 다음에 그만큼 자리를 잡아 둔다
+  let shownId = null;
+  const sizeKey = (id, mode) => `pz-h-${id}-${mode}-${Math.round(innerWidth / 20)}-${Math.round(innerHeight / 40)}`;
+  const PADDED = new Set(['klotski', 'tilt']); // 숫자 입력 퍼즐 말고도 아래 단추판이 있는 퍼즐
+  function holdSpace(c, mode) {
+    const board = $('board'), pad = $('pad');
+    if (shownId === c.id && board.firstChild) {
+      // 같은 퍼즐: 옛 판을 흐리게 둔 채 새 판을 기다린다
+      board.classList.add('loading');
+      pad.classList.add('loading');
+      return;
+    }
+    shownId = null;
+    board.textContent = '';
+    pad.textContent = '';
+    board.classList.remove('loading');
+    pad.classList.remove('loading');
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(sizeKey(c.id, mode))); } catch (e) { /* 없으면 짐작 */ }
+    const ph = PZ.el('div', { class: 'board boardph' + (c.id === 'klotski' ? ' tall' : c.id === 'nonogram' ? ' wide' : '') }, board);
+    if (saved && saved.b) ph.style.height = saved.b + 'px';
+    const padH = saved ? saved.p : c.entry || PADDED.has(c.id) ? 112 : 0;
+    pad.hidden = !padH;
+    if (padH) PZ.el('div', { class: 'padph', style: `height:${padH}px` }, pad);
+  }
+  function rememberSize(id, mode) {
+    requestAnimationFrame(() => {
+      if (shownId !== id) return;
+      const b = Math.round($('board').getBoundingClientRect().height), p = $('pad').hidden ? 0 : Math.round($('pad').getBoundingClientRect().height);
+      try { localStorage.setItem(sizeKey(id, mode), JSON.stringify({ b, p })); } catch (e) { /* 저장 못 해도 괜찮다 */ }
+    });
+  }
+  // 작은 화면에서는 한 번 본 퍼즐의 규칙을 접어 판이 먼저 보이게 한다.
+  // 열고 닫기는 퍼즐 스크립트 없이도 정할 수 있으므로 고르자마자 정한다 (나중에 접히며 판이 움직이지 않게)
+  function rulesOpen(id) {
+    if (rulesFor === id) return;
+    rulesFor = id;
+    const small = matchMedia('(max-width: 520px), (max-height: 560px)').matches, k = 'pz-rules-' + id;
+    $('rulesbox').open = !small || !localStorage.getItem(k);
+    localStorage.setItem(k, '1');
+  }
+  function setRules(p) {
+    rulesOpen(p.id);
+    if ($('prules').dataset.id === p.id) return;
+    $('prules').dataset.id = p.id;
+    $('prules').innerHTML = p.rules;
+    $('phowto').textContent = p.howto;
+  }
   const applyUpdate = () => { if (updateReady && (!cur || !touched)) location.reload(); };
 
   // ---------- 메뉴 ----------
@@ -142,7 +191,12 @@
     else m.textContent = `지금까지 틀린 곳은 없습니다. 남은 ${r.unit || '칸'} ${r.empty}.`;
   }
 
-  function show(p, puzzle, label) {
+  function show(p, puzzle, label, mode) {
+    // 판·숫자판을 비우고 새로 그리는 동안 그 자리 높이를 붙잡아 둔다. 판 크기를 재는 사이 문서가 잠깐
+    // 짧아지면 브라우저가 스크롤을 끌어올리고 되돌리지 않는다. 새 판이 자리 잡은 다음 장면에 놓는다
+    const stage = $('board').parentNode;
+    stage.style.minHeight = stage.getBoundingClientRect().height + 'px';
+    requestAnimationFrame(() => requestAnimationFrame(() => { stage.style.minHeight = ''; }));
     $('board').textContent = '';
     $('pad').textContent = '';
     $('msg').textContent = '';
@@ -150,21 +204,18 @@
     finished = false;
     solvedOnce = false;
     $('ptitle').textContent = p.title;
-    $('prules').innerHTML = p.rules;
-    $('phowto').textContent = p.howto;
-    // 작은 화면에서는 한 번 본 퍼즐의 규칙을 접어 판이 먼저 보이게 한다
-    if (rulesFor !== p.id) {
-      rulesFor = p.id;
-      const small = matchMedia('(max-width: 520px), (max-height: 560px)').matches, k = 'pz-rules-' + p.id;
-      $('rulesbox').open = !small || !localStorage.getItem(k);
-      localStorage.setItem(k, '1');
-    }
+    setRules(p);
     touched = false;
+    $('board').classList.remove('loading');
+    $('pad').classList.remove('loading');
     ctrl = p.mount($('board'), puzzle, { pad: $('pad'), changed, toast });
     $('pad').hidden = !$('pad').childElementCount;
+    shownId = p.id;
+    rememberSize(p.id, mode);
     started = Date.now();
     clearInterval(timer);
     timer = setInterval(tick, 1000);
+    $('ptime').style.visibility = '';
     tick();
     setInfo();
     $('pinfo').textContent = label + ' · ' + $('pinfo').textContent;
@@ -177,7 +228,8 @@
       const a = PZ.el('a', { class: 'chip' + (active === key ? ' on' : ''), href }, box);
       a.innerHTML = text;
     };
-    for (const d of ['easy', 'normal', 'hard']) add(d, `${DIFF_NAMES[d]}<small>${p.diffs[d]}</small>`, `#${p.id}/${d}/${newSeed()}`);
+    // 퍼즐 스크립트를 받기 전에는 크기 글자만 비워 같은 높이로 그려 둔다 (p.diffs가 아직 없음)
+    for (const d of ['easy', 'normal', 'hard']) add(d, `${DIFF_NAMES[d]}<small>${p.diffs ? p.diffs[d] : '&nbsp;'}</small>`, `#${p.id}/${d}/${newSeed()}`);
   }
   const newSeed = () => Math.floor(Math.random() * 1e6);
 
@@ -196,6 +248,7 @@
       document.title = '심심풀이 퍼즐';
       return;
     }
+    if ($('play').hidden) window.scrollTo(0, 0); // 목록에서 들어올 때는 맨 위부터
     $('menu').hidden = true;
     $('play').hidden = false;
     document.title = `${c.title} · 심심풀이 퍼즐`;
@@ -203,19 +256,20 @@
     const seed = +seedStr || newSeed();
     const me = (cur = { c, p: null, mode, seed, next: null });
     $('ptitle').textContent = c.title;
-    $('board').textContent = '';
-    $('pad').textContent = '';
-    $('pad').hidden = true;
+    holdSpace(c, mode);
     $('msg').textContent = '';
     $('done').hidden = true;
-    $('ptime').textContent = '';
-    if (rulesFor !== c.id) { $('prules').textContent = ''; $('phowto').textContent = ''; }
+    // 시간 자리는 보이지 않게 남겨 둔다 (나중에 시간이 나타나며 상태 줄이 두 줄로 바뀌지 않게)
+    $('ptime').textContent = '0분 00초';
+    $('ptime').style.visibility = 'hidden';
+    if ($('prules').dataset.id !== c.id) { $('prules').textContent = c.sub; $('prules').dataset.id = ''; $('phowto').textContent = ''; }
+    rulesOpen(c.id);
     const p0 = PZ.puzzles.find((x) => x.id === id);
     let slow = 0;
     if (!p0) {
-      $('choose').textContent = '';
-      $('pinfo').textContent = '퍼즐을 받는 중…';
-      slow = setTimeout(() => { if (cur === me && !me.p) $('pinfo').textContent = '퍼즐을 받는 중… (연결이 느립니다)'; }, 4000);
+      chooser(c, mode);
+      $('pinfo').textContent = `${seed}번 · 받는 중…`;
+      slow = setTimeout(() => { if (cur === me && !me.p) $('pinfo').textContent = `${seed}번 · 받는 중… (연결이 느립니다)`; }, 4000);
     }
     (p0 ? Promise.resolve(p0) : loadPuzzle(c)).then(
       (p) => {
@@ -223,10 +277,12 @@
         if (cur !== me) return;
         me.p = p;
         chooser(p, mode);
-        $('pinfo').textContent = '문제를 만드는 중…';
+        setRules(p); // 규칙은 판 위에 있으므로 문제를 만들기 전에 채워 둔다
+        // 다 만든 뒤와 같은 꼴로 써서 줄 수가 바뀌지 않게 한다
+        $('pinfo').textContent = `${seed}번 · 만드는 중…`;
         return generate(c, p, mode, seed).then((q) => {
           if (cur !== me) return;
-          show(p, q, `${DIFF_NAMES[mode]} ${p.diffs[mode]} · ${seed}번`);
+          show(p, q, `${seed}번`, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
           me.next = makeAhead(c, p, mode);
         });
       },

@@ -3,7 +3,8 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "typecheck": "tsc -p .",
+    "dev": "bun tests/serve.js 8093",
+    "typecheck": "bun --bun tsc -p .",
     "test": "bun tests/check.js 1",
     "contrast": "bun tests/contrast.js --quiet",
     "check": "bun run typecheck && bun run test && bun run contrast"

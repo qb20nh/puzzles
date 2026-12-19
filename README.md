@@ -46,8 +46,11 @@
 
 ## 실행
 
+모든 JS 도구는 [Bun](https://bun.sh)으로 돌립니다 (Node·npm 없이).
+
 ```
-bun tests/serve.js 8093
+bun install                   # 처음 한 번
+bun run dev                   # http://localhost:8093 (tests/serve.js)
 ```
 
 그다음 http://localhost:8093/ 을 엽니다. 화면이 ES 모듈이라 `index.html`을 파일로 바로 열면 동작하지 않습니다.
@@ -55,7 +58,6 @@ bun tests/serve.js 8093
 ## 확인
 
 ```
-bun install                   # 처음 한 번 (형식 검사용 TypeScript)
 bun run check                 # 아래 셋을 모두
 bun run typecheck             # 퍼즐과 화면이 js/types.d.ts의 약속을 지키는지
 bun tests/check.js            # 21종 모두: 난이도별로 만든 문제의 답이 하나뿐인지

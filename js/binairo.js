@@ -131,6 +131,7 @@
       get: ([r, c]) => g[r][c], set: ([r, c], v) => (g[r][c] = v),
       locked: ([r, c]) => !!p.givens[r][c], draw, changed: api.changed,
     });
+    board.describe = ([r, c]) => ['빈칸', '노랑', '남색'][g[r][c]] + (p.givens[r][c] ? ', 주어진 칸' : '');
     function draw() {
       board.clear();
       const ev = evaluate(p, g);
@@ -145,7 +146,7 @@
     draw();
     return {
       reset: () => { g = p.givens.map((r) => r.slice()); draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, g);
         return { done: ev.done, errors: ev.errors, empty: n * n - ev.filled };
@@ -157,7 +158,7 @@
     id: 'binairo',
     title: '두 색 채우기',
     rules: '모든 칸을 <b>노랑</b>이나 <b>남색</b>으로 칠하십시오. 같은 색이 가로·세로로 <b>셋 이어지면 안 되고</b>, 줄마다 두 색이 <b>같은 수</b>씩 들어갑니다. 똑같은 줄이 두 번 나오면 안 됩니다.',
-    howto: '칸을 누를 때마다 노랑 → 남색 → 빈칸으로 바뀝니다. 누른 채 끌면 같은 색으로 이어 칠합니다. 점이 찍힌 칸은 처음부터 주어진 칸입니다.',
+    howto: '칸을 누를 때마다 노랑 → 남색 → 빈칸으로 바뀝니다. 누른 채 끌면 같은 색으로 이어 칠합니다. 점이 찍힌 칸은 처음부터 주어진 칸입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다.',
     diffs: { easy: '6×6', normal: '8×8', hard: '10×10' },
     generate, solveCount, evaluate, mount,
   });

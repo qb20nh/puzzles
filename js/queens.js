@@ -147,6 +147,7 @@
         api.changed();
       },
     });
+    board.describe = ([r, c]) => ['빈칸', '×', '왕관'][shown(r, c)] + (g[r][c] === 0 && auto[r][c] ? ' (저절로)' : '') + `, ${p.region[r][c] + 1}번 구역`;
     function draw() {
       board.clear();
       auto = autoX();
@@ -154,7 +155,7 @@
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const x = M + c * S, y = M + r * S;
-          PZ.el('rect', { x, y, width: S, height: S, class: 'qcell', style: `fill:${REGION_COLORS[p.region[r][c] % REGION_COLORS.length]}` }, svg);
+          PZ.el('rect', { x, y, width: S, height: S, class: 'qcell' + (g[r][c] === 2 && ev.bad[r][c] ? ' err' : ''), style: `fill:${REGION_COLORS[p.region[r][c] % REGION_COLORS.length]}` }, svg);
         }
       // 구역 경계는 굵게
       // 가는 칸 선은 칸마다 그리지 않고 한 모양으로 그린다 (반투명 선이 겹쳐 두 겹·진한 점이 생기지 않게)
@@ -173,7 +174,7 @@
     draw();
     return {
       reset: () => { g = PZ.grid(n, n, 0); draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, g);
         return { done: ev.done, errors: ev.errors, empty: n - ev.queens, unit: '왕관' };
@@ -185,7 +186,7 @@
     id: 'queens',
     title: '왕관 놓기',
     rules: '가로줄·세로줄·<b>색 구역</b>마다 왕관을 <b>꼭 하나씩</b> 놓으십시오. 왕관끼리는 <b>대각선으로도</b> 닿으면 안 됩니다.',
-    howto: '칸을 누를 때마다 × → 왕관 → 빈칸으로 바뀝니다. ×는 "여기는 아니다"라는 메모입니다. 빈칸에서 누른 채 끌면 ×를 이어 칠합니다. 왕관을 놓으면 같은 줄·열·구역과 바로 둘레 칸에 ×가 저절로 생기고, 왕관을 치우면 함께 사라집니다.',
+    howto: '칸을 누를 때마다 × → 왕관 → 빈칸으로 바뀝니다. ×는 "여기는 아니다"라는 메모입니다. 빈칸에서 누른 채 끌면 ×를 이어 칠합니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다. 왕관을 놓으면 같은 줄·열·구역과 바로 둘레 칸에 ×가 저절로 생기고, 왕관을 치우면 함께 사라집니다.',
     diffs: { easy: '6×6', normal: '8×8', hard: '10×10' },
     generate, solveCount, evaluate, mount,
   });

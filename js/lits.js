@@ -258,6 +258,7 @@
     PZ.paintCells(board, { // 모름 → 칠함 → · → 모름
       get: ([r, c]) => g[r * n + c], set: ([r, c], v) => (g[r * n + c] = v), draw, changed: api.changed,
     });
+    board.describe = ([r, c]) => ['빈칸', '칠함', '안 칠함 표시'][g[r * n + c]] + `, ${p.region[r][c] + 1}번 구역`;
     function draw() {
       board.clear();
       const ev = evaluate(p, g);
@@ -275,7 +276,7 @@
     draw();
     return {
       reset: () => { g = new Array(n * n).fill(0); draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, g);
         return { done: ev.done, errors: ev.errors, empty: ev.left, unit: '구역', note: !ev.left && !ev.errors && !ev.connected ? '칠한 칸이 모두 이어져야 합니다.' : undefined };
@@ -287,7 +288,7 @@
     id: 'lits',
     title: '네 칸 조각 칠하기',
     rules: '굵은 선으로 나뉜 <b>구역마다 네 칸</b>을 칠해 <b>L·I·T·S 모양</b> 조각을 하나씩 만드십시오 (돌리거나 뒤집어도 같은 모양). <b>같은 모양 조각</b>끼리는 맞닿으면 안 되고, 칠한 칸은 모두 <b>이어져</b> 있어야 하며, <b>2×2로 뭉치면 안 됩니다</b>.',
-    howto: '칸을 누를 때마다 칠함 → ·(안 칠함 표시) → 빈칸으로 바뀝니다. 누른 채 끌면 이어서 바꿉니다. 구역에 맞는 조각이 완성되면 모양 글자와 색이 나옵니다.',
+    howto: '칸을 누를 때마다 칠함 → ·(안 칠함 표시) → 빈칸으로 바뀝니다. 누른 채 끌면 이어서 바꿉니다. 구역에 맞는 조각이 완성되면 모양 글자와 색이 나옵니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다.',
     diffs: { easy: '6×6', normal: '8×8', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });

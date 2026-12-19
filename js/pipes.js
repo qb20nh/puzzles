@@ -209,17 +209,26 @@
       });
     };
     draw();
+    const turn = ([r, c]) => {
+      turns[r * n + c]++; // 숫자를 계속 키워 늘 시계 방향으로 돈다
+      draw();
+      api.changed();
+    };
     svg.addEventListener('pointerdown', (ev) => {
       const cell = board.cellAt(ev);
       if (!cell) return;
       ev.preventDefault();
-      turns[cell[0] * n + cell[1]]++; // 숫자를 계속 키워 늘 시계 방향으로 돈다
-      draw();
-      api.changed();
+      turn(cell);
     });
+    board.keyboard({ tap: turn });
+    const SIDES = ['위', '오른쪽', '아래', '왼쪽'];
+    board.describe = ([r, c]) => {
+      const k = r * n + c, t = turns[k] % 4, m = p.tiles[r][c], open = ((m << t) | (m >> (4 - t))) & 15;
+      return (r === p.src[0] && c === p.src[1] ? '수도꼭지, ' : '') + '관 ' + SIDES.filter((_, d) => open & (1 << d)).join('·') + (evaluate(p, turns).lit[k] ? ', 물 닿음' : ', 물 안 닿음');
+    };
     return {
       reset: () => { turns = new Array(N).fill(0); draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, turns);
         return {
@@ -234,7 +243,7 @@
     id: 'pipes',
     title: '배관 돌리기',
     rules: '칸을 돌려 <b>가운데 수도꼭지</b>에서 나온 물이 <b>모든 칸</b>에 닿게 하십시오. 관 끝이 벽이나 막힌 곳을 향해 <b>새는 곳이 없어야</b> 하고, 관이 <b>고리처럼 돌아 이어지면 안 됩니다</b>.',
-    howto: '칸을 누를 때마다 시계 방향으로 90° 돕니다. 물이 닿은 관은 파랗게 보입니다.',
+    howto: '칸을 누를 때마다 시계 방향으로 90° 돕니다. 물이 닿은 관은 파랗게 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 돌립니다.',
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });

@@ -211,7 +211,7 @@
     const r = ctrl.check();
     const m = $('msg');
     if (r.done) m.textContent = '다 맞았습니다!';
-    else if (r.errors) m.textContent = `규칙에 어긋난 곳이 ${r.errors}군데 있습니다. 빨간색으로 표시된 곳을 보십시오.`;
+    else if (r.errors) m.textContent = `규칙에 어긋난 곳이 ${r.errors}군데 있습니다. 점선 테두리나 밑줄이 붙은 곳을 보십시오.`;
     else if (r.note && !r.empty) m.textContent = r.note;
     else m.textContent = `지금까지 틀린 곳은 없습니다. 남은 ${r.unit || '칸'} ${r.empty}.`;
   }
@@ -234,6 +234,9 @@
     busy(false);
     ctrl = p.mount($('board'), puzzle, { pad: $('pad'), changed, toast });
     $('pad').hidden = !$('pad').childElementCount;
+    // 판 이름과 조작법 (화면 읽기 프로그램이 판에 들어갈 때 읽는다)
+    const bsvg = $('board').querySelector('svg');
+    if (bsvg) { bsvg.setAttribute('aria-label', p.title); bsvg.setAttribute('aria-describedby', 'phowto'); }
     shownId = p.id;
     rememberSize(p.id, mode);
     started = Date.now();

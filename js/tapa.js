@@ -197,6 +197,7 @@
     });
     // 단서 숫자 배치 (개수에 따라)
     const SPOTS = { 1: [[0, 0]], 2: [[-0.2, -0.2], [0.2, 0.2]], 3: [[0, -0.22], [-0.22, 0.18], [0.22, 0.18]], 4: [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]] };
+    board.describe = ([r, c]) => (isClue(r, c) ? `단서 ${p.clues[r][c].join(' ')}` : ['빈칸', '칠함', '안 칠함 표시'][g[r * n + c]]);
     function draw() {
       board.clear();
       const ev = evaluate(p, g);
@@ -216,7 +217,7 @@
     draw();
     return {
       reset: () => { g = new Array(n * n).fill(0); draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, g);
         return { done: ev.done, errors: ev.errors, empty: ev.left, unit: '단서', note: !ev.left && !ev.errors && !ev.connected ? '칠한 칸이 모두 이어져야 합니다.' : undefined };
@@ -228,7 +229,7 @@
     id: 'tapa',
     title: '둘레 덩어리 세기',
     rules: '칸을 칠해 <b>하나로 이어진 벽</b>을 만드십시오. 숫자 칸은 칠하지 않습니다. 숫자는 그 칸 <b>둘레 8칸</b>에서 칠한 칸이 이어진 <b>덩어리의 길이</b>들입니다 (예: "3 1"은 3칸짜리와 1칸짜리 덩어리). 칠한 칸이 <b>2×2로 뭉치면 안 됩니다</b>.',
-    howto: '칸을 누를 때마다 칠함 → ·(안 칠함 표시) → 빈칸으로 바뀝니다. 누른 채 끌면 이어서 바꿉니다.',
+    howto: '칸을 누를 때마다 칠함 → ·(안 칠함 표시) → 빈칸으로 바뀝니다. 누른 채 끌면 이어서 바꿉니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다.',
     diffs: { easy: '6×6', normal: '8×8', hard: '10×10' },
     generate, solveCount, evaluate, mount,
   });

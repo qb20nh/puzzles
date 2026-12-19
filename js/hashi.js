@@ -202,7 +202,10 @@
         else draw();
         return;
       }
-      // 누르기: 섬 두 개를 차례로 누르면 다리
+      pick(i);
+    });
+    // 누르기: 섬 두 개를 차례로 누르면 다리
+    function pick(i) {
       if (sel >= 0 && sel !== i) {
         const ei = edgeBetween(sel, i);
         sel = -1;
@@ -212,7 +215,32 @@
         sel = sel === i ? -1 : i;
         draw();
       }
+    }
+    // 키보드: Enter·Space는 섬 누르기, 섬에서 Shift+화살표는 그쪽으로 끌기 (다리 하나 더)
+    const islandOn = ([r, c]) => p.islands.findIndex(([a, b]) => a === r && b === c);
+    board.keyboard({
+      tap: (at) => { const i = islandOn(at); if (i >= 0) pick(i); else if (sel >= 0) { sel = -1; draw(); } },
+      shift: (at, [dy, dx]) => {
+        const i = islandOn(at);
+        if (i < 0) return false;
+        const ei = edgeToward(i, dy, dx);
+        if (ei < 0) return false; // 그쪽에 마주 보는 섬이 없으면 커서만 옮긴다
+        sel = -1;
+        toggle(ei);
+      },
     });
+    const SIDES = [[-1, 0, '위'], [0, 1, '오른쪽'], [1, 0, '아래'], [0, -1, '왼쪽']];
+    board.describe = (at) => {
+      const i = islandOn(at);
+      if (i < 0) return gph.edges.some((e, k) => val[k] && covers(e, at)) ? '다리 지나감' : '빈칸';
+      const ev = evaluate(p, gph, val);
+      const br = SIDES.map(([dy, dx, name]) => { const k = edgeToward(i, dy, dx); return k >= 0 && val[k] ? `${name} ${val[k]}` : ''; }).filter(Boolean);
+      return `섬 ${p.islands[i][2]}, 다리 ${ev.sum[i]}개` + (br.length ? ` (${br.join(', ')})` : '') + (i === sel ? ', 고름' : '');
+    };
+    const covers = (e, [r, c]) => {
+      const [r1, c1] = p.islands[e.a], [r2, c2] = p.islands[e.b];
+      return e.hor ? r === r1 && c > Math.min(c1, c2) && c < Math.max(c1, c2) : c === c1 && r > Math.min(r1, r2) && r < Math.max(r1, r2);
+    };
     svg.addEventListener('pointercancel', () => { drag = null; draw(); });
 
     function draw() {
@@ -241,7 +269,7 @@
     draw();
     return {
       reset: () => { val = gph.edges.map(() => 0); sel = -1; draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, gph, val);
         return {
@@ -256,7 +284,7 @@
     id: 'hashi',
     title: '섬 잇기',
     rules: '동그라미(섬)끼리 <b>가로·세로</b> 곧은 다리를 놓으십시오. 섬의 숫자는 그 섬에 닿는 <b>다리 수</b>입니다. 두 섬 사이엔 다리를 <b>두 개까지</b> 놓을 수 있고, 다리끼리 엇갈리면 안 됩니다. 다 놓으면 모든 섬이 하나로 이어집니다.',
-    howto: '섬에서 이웃 섬 쪽으로 끌면 다리가 하나 놓이고, 또 끌면 두 개, 한 번 더 끌면 없어집니다. 섬 두 개를 차례로 눌러도 됩니다. 다리 수가 맞은 섬은 초록으로 바뀝니다.',
+    howto: '섬에서 이웃 섬 쪽으로 끌면 다리가 하나 놓이고, 또 끌면 두 개, 한 번 더 끌면 없어집니다. 섬 두 개를 차례로 눌러도 됩니다. 다리 수가 맞은 섬은 초록으로 바뀝니다. 키보드로는 Tab으로 판에 들어가 화살표로 섬에 간 뒤, Shift를 누른 채 화살표를 누르면 그쪽 섬과 다리를 놓습니다. Space나 Enter로 섬 두 개를 차례로 골라도 됩니다.',
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });

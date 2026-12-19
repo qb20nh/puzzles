@@ -160,18 +160,17 @@
     const hit = ([y, x]) => rects.findIndex(([t, l, rh, rw]) => y >= t && y < t + rh && x >= l && x < l + rw);
     const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 
+    const start = (c) => { drag = { a: c, b: c, moved: false }; draw(); };
+    const stretch = (c) => { if (drag && (c[0] !== drag.b[0] || c[1] !== drag.b[1])) { drag.b = c; drag.moved = true; draw(); } };
     svg.addEventListener('pointerdown', (ev) => {
       const c = board.cellAt(ev);
       if (!c) return;
       ev.preventDefault();
-      drag = { a: c, b: c, moved: false };
+      start(c);
       svg.setPointerCapture(ev.pointerId);
-      draw();
     });
     svg.addEventListener('pointermove', (ev) => {
-      if (!drag) return;
-      const c = board.cellAt(ev, true);
-      if (c[0] !== drag.b[0] || c[1] !== drag.b[1]) { drag.b = c; drag.moved = true; draw(); }
+      if (drag) stretch(board.cellAt(ev, true));
     });
     const end = () => {
       if (!drag) return;
@@ -188,7 +187,21 @@
       api.changed();
     };
     svg.addEventListener('pointerup', end);
-    svg.addEventListener('pointercancel', () => { drag = null; draw(); });
+    const cancel = () => { drag = null; draw(); };
+    svg.addEventListener('pointercancel', cancel);
+    // 키보드: Enter·Space는 그 칸을 누르고 뗀 것, Shift+화살표로 조각을 넓히고 Shift를 떼면 놓는다 (Esc는 그만두기)
+    board.keyboard({
+      tap: (c) => { start(c); end(); },
+      drag: { down: start, over: stretch, up: (_moved, cancelled) => (cancelled ? cancel() : end()) },
+    });
+    board.describe = (c) => {
+      const clue = p.clues.find(([y, x]) => y === c[0] && x === c[1]);
+      let s = clue ? `숫자 ${clue[2]}` : (p.blocks || []).some(([y, x]) => y === c[0] && x === c[1]) ? '검은 칸' : '빈칸';
+      if (drag) { const [, , rh, rw] = rectOf(drag.a, drag.b); return s + `, 고르는 중 ${rh}×${rw} ${rh * rw}칸`; }
+      const i = hit(c);
+      if (i >= 0) { const [, , rh, rw] = rects[i]; s += `, ${rh}×${rw} 조각` + (evaluate(p, rects).bad[i] ? ' 틀림' : ''); }
+      return s;
+    };
 
     function draw() {
       board.clear();
@@ -210,7 +223,7 @@
     draw();
     return {
       reset: () => { rects = []; draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, rects);
         return { done: ev.done, errors: ev.errors, empty: ev.empty };
@@ -223,7 +236,7 @@
     id: 'shikaku',
     title: '칸 나누기',
     rules: '선을 그어 판 전체를 <b>네모(직사각형) 조각</b>으로 나누십시오. 조각마다 숫자가 꼭 <b>하나</b> 들어가고, 그 숫자는 그 조각의 <b>칸 수</b>입니다. <b>검은 칸</b>은 어느 조각에도 들어가지 않습니다.',
-    howto: '한 모서리 칸에서 반대쪽 모서리 칸까지 끌면 조각이 생깁니다. 조각을 한 번 누르면 지워집니다. 규칙에 맞는 조각은 초록, 틀린 조각은 빨강으로 보입니다.',
+    howto: '한 모서리 칸에서 반대쪽 모서리 칸까지 끌면 조각이 생깁니다. 조각을 한 번 누르면 지워집니다. 규칙에 맞는 조각은 초록 실선, 틀린 조각은 빨간 점 테두리로 보입니다. 키보드로는 Tab으로 판에 들어가 화살표로 한 모서리 칸에 간 뒤, Shift를 누른 채 화살표로 넓히고 Shift를 떼면 조각이 생깁니다 (Esc는 그만두기). Space나 Enter는 그 칸을 누른 것과 같습니다.',
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });

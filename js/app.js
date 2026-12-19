@@ -57,6 +57,17 @@
   // ---------- 규칙 창 ----------
   // 규칙은 판 위를 차지하지 않고 창으로 본다. 처음 여는 퍼즐이면 문제를 다 만든 뒤 저절로 한 번 연다
   const rulesDlg = $('rulesdlg');
+  // closedby="any"를 모르는 브라우저(사파리)에서도 창 바깥을 누르면 닫히게
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    for (const dlg of document.querySelectorAll('dialog[closedby="any"]')) {
+      dlg.addEventListener('click', (e) => {
+        if (e.target !== dlg) return; // 창 안의 글·단추를 누른 것
+        const r = dlg.getBoundingClientRect();
+        if (r.top <= e.clientY && e.clientY <= r.bottom && r.left <= e.clientX && e.clientX <= r.right) return; // 창의 여백
+        dlg.close();
+      });
+    }
+  }
   function setRules(p) {
     if ($('prules').dataset.id === p.id) return;
     $('prules').dataset.id = p.id;

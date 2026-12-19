@@ -9,6 +9,19 @@ self.addEventListener('install', (e) => {
 });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// 화면이 빠른 연결이라고 알려 주면 아직 없는 파일만 뒤에서 받아 둔다
+self.addEventListener('message', (e) => {
+  const list = e.data && e.data.precache;
+  if (!Array.isArray(list)) return;
+  e.waitUntil(caches.open(CACHE).then(async (cache) => {
+    for (const f of list) {
+      const key = new URL(f, self.registration.scope).href;
+      if (await cache.match(key)) continue;
+      try { const r = await fresh(key); if (r.ok) await cache.put(key, r); } catch (err) { return; } // 끊기면 그만둔다
+    }
+  }));
+});
+
 const fresh = (url) => fetch(url, { cache: 'no-cache' }); // HTTP 캐시를 건너뛰고 서버에 확인
 let refreshing = null;
 const refreshAll = (cache) =>

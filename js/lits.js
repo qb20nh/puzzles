@@ -36,46 +36,64 @@
   });
 
   // 구역 안에 들어가는 조각 자리들
-  function placementsOf(p) {
-    const n = p.n, R = Math.max(...p.region.flat()) + 1, out = PZ.range(R).map(() => []);
+  // 판 크기별 모든 조각 자리. 자리마다 닿는 2×2 창과 바깥 이웃 칸을 미리 구해 둔다 (풀이기가 자주 쓴다)
+  const PLACES = new Map();
+  function placesFor(n) {
+    if (PLACES.has(n)) return PLACES.get(n);
+    const nb = PZ.neighbours(n, n), wins = winsOf(n), out = [];
     for (const { letter, cells } of SHAPES)
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
-          const abs = cells.map(([y, x]) => [r + y, c + x]);
-          if (abs.some(([y, x]) => y >= n || x >= n)) continue;
-          const g = p.region[abs[0][0]][abs[0][1]];
-          if (abs.every(([y, x]) => p.region[y][x] === g)) out[g].push({ letter, cells: abs.map(([y, x]) => y * n + x) });
+          if (!cells.every(([y, x]) => r + y < n && c + x < n)) continue;
+          const ids = cells.map(([y, x]) => (r + y) * n + c + x);
+          const w = new Map();
+          for (const k of ids) for (const win of wins[k]) w.set(win[0], win);
+          const around = [...new Set(ids.flatMap((k) => nb[k]))].filter((o) => !ids.includes(o));
+          out.push({ letter, cells: ids, wins: [...w.values()], out: around });
         }
+    PLACES.set(n, out);
+    return out;
+  }
+
+  // 구역마다 그 안에 들어가는 조각 자리들
+  function placementsOf(p) {
+    const reg = p.region.flat(), R = Math.max(...reg) + 1, out = PZ.range(R).map(() => []);
+    for (const pl of placesFor(p.n)) {
+      const g = reg[pl.cells[0]];
+      if (reg[pl.cells[1]] === g && reg[pl.cells[2]] === g && reg[pl.cells[3]] === g) out[g].push(pl);
+    }
     return out;
   }
 
   function solveCount(p, limit = 2, budget = 3e4, sols) {
-    const n = p.n, N = n * n, nb = PZ.neighbours(n, n), wins = winsOf(n);
+    const n = p.n, N = n * n, nb = PZ.neighbours(n, n);
     const reg = p.region.flat(), all = placementsOf(p), R = all.length;
     const shaded = new Uint8Array(N), letter = new Array(N).fill(null);
+    // 조각을 놓아도 2×2가 생기지 않고, 다른 구역의 같은 모양 조각과 맞닿지 않는지
     const fits = (pl) => {
-      for (const c of pl.cells) shaded[c] = 1;
+      const cs = pl.cells;
+      shaded[cs[0]] = shaded[cs[1]] = shaded[cs[2]] = shaded[cs[3]] = 1;
       let ok = true;
-      for (const c of pl.cells) {
-        if (wins[c].some((w) => w.every((x) => shaded[x]))) { ok = false; break; }
-        if (nb[c].some((o) => reg[o] !== reg[pl.cells[0]] && letter[o] === pl.letter)) { ok = false; break; }
-      }
-      for (const c of pl.cells) shaded[c] = 0;
+      for (const w of pl.wins) if (shaded[w[0]] && shaded[w[1]] && shaded[w[2]] && shaded[w[3]]) { ok = false; break; }
+      if (ok) { const g = reg[cs[0]]; for (const o of pl.out) if (letter[o] === pl.letter && reg[o] !== g) { ok = false; break; } }
+      shaded[cs[0]] = shaded[cs[1]] = shaded[cs[2]] = shaded[cs[3]] = 0;
       return ok;
     };
+    // 칠한 칸이 아직 놓을 수 있는 자리를 거쳐 모두 이어질 수 있는지 (배열은 재사용)
+    const pot = new Int32Array(N), seen = new Int32Array(N), stack = new Int32Array(N);
+    let stamp = 0;
     const connectable = (remaining) => {
-      const pot = new Uint8Array(N);
+      stamp++;
       let s = -1, total = 0;
-      for (let c = 0; c < N; c++) if (shaded[c]) { pot[c] = 1; total++; if (s < 0) s = c; }
-      for (const list of remaining) for (const pl of list) for (const c of pl.cells) pot[c] = 1;
+      for (let c = 0; c < N; c++) if (shaded[c]) { pot[c] = stamp; total++; if (s < 0) s = c; }
       if (s < 0) return true;
-      const seen = new Uint8Array(N), st = [s];
-      seen[s] = 1;
-      let got = 0;
-      while (st.length) {
-        const c = st.pop();
+      for (const list of remaining) for (const pl of list) for (const c of pl.cells) pot[c] = stamp;
+      let top = 0, got = 0;
+      stack[top++] = s; seen[s] = stamp;
+      while (top) {
+        const c = stack[--top];
         if (shaded[c]) got++;
-        for (const o of nb[c]) if (pot[o] && !seen[o]) { seen[o] = 1; st.push(o); }
+        for (const o of nb[c]) if (pot[o] === stamp && seen[o] !== stamp) { seen[o] = stamp; stack[top++] = o; }
       }
       return got === total;
     };
@@ -108,35 +126,52 @@
 
   const DIFF = { easy: { n: 6 }, normal: { n: 8 }, hard: { n: 9 } };
 
-  // 판 크기별로 모든 조각 자리 (한 번만 계산)
-  const ALL_SPOTS = new Map();
-  const spotsFor = (n) => {
-    if (!ALL_SPOTS.has(n)) {
-      const out = [];
-      for (const { letter, cells } of SHAPES)
-        for (let r0 = 0; r0 < n; r0++)
-          for (let c0 = 0; c0 < n; c0++)
-            if (cells.every(([y, x]) => r0 + y < n && c0 + x < n)) out.push([letter, cells.map(([y, x]) => (r0 + y) * n + c0 + x)]);
-      ALL_SPOTS.set(n, out);
-    }
-    return ALL_SPOTS.get(n);
+  // 칸 c를 구역 g에 넣으면 g 안에 새로 생기는 조각 자리 수
+  const AROUND = new Map();
+  const aroundOf = (n) => {
+    if (!AROUND.has(n)) { const a = PZ.range(n * n).map(() => []); for (const { cells } of placesFor(n)) for (const c of cells) a[c].push(cells); AROUND.set(n, a); }
+    return AROUND.get(n);
   };
+  function spotGain(region, c, g) {
+    const n = Math.sqrt(region.length) | 0, keep = region[c];
+    region[c] = g;
+    let k = 0;
+    for (const ids of aroundOf(n)[c]) if (ids.every((x) => region[x] === g)) k++;
+    region[c] = keep;
+    return k;
+  }
+  // 후보 구역 가운데 새 조각 자리가 가장 적게 생기는 곳 (같으면 아무거나)
+  function pickRegion(region, c, gs, r) {
+    let best = 1e9, picks = [];
+    for (const g of new Set(gs)) { const k = spotGain(region, c, g); if (k < best) { best = k; picks = [g]; } else if (k === best) picks.push(g); }
+    return picks[PZ.randInt(r, picks.length)];
+  }
 
   // 1) 조건에 맞게 네 칸 조각을 이어 붙이고 2) 조각마다 구역을 키워 판을 나눈 뒤
   // 3) 다른 답이 있으면 그 답의 조각 칸 하나를 옆 구역으로 넘겨 막는다
   function generate(diff, r) {
-    const { n } = DIFF[diff], N = n * n, nb = PZ.neighbours(n, n), wins = winsOf(n);
+    const { n } = DIFF[diff], N = n * n, nb = PZ.neighbours(n, n);
     for (;;) {
       const shaded = new Uint8Array(N), letter = new Array(N).fill(null), owner = new Int16Array(N).fill(-1);
       const pieces = [];
       const target = Math.round(N / 5.5);
-      const ok = (cells, L) => cells.every((c) => !shaded[c] && !nb[c].some((o) => letter[o] === L && !cells.includes(o)))
-        && (() => { for (const c of cells) shaded[c] = 1; const bad = cells.some((c) => wins[c].some((w) => w.every((x) => shaded[x]))); for (const c of cells) shaded[c] = 0; return !bad; })();
+      // 빈 칸에만, 같은 모양 조각과 맞닿지 않게, 2×2가 생기지 않게 (자리마다 미리 구한 이웃·2×2 창을 쓴다)
+      const ok = (pl) => {
+        const cs = pl.cells;
+        if (shaded[cs[0]] || shaded[cs[1]] || shaded[cs[2]] || shaded[cs[3]]) return false;
+        for (const o of pl.out) if (letter[o] === pl.letter) return false;
+        shaded[cs[0]] = shaded[cs[1]] = shaded[cs[2]] = shaded[cs[3]] = 1;
+        let good = true;
+        for (const w of pl.wins) if (shaded[w[0]] && shaded[w[1]] && shaded[w[2]] && shaded[w[3]]) { good = false; break; }
+        shaded[cs[0]] = shaded[cs[1]] = shaded[cs[2]] = shaded[cs[3]] = 0;
+        return good;
+      };
+      const touches = (pl) => { for (const o of pl.out) if (shaded[o]) return true; return false; };
       // 이미 놓은 조각에 맞닿는 자리 가운데 조건에 맞는 것을 모두 모아 하나를 고른다
       for (;;) {
-        const cands = spotsFor(n).filter(([L, ids]) => (!pieces.length || ids.some((c) => nb[c].some((o) => shaded[o]))) && ok(ids, L));
+        const cands = placesFor(n).filter((pl) => (!pieces.length || touches(pl)) && ok(pl));
         if (!cands.length || pieces.length >= target) break;
-        const [L, ids] = cands[PZ.randInt(r, cands.length)];
+        const { letter: L, cells: ids } = cands[PZ.randInt(r, cands.length)];
         for (const c of ids) { shaded[c] = 1; letter[c] = L; owner[c] = pieces.length; }
         pieces.push(ids);
       }
@@ -144,19 +179,22 @@
       // 구역 키우기 (막히면 같은 조각 배치로 몇 번 다시 키운다)
       for (let regrow = 0; regrow < 6; regrow++) {
         const region = Int16Array.from(owner);
-        const frontier = [];
-        for (let c = 0; c < N; c++) if (region[c] >= 0) for (const o of nb[c]) if (region[o] < 0) frontier.push([o, region[c]]);
-        while (frontier.length) {
-          const [c, g] = frontier.splice(PZ.randInt(r, frontier.length), 1)[0];
-          if (region[c] >= 0) continue;
-          region[c] = g;
-          for (const o of nb[c]) if (region[o] < 0) frontier.push([o, g]);
+        // 빈 칸을 하나씩 옆 구역에 붙이되, 붙였을 때 그 구역에 새로 생기는 조각 자리가 가장 적은 구역을 고른다
+        // (조각 둘 자리가 적을수록 다른 답이 덜 생긴다)
+        for (;;) {
+          const open = [];
+          for (let c = 0; c < N; c++) if (region[c] < 0 && nb[c].some((o) => region[o] >= 0)) open.push(c);
+          if (!open.length) break;
+          const c = open[PZ.randInt(r, open.length)];
+          region[c] = pickRegion(region, c, nb[c].filter((o) => region[o] >= 0).map((o) => region[o]), r);
         }
         const p = { n, region: PZ.range(n).map((i) => Array.from(region.slice(i * n, i * n + n))) };
         // 답 수(8개까지 셈)가 늘지 않는 이동만 받아들이며 1개가 될 때까지
+        const flat = region; // p.region과 같은 내용을 1차원으로도 들고 다닌다
         let sols = [], cnt = solveCount(p, 8, 3e4, sols);
         for (let it = 0; it < 60 && cnt !== 1; it++) {
-          if (cnt < 1) break;
+          // 12번 고쳐도 답이 8개(센 한도) 아래로 안 내려가면 대개 끝까지 안 되므로 새로 키운다 (재 보니 3배쯤 빠름)
+          if (cnt < 1 || (it >= 12 && cnt >= 8)) break;
           const alt = sols.find((x) => x.some((v, c) => v !== shaded[c]));
           // 다른 답에서 칠했지만 우리 답에서는 안 칠한 칸을 옆 구역으로. 옮길 수 없으면 그 구역의 다른 빈 칸이라도
           const diffCells = PZ.shuffle(r, PZ.range(N).filter((c) => alt[c] && !shaded[c]));
@@ -164,16 +202,16 @@
           const spare = PZ.shuffle(r, PZ.range(N).filter((c) => !shaded[c] && !alt[c] && diffRegions.has(p.region[(c / n) | 0][c % n])));
           let moved = false;
           for (const c of diffCells.concat(spare)) {
-            const y = (c / n) | 0, x = c % n, from = p.region[y][x];
-            for (const o of PZ.shuffle(r, nb[c].slice())) {
-              const to = p.region[(o / n) | 0][o % n];
-              if (to === from) continue;
-              p.region[y][x] = to;
+            const y = (c / n) | 0, x = c % n, from = flat[c];
+            // 받을 구역은 새 조각 자리가 적게 생기는 순서로
+            const tos = [...new Set(nb[c].map((o) => flat[o]).filter((g) => g !== from))].map((g) => [spotGain(flat, c, g), r(), g]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((t) => t[2]);
+            for (const to of tos) {
+              p.region[y][x] = flat[c] = to;
               if (PZ.connected(n, n, (a2, b2) => p.region[a2][b2] === from)) {
                 const s2 = [], c2 = solveCount(p, 8, 3e4, s2);
                 if (c2 >= 1 && c2 <= cnt) { cnt = c2; sols = s2; moved = true; break; }
               }
-              p.region[y][x] = from;
+              p.region[y][x] = flat[c] = from;
             }
             if (moved) break;
           }

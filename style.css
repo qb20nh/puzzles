@@ -58,6 +58,7 @@ a { color: inherit; }
 
 .status { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 1rem; min-height: 1.5em; margin: 4px 2px 8px; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.retry { font: inherit; font-weight: 700; color: var(--ink); background: var(--card); border: 1.5px solid var(--ink); border-radius: 7px; padding: 4px 10px; margin-left: 4px; cursor: pointer; }
 
 .stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .boardwrap { width: 100%; display: flex; justify-content: center; }

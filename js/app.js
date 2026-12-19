@@ -11,6 +11,11 @@
     const a = PZ.el('a', { class: 'card', href: '#' + p.id + '/normal' }, cards);
     PZ.el('span', { class: 'cardtitle' }, a, p.title);
     PZ.el('span', { class: 'cardsub' }, a, p.sub);
+    // 누르기 시작하거나 마우스를 올리면 퍼즐 스크립트를 미리 받기 시작한다 (느린 네트워크에서 손을 떼는 사이에 받는다)
+    const warm = () => loadPuzzle(p).catch(() => {});
+    a.addEventListener('pointerdown', warm);
+    a.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') warm(); });
+    a.addEventListener('focus', warm);
     const best = localStorage.getItem('pz-solved-' + p.id);
     if (best) PZ.el('span', { class: 'cardbadge' }, a, `${best}문제 풂`);
   }
@@ -40,6 +45,7 @@
   function startWorker() {
     try {
       worker = new Worker('js/worker.js');
+      worker.postMessage({ preload: [urlOf('common.js')] });
       worker.onmessage = ({ data }) => {
         if (!pending || data.job !== pending.job) return;
         const job = pending;
@@ -199,9 +205,15 @@
     $('ptime').textContent = '';
     if (rulesFor !== c.id) { $('prules').textContent = ''; $('phowto').textContent = ''; }
     const p0 = PZ.puzzles.find((x) => x.id === id);
-    if (!p0) { $('choose').textContent = ''; $('pinfo').textContent = '퍼즐을 받는 중…'; }
+    let slow = 0;
+    if (!p0) {
+      $('choose').textContent = '';
+      $('pinfo').textContent = '퍼즐을 받는 중…';
+      slow = setTimeout(() => { if (cur === me && !me.p) $('pinfo').textContent = '퍼즐을 받는 중… (연결이 느립니다)'; }, 4000);
+    }
     (p0 ? Promise.resolve(p0) : loadPuzzle(c)).then(
       (p) => {
+        clearTimeout(slow);
         if (cur !== me) return;
         me.p = p;
         chooser(p, mode);
@@ -212,7 +224,12 @@
           me.next = makeAhead(c, p, mode);
         });
       },
-      () => { if (cur === me) $('pinfo').textContent = '퍼즐을 받지 못했습니다. 인터넷 연결을 확인한 뒤 다시 고르십시오.'; },
+      () => {
+        clearTimeout(slow);
+        if (cur !== me) return;
+        $('pinfo').textContent = '퍼즐을 받지 못했습니다. 인터넷 연결을 확인하십시오. ';
+        PZ.el('button', { type: 'button', class: 'retry' }, $('pinfo'), '다시 받기').addEventListener('click', route);
+      },
     );
   }
 
@@ -240,6 +257,16 @@
   route();
 
   // 한 번 받은 파일을 저장해 두어 느린 네트워크·오프라인에서도 바로 열리게 (sw.js)
+  const conn = navigator.connection;
+  const slowNet = !!(conn && (conn.saveData || /2g|3g/.test(conn.effectiveType || '')));
   if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
+        // 빠른 연결이면 남은 퍼즐 파일도 조용히 받아 두어 어느 퍼즐이든 바로, 오프라인에서도 열리게 한다.
+        // 데이터 절약 모드나 느린 연결에서는 받지 않는다
+        if (!slowNet && reg.active) reg.active.postMessage({ precache: ['entry.js', ...PZ.catalog.map((c) => c.file)].map((f) => 'js/' + f) });
+      }).catch(() => {});
+    });
+  // 화면이 뜬 뒤 한가할 때 일꾼을 미리 띄워 둔다 (첫 문제를 고를 때 일꾼 파일을 기다리지 않게)
+  (window.requestIdleCallback || ((f) => setTimeout(f, 800)))(() => { if (!worker && !pending) startWorker(); });
 })();

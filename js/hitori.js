@@ -146,6 +146,7 @@
       get: ([r, c]) => g[r * n + c], set: ([r, c], v) => (g[r * n + c] = v),
       next: (v) => NEXT[v], draw, changed: api.changed,
     });
+    board.describe = ([r, c]) => `숫자 ${p.nums[r][c]}, ` + ['그대로', '남김 표시', '지움'][g[r * n + c]];
     function draw() {
       board.clear();
       const ev = evaluate(p, g);
@@ -161,7 +162,7 @@
     draw();
     return {
       reset: () => { g = new Array(n * n).fill(0); draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, g);
         return { done: ev.done, errors: ev.errors, empty: ev.dups, unit: '겹친 칸', note: ev.connected ? undefined : '지우지 않은 칸이 둘 이상으로 끊겼습니다.' };
@@ -173,7 +174,7 @@
     id: 'hitori',
     title: '겹친 숫자 지우기',
     rules: '칸을 지워서 가로줄·세로줄마다 <b>같은 숫자가 두 번 남지 않게</b> 하십시오. 지운 칸끼리는 가로·세로로 <b>붙으면 안 되고</b>, 남은 칸은 모두 <b>이어져</b> 있어야 합니다. 겹치지 않는 숫자는 지우지 않습니다.',
-    howto: '칸을 누를 때마다 지움(검게) → ○(남김 표시) → 그대로로 바뀝니다. ○는 "이 칸은 남긴다"는 메모입니다. 누른 채 끌면 이어서 바꿉니다.',
+    howto: '칸을 누를 때마다 지움(검게) → ○(남김 표시) → 그대로로 바뀝니다. ○는 "이 칸은 남긴다"는 메모입니다. 누른 채 끌면 이어서 바꿉니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다.',
     diffs: { easy: '5×5', normal: '6×6', hard: '8×8' },
     generate, solveCount, evaluate, mount,
   });

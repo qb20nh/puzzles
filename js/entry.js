@@ -35,6 +35,7 @@
         }
         st.typed = '';
         onChange();
+        if (board) board.say(st.sel);
       },
       put(v) {
         if (!st.sel) return;
@@ -54,6 +55,7 @@
           st.vals[r][c] = v;
         }
         onChange(true);
+        if (board) board.say(st.sel);
       },
       // 키보드
       key(ev) {
@@ -69,6 +71,8 @@
         return true;
       },
     };
+    // 화면 읽기 프로그램에 알릴 칸 상태
+    if (board) board.describe = ([r, c]) => (st.vals[r][c] ? String(st.vals[r][c]) + (givens[r][c] > 0 ? ', 주어진 수' : '') : '빈칸');
     if (board) board.svg.addEventListener('pointerdown', (ev) => { const c = board.cellAt(ev); if (c) st.select(c[0], c[1]); });
     if (pad) PZ.keypad(pad, PZ.digitKeys(max), (v) => st.put(v));
     return st;

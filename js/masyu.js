@@ -374,6 +374,11 @@
       up: (moved) => { if (moved) api.changed(); },
     });
     const cx = (c) => M + c * S + S / 2, cy = (r) => M + r * S + S / 2;
+    const SIDES = ['위', '오른쪽', '아래', '왼쪽'];
+    board.describe = ([r, c]) => {
+      const k = p.pearls[r][c], ds = SIDES.filter((_, d) => { const id = ed.at(r, c, d); return id >= 0 && on[id]; });
+      return (k ? (k === 2 ? '검은 진주, ' : '흰 진주, ') : '') + (ds.length ? '선 ' + ds.join('·') : '선 없음');
+    };
     function draw() {
       board.clear();
       const ev = evaluate(p, on);
@@ -400,7 +405,7 @@
     draw();
     return {
       reset: () => { on = new Uint8Array(ed.E); draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, on);
         return {
@@ -417,7 +422,7 @@
     rules: '칸 가운데를 가로·세로로 지나는 <b>고리 하나</b>를 그려 <b>모든 진주</b>를 지나게 하십시오. 고리는 스스로 엇갈리거나 갈라지지 않습니다.<br>'
       + '<b>검은 진주</b>에서는 반드시 <b>꺾이고</b>, 꺾이기 전후로 한 칸씩은 곧게 갑니다. '
       + '<b>흰 진주</b>는 <b>곧게</b> 지나고, 바로 앞이나 뒤 칸 가운데 적어도 한 곳에서 꺾입니다.',
-    howto: '칸에서 칸으로 끌어 선을 긋습니다. 그은 선을 따라 되짚어 끌면 그만큼 지워집니다. 선 끝의 동그라미에서 이어 그으면 됩니다. 고리가 완성되면 선 색이 바뀝니다.',
+    howto: '칸에서 칸으로 끌어 선을 긋습니다. 그은 선을 따라 되짚어 끌면 그만큼 지워집니다. 선 끝의 동그라미에서 이어 그으면 됩니다. 고리가 완성되면 선 색이 바뀝니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Shift를 누른 채 화살표를 누르면 그쪽으로 선을 긋거나 지웁니다.',
     diffs: { easy: '6×6', normal: '8×8', hard: '10×10' },
     generate, solveCount, evaluate, mount,
   });

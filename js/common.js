@@ -379,7 +379,11 @@
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
       svg.addEventListener(t, (ev) => { if (!ev.isPrimary || (t === 'pointerdown' && ev.button > 0)) ev.stopImmediatePropagation(); }, true);
     svg.addEventListener('contextmenu', (ev) => ev.preventDefault());
-    return {
+    // 키보드·화면 읽기 프로그램: 판은 Tab으로 고르는 한 자리이고, 화살표 키는 판이 받는다 (이름은 app.js가 붙인다)
+    svg.setAttribute('tabindex', '0');
+    svg.setAttribute('role', 'application');
+    svg.setAttribute('aria-roledescription', '퍼즐 판');
+    const board = {
       svg,
       point: (ev) => PZ.svgPoint(svg, ev),
       // 포인터 아래 칸 [r, c]. 판 밖이면 null (clamp면 가장 가까운 칸)
@@ -390,6 +394,106 @@
         return r >= 0 && r < rows && c >= 0 && c < cols ? [r, c] : null;
       },
       clear: () => { svg.textContent = ''; },
+      key: () => false,
+      // 화면 읽기 프로그램에 칸 위치와 상태를 알린다 (describe가 있을 때)
+      say: (cell) => { if (board.describe) PZ.say(`${cell[0] + 1}행 ${cell[1] + 1}열, ${board.describe(cell)}`, svg); },
+    };
+    PZ.cursor(board, { rows, cols, x: (c) => left + c * step, y: (r) => top + r * step, cell });
+    PZ.errUnderline(svg);
+    return board;
+  };
+
+  // 규칙에 어긋난 글자(text.err)에 밑줄을 긋는다: 빨간색만으로 알리지 않게.
+  // CSS text-decoration은 dominant-baseline: central인 글자에서 브라우저마다 자리가 달라 (Chrome은 글자 위에 그린다) 선을 직접 긋는다
+  PZ.errUnderline = (svg) => {
+    const marks = new Map(); // 글자 → 밑줄
+    const sync = () => {
+      for (const [t, l] of marks) if (!t.isConnected || !t.classList.contains('err')) { l.remove(); marks.delete(t); }
+      for (const t of svg.querySelectorAll('text.err')) {
+        if (marks.has(t) || !t.textContent) continue;
+        const cs = getComputedStyle(t), fs = parseFloat(cs.fontSize), w = t.getComputedTextLength();
+        const x = +t.getAttribute('x'), y = +t.getAttribute('y') + fs * 0.5;
+        const l = PZ.el('line', { x1: x - w / 2, y1: y, x2: x + w / 2, y2: y, class: 'errline', style: `stroke:${cs.fill}` });
+        t.after(l);
+        marks.set(t, l);
+      }
+    };
+    new MutationObserver(sync).observe(svg, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  };
+
+  // 화면 읽기 프로그램에 조용히(polite) 알린다. 화살표를 누르고 있어도 쏟아지지 않게 마지막 것만 잠깐 뒤에 알린다
+  // from: 소식을 낸 판. 그 판이 없어졌거나 만드는 중(inert)이면 버린다
+  PZ.say = (text, from) => {
+    clearTimeout(PZ.say.t);
+    PZ.say.t = setTimeout(() => {
+      if (from && (!from.isConnected || from.closest('[inert]'))) return;
+      const a = document.getElementById('boardsay');
+      if (document.ariaNotify) document.ariaNotify(text);
+      else if (a) { a.textContent = ''; requestAnimationFrame(() => (a.textContent = text)); }
+    }, 250);
+  };
+
+  // 키보드 커서: 화살표로 칸을 옮기고, Enter·Space는 그 칸을 누른 것과 같게, Shift+화살표는 그 칸에서 끄는 것과 같게.
+  // 퍼즐은 board.keyboard({ tap(cell), drag: { down(cell), over(cell), up(moved, cancelled) }, shift(cell, [dr, dc]) })로
+  // 동작을 알려 주고 (PZ.dragCells를 쓰면 저절로), board.describe(cell)로 칸 상태를 글로 알려 준다.
+  // mount가 key: board.key를 돌려주면 app.js의 keydown이 여기로 온다
+  PZ.cursor = (board, { rows, cols, x, y, cell }) => {
+    const { svg } = board;
+    const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+    let hooks = null, at = null, drag = null, mark = null;
+    // 옮길 때마다 새로 만든다 (PZ.crisp는 처음 본 좌표를 기억해 두고 다시 맞추므로 좌표만 바꾸면 되돌아간다).
+    // 다시 그리기(board.clear)로 지워져도 늘 맨 위에 다시 붙인다
+    const place = () => {
+      if (!at) return;
+      if (mark) mark.remove();
+      mark = PZ.el('rect', { class: 'kcur' + (drag ? ' drag' : ''), x: x(at[1]), y: y(at[0]), width: cell, height: cell }, svg);
+    };
+    new MutationObserver(() => { if (mark && svg.lastChild !== mark && svg.isConnected) svg.appendChild(mark); }).observe(svg, { childList: true });
+    const kbd = (on) => svg.classList.toggle('kbd', on);
+    svg.addEventListener('pointerdown', (ev) => { kbd(false); const c = hooks && board.cellAt(ev); if (c) { at = c; place(); } });
+    svg.addEventListener('focus', () => { if (!hooks) return; if (!at) at = [0, 0]; place(); });
+    const endDrag = (cancelled) => {
+      if (!drag) return;
+      const { moved } = drag;
+      drag = null;
+      hooks.drag.up(moved, cancelled);
+      place();
+      board.say(at);
+    };
+    svg.addEventListener('keyup', (ev) => {
+      if (ev.key === 'Shift') endDrag(false);
+      // Space는 손을 뗄 때 누른다 (단추와 같게)
+      else if (ev.key === ' ' && hooks && hooks.tap && !ev.shiftKey && ev.target === svg) { hooks.tap(at); place(); board.say(at); }
+    });
+    svg.addEventListener('blur', () => endDrag(false));
+    board.keyboard = (h) => { hooks = h; };
+    board.key = (ev) => {
+      if (!hooks) return false;
+      const t = ev.target;
+      // 단추·링크 등 다른 곳에 초점이 있을 때 누른 키는 그쪽 것이다
+      if (t !== svg && t !== document.body && t !== document.documentElement) return false;
+      const d = ARROWS[ev.key];
+      if (!d && ev.key !== ' ' && ev.key !== 'Enter' && ev.key !== 'Escape') return false;
+      if (t !== svg) { if (!d) return false; svg.focus({ preventScroll: true }); }
+      kbd(true);
+      if (!at) at = [0, 0];
+      if (ev.key === 'Escape') { if (!drag) return false; endDrag(true); ev.preventDefault(); return true; }
+      if (ev.key === ' ') { ev.preventDefault(); return true; } // 페이지가 내려가지 않게. 동작은 keyup에서
+      if (ev.key === 'Enter') { if (drag || !hooks.tap) return false; hooks.tap(at); place(); board.say(at); ev.preventDefault(); return true; }
+      const next = [at[0] + d[0], at[1] + d[1]];
+      const inside = next[0] >= 0 && next[0] < rows && next[1] >= 0 && next[1] < cols;
+      // shift가 false를 돌려주면 (그 칸에서는 할 일이 없으면) 그냥 옮긴다
+      if (ev.shiftKey && hooks.shift && hooks.shift(at, d) !== false) { place(); board.say(at); ev.preventDefault(); return true; }
+      // 판 끝에서는 막지 않는다 (브라우저가 화면을 굴릴 수 있게)
+      if (!inside) return false;
+      if (drag && !ev.shiftKey) endDrag(false); // Shift를 뗀 것을 놓쳤으면 (다른 창에서 뗌 등)
+      if (ev.shiftKey && hooks.drag && !drag && hooks.drag.down(at) !== false) drag = { moved: false };
+      at = next;
+      if (drag) { drag.moved = true; hooks.drag.over(at); }
+      place();
+      board.say(at);
+      ev.preventDefault();
+      return true;
     };
   };
 
@@ -422,6 +526,8 @@
     };
     svg.addEventListener('pointerup', finish(false));
     svg.addEventListener('pointercancel', finish(true));
+    // 키보드: Enter·Space는 누르고 바로 뗀 것, Shift+화살표는 끄는 것
+    board.keyboard({ tap: (c) => { if (down(c) !== false) up(false, false); }, drag: { down, over, up } });
   };
 
   // 칸 상태 칠하기: 누르면 next 상태로 바꾸고, 누른 채 끌면 지나는 칸을 같은 상태로 칠한다

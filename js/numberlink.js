@@ -177,22 +177,27 @@
     const cellAt = (ev) => { const at = board.cellAt(ev); return at ? at[0] * w + at[1] : -1; };
     const adj = (a, b) => Math.abs(((a / w) | 0) - ((b / w) | 0)) + Math.abs((a % w) - (b % w)) === 1;
 
-    svg.addEventListener('pointerdown', (ev) => {
-      const c = cellAt(ev);
-      if (c < 0) return;
-      ev.preventDefault();
+    // 칸 c에서 선 긋기를 시작한다. 숫자면 새로, 그은 선 위면 그 뒤를 지우고 이어서. 시작할 수 없으면 false
+    const start = (c) => {
       if (endOf.has(c)) {
         const k = endOf.get(c);
         paths[k] = [c];
         drag = { k };
       } else {
         const k = ownerOf(c);
-        if (k < 0) return;
+        if (k < 0) return false;
         paths[k] = paths[k].slice(0, paths[k].indexOf(c) + 1);
         drag = { k };
       }
-      svg.setPointerCapture(ev.pointerId);
       draw();
+      return true;
+    };
+    svg.addEventListener('pointerdown', (ev) => {
+      const c = cellAt(ev);
+      if (c < 0) return;
+      ev.preventDefault();
+      if (!start(c)) return;
+      svg.setPointerCapture(ev.pointerId);
     });
     svg.addEventListener('pointermove', (ev) => {
       if (!drag) return;
@@ -238,6 +243,22 @@
     };
     svg.addEventListener('pointerup', end);
     svg.addEventListener('pointercancel', end);
+    // 키보드: Enter·Space는 그 칸을 누르고 뗀 것, Shift+화살표는 끌기
+    const cellNo = ([r, c]) => r * w + c;
+    board.keyboard({
+      tap: (at) => { if (start(cellNo(at))) end(); },
+      drag: {
+        down: (at) => start(cellNo(at)),
+        // 막힌 칸을 지나 커서만 앞서 갔으면 선 끝과 붙은 칸이 될 때까지 잇지 않는다 (대각선으로 잇지 않게)
+        over: (at) => { if (!drag) return; const pt = paths[drag.k], c = cellNo(at); if (adj(pt[pt.length - 1], c) && stepTo(drag.k, c)) draw(); },
+        up: end,
+      },
+    });
+    board.describe = (at) => {
+      const c = cellNo(at), k = endOf.has(c) ? endOf.get(c) : ownerOf(c);
+      if (endOf.has(c)) return `숫자 ${k + 1}` + (complete(k) ? ', 이어짐' : '');
+      return k >= 0 ? `${k + 1}번 선` : '빈칸';
+    };
 
     const center = (c) => [M + (c % w) * S + S / 2, M + ((c / w) | 0) * S + S / 2];
     function draw() {
@@ -263,7 +284,7 @@
     draw();
     return {
       reset: () => { paths = PZ.range(K).map(() => []); draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, paths);
         return { done: ev.done, errors: 0, empty: ev.empty, note: `이은 쌍 ${ev.connected}/${K}` };
@@ -276,7 +297,7 @@
     id: 'numberlink',
     title: '같은 숫자 잇기',
     rules: '같은 숫자끼리 <b>가로·세로</b> 선으로 이으십시오. 선끼리 만나거나 엇갈리면 안 되고, <b>모든 칸</b>을 빠짐없이 지나야 합니다.',
-    howto: '숫자에서 시작해 손가락(마우스)으로 끌어 선을 그립니다. 그어 둔 선의 칸을 누르면 그 뒤를 지우고 이어 그릴 수 있습니다. 숫자를 누르면 그 선이 지워집니다.',
+    howto: '숫자에서 시작해 손가락(마우스)으로 끌어 선을 그립니다. 그어 둔 선의 칸을 누르면 그 뒤를 지우고 이어 그릴 수 있습니다. 숫자를 누르면 그 선이 지워집니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, 숫자나 선 위에서 Shift를 누른 채 화살표를 누르면 선을 그립니다. Space나 Enter는 그 칸을 누른 것과 같습니다.',
     diffs: { easy: '5×5', normal: '6×6', hard: '7×7' },
     generate, solveCount, evaluate, mount,
   });

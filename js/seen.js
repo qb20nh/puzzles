@@ -118,6 +118,7 @@
       get: ([r, c]) => g[r * n + c], set: ([r, c], v) => (g[r * n + c] = v),
       locked: ([r, c]) => fixed(r * n + c), draw, changed: api.changed,
     });
+    board.describe = ([r, c]) => { const k = p.cells[r][c]; return ['빈칸', '파랑', '벽'][g[r * n + c]] + (k > 0 ? `, 숫자 ${k}` : '') + (k ? ', 주어진 칸' : ''); };
     function draw() {
       board.clear();
       const ev = evaluate(p, g);
@@ -132,7 +133,7 @@
     draw();
     return {
       reset: () => { g = start(p); draw(); api.changed(); },
-      key: () => false,
+      key: board.key,
       check: () => {
         const ev = evaluate(p, g);
         return { done: ev.done, errors: ev.errors, empty: n * n - ev.filled };
@@ -144,7 +145,7 @@
     id: 'seen',
     title: '보이는 칸 세기',
     rules: '모든 칸을 <b>파랑</b>이나 <b>벽</b>(회색)으로 정하십시오. 파란 칸의 숫자는 그 칸에서 <b>위·아래·왼쪽·오른쪽</b>으로 보이는 <b>다른 파란 칸</b>의 수입니다. 벽이나 판 끝에서 시선이 막힙니다.',
-    howto: '칸을 누를 때마다 파랑 → 벽 → 빈칸으로 바뀝니다. 누른 채 끌면 이어 칠합니다. 숫자와 점이 있는 칸은 처음부터 주어진 칸입니다.',
+    howto: '칸을 누를 때마다 파랑 → 벽 → 빈칸으로 바뀝니다. 누른 채 끌면 이어 칠합니다. 숫자와 점이 있는 칸은 처음부터 주어진 칸입니다. 키보드로는 Tab으로 판에 들어가 화살표로 칸을 옮기고, Space나 Enter로 바꿉니다. Shift를 누른 채 화살표를 누르면 누른 채 끄는 것과 같습니다.',
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });

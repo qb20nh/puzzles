@@ -76,6 +76,12 @@ a { color: inherit; }
 .padph { width: 100%; }
 .choose { min-height: 2.6rem; }
 .board { width: min(100%, 560px, 68dvh); height: auto; touch-action: none; user-select: none; -webkit-user-select: none; display: block; }
+/* 키보드: 판에 초점이 오면 테두리, 화살표로 움직이는 칸 커서 (마우스·손가락으로 누르면 숨긴다) */
+.board:focus { outline: none; }
+.board:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.kcur { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; visibility: hidden; filter: drop-shadow(0 0 .5px #fff) drop-shadow(0 0 .5px #fff); }
+.board.kbd:focus .kcur { visibility: visible; }
+.kcur.drag { stroke-dasharray: 1.6 .8; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
 .btn {
@@ -291,3 +297,9 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .lcell.err { fill: var(--bad); }
 .lletter { font-size: 4px; font-weight: 800; fill: rgba(255, 255, 255, .85); }
 
+/* 규칙 오류: 색만으로 알리지 않는다. 칸·모양은 굵은 점 테두리, 글자는 밑줄 (PZ.errUnderline) */
+.board :is(rect, circle, path).err:not(.mdot, .crown), .piece.bad { stroke-dasharray: 0 1.6; stroke-linecap: round; stroke-width: 1.1; }
+.errline { stroke-width: .45; pointer-events: none; }
+.hcell.err, .lcell.err, .tpcell.on.err { stroke: var(--ink); }
+.hcell.off.err { stroke: #fff; }
+.qcell.err { stroke: var(--bad); }

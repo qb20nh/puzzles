@@ -329,3 +329,19 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .tkey { flex: 1 1 96px; font-size: 1.05rem; padding: 0 10px; white-space: nowrap; }
 .tkey[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .tkey:disabled { opacity: .45; cursor: default; }
+
+/* 셈 길 나누기 */
+.ssign { fill: #ece8de; }
+/* 숫자·기호는 흰 테두리를 둘러 길 선 위에서도 흰 바탕 위 글자처럼 읽힌다 */
+.snum, .ssym { paint-order: stroke; stroke: #fff; stroke-width: 1.4px; stroke-linejoin: round; }
+.snum { font-size: 6px; }
+.ssym { font-size: 6.6px; font-weight: 700; fill: var(--ink); }
+.spath { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .8; }
+.spath.bad { stroke-dasharray: 1.6 1.4; }
+.sval { font-size: 3px; font-weight: 800; fill: var(--ink); }
+.sval.err { fill: var(--bad); }
+/* 목표 수는 판 바로 아래 한 줄을 다 쓰고, 화살표 단추는 그 아래로 */
+.pad:has(.stargets) { flex-wrap: wrap; gap: 12px; }
+.stargets { order: -1; flex: 1 1 100%; justify-content: center; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; max-width: 560px; }
+.stargets li { min-width: 52px; padding: 8px 12px; text-align: center; font-size: 1.25rem; font-weight: 700; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--card); color: var(--ink); }
+.stargets li.on { background: var(--ink); color: #fff; }

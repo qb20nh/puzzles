@@ -274,6 +274,23 @@ function pairs(C, at) {
     add('체스: 키보드 커서 / 어두운 칸', v('--accent'), css('.ccell', 'fill'), 'fine');
     add('체스: 고른 말 단추', hex('#fff'), ink, 'text', 16.8, 700);
   }
+  // 셈 길 나누기: 6×6 판이 375px 화면(판 폭 343px)에서 단위 하나가 5.5px. 숫자·기호는 반투명(80%) 길 선 위에도 놓인다
+  if (has('.ssign', 'fill')) {
+    const u = 343 / 62, sg = css('.ssign', 'fill'), alpha = (t, a) => [...hex(t).slice(0, 3), a];
+    add('셈 길: 숫자 / 칸', ink, W, 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
+    add('셈 길: 기호 / 기호 칸', css('.ssym', 'fill'), sg, 'text', +(C.unit('.ssym', 6.6) * u).toFixed(1), 700);
+    for (const [i, t] of js('common.js', 'COLORS').entries()) {
+      const tint = over(hex(t + '24'), W), line = over(alpha(t, 0.8), tint);
+      add(`셈 길 ${i + 1} ${t}: 길 선 / 칠한 칸`, line, tint, 'solid');
+      // 길 선 위의 숫자·기호는 흰 테두리(.snum·.ssym의 stroke) 위에 놓인다
+      add(`셈 길 ${i + 1}: 숫자·기호 / 길 선 위 흰 테두리`, ink, css('.snum', 'stroke'), 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
+      add(`셈 길 ${i + 1}: 흰 테두리 / 길 선 (글자 둘레가 보이는지)`, css('.snum', 'stroke'), line, 'decor');
+      add(`셈 길 ${i + 1}: 길 값 / 칠한 칸`, css('.sval', 'fill'), tint, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
+      add(`셈 길 ${i + 1}: 맞지 않는 길 값 / 칠한 칸`, css('.sval.err', 'fill'), tint, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
+    }
+    add('셈 길: 목표 수', ink, card, 'text', 20, 700);
+    add('셈 길: 맞춘 목표 수', hex('#fff'), ink, 'text', 20, 700);
+  }
   return out;
 }
 

@@ -74,7 +74,8 @@ function load(at) {
     return Function(`return ${m[1]}`)();
   };
   const has = (sel, prop) => !!(rules.get(sel) || {})[prop];
-  const rem = (sel, dflt) => { const m = /([\d.]+)rem/.exec((rules.get(sel) || {})['font-size'] || ''); return m ? +m[1] : dflt; };
+  // 글자 크기(rem). 크기 토큰(var(--fs-…))도 풀어 읽는다. @media 안 값이 뒤에 있으면 그 값(좁은 화면)이 남는다
+  const rem = (sel, dflt) => { const m = /([\d.]+)rem/.exec(resolve((rules.get(sel) || {})['font-size'] || '')); return m ? +m[1] : dflt; };
   const unit = (sel, dflt) => { const m = /([\d.]+)px/.exec((rules.get(sel) || {})['font-size'] || ''); return m ? +m[1] : dflt; };
   return { v: (k) => parseColor(resolve(vars[k])), css: cssv, js: jsConst, has, hex: parseColor, rem, unit };
 }
@@ -123,19 +124,19 @@ function pairs(C, at) {
   // 화면 글자
   add('본문 글자 / 바탕', ink, paper, 'body', 16, 400);
   add('목록 안내문 (.lead)', css('.lead', 'color'), paper, 'body', C.rem('.lead', 1.1) * 16, 400);
-  add('카드 제목 / 카드', ink, card, 'text', 22.4, 800);
-  add('카드 설명 (.cardsub)', css('.cardsub', 'color'), card, 'text', 15.7, 400);
+  add('카드 제목 / 카드', ink, card, 'text', C.rem('.cardtitle', 1.375) * 16, 800);
+  add('카드 설명 (.cardsub)', css('.cardsub', 'color'), card, 'text', C.rem('.cardsub', 1) * 16, 400);
   add('푼 문제 수 (.cardbadge)', css('.cardbadge', 'color'), card, 'text', C.rem('.cardbadge', 0.85) * 16, 700);
   add('규칙 글 / 규칙 상자', ink, card, 'body', 16, 400);
-  add('조작법 (.howto)', css('.rules .howto', 'color', ink), card, 'body', 15.7, 400);
-  add('난이도 단추 / 카드', ink, card, 'text', 14.7, 700);
-  add('난이도 크기 (.chip small)', css('.chip small', 'color', ink), card, 'text', 12.8, 500);
-  add('고른 난이도 (.chip.on)', css('.chip.on', 'color'), css('.chip.on', 'background'), 'text', 14.7, 700);
-  add('고른 난이도 크기 (.chip.on small)', css('.chip.on small', 'color'), css('.chip.on', 'background'), 'text', 12.8, 500);
+  add('조작법 (.howto)', css('.rules .howto', 'color', ink), card, 'body', C.rem('.rules .howto', 1) * 16, 400);
+  add('난이도 단추 / 카드', ink, card, 'text', C.rem('.chip', 0.875) * 16, 700);
+  add('난이도 크기 (.chip small)', css('.chip small', 'color', ink), card, 'text', C.rem('.chip small', 0.8125) * 16, 500);
+  add('고른 난이도 (.chip.on)', css('.chip.on', 'color'), css('.chip.on', 'background'), 'text', C.rem('.chip', 0.875) * 16, 700);
+  add('고른 난이도 크기 (.chip.on small)', css('.chip.on small', 'color'), css('.chip.on', 'background'), 'text', C.rem('.chip small', 0.8125) * 16, 500);
   add('상태 줄 (.status)', css('.status', 'color'), paper, 'text', 16, 400);
-  add('단추 (.btn)', css('.btn', 'color'), css('.btn', 'background'), 'text', 17.6, 700);
-  add('주 단추 (.btn.primary)', css('.btn.primary', 'color'), css('.btn.primary', 'background'), 'text', 17.6, 700);
-  add('완료 창 시간 (.donetime)', css('.donetime', 'color'), paper, 'text', 17.6, 400);
+  add('단추 (.btn)', css('.btn', 'color'), css('.btn', 'background'), 'text', C.rem('.btn', 1.0625) * 16, 700);
+  add('주 단추 (.btn.primary)', css('.btn.primary', 'color'), css('.btn.primary', 'background'), 'text', C.rem('.btn', 1.0625) * 16, 700);
+  add('완료 창 시간 (.donetime)', css('.donetime', 'color'), paper, 'text', C.rem('.donetime', 1.0625) * 16, 400);
   add('알림 (.toast)', css('.toast', 'color'), css('.toast', 'background'), 'text', 16, 400);
   add('초점 테두리 / 바탕', v('--accent'), paper, 'fine');
   add('초점 테두리 / 카드', v('--accent'), card, 'fine');
@@ -291,8 +292,8 @@ function pairs(C, at) {
     }
     add('셈 길: 목표 수', ink, card, 'text', 20, 700);
     add('셈 길: 맞춘 목표 수', hex('#fff'), ink, 'text', 20, 700);
-    add('셈 길: 목표 숫자 개수', ink, card, 'text', 12, 600);
-    add('셈 길: 맞춘 목표 숫자 개수', hex('#fff'), ink, 'text', 12, 600);
+    add('셈 길: 목표 숫자 개수', ink, card, 'text', C.rem('.stargets small', 0.8125) * 16, 600);
+    add('셈 길: 맞춘 목표 숫자 개수', v('--on-ink'), ink, 'text', C.rem('.stargets small', 0.8125) * 16, 600);
   }
   return out;
 }

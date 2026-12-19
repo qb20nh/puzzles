@@ -1,4 +1,4 @@
-// node tests/check.js [퍼즐id] [반복수]
+// bun tests/check.js [퍼즐id] [반복수]
 // 난이도별 생성기가 답이 하나뿐인(또는 unique:false면 풀 수 있는) 문제를 제때 만드는지 확인합니다.
 const fs = require('fs');
 const path = require('path');

@@ -1,4 +1,4 @@
-// node tests/difficulty.js [퍼즐id,...] [판수=8]
+// bun tests/difficulty.js [퍼즐id,...] [판수=8]
 // 생성된 판의 "실제로 느끼는" 어려움을 서로 다른 방법으로 재서 쉬움 < 보통 < 어려움인지 봅니다.
 //  기계  : 퍼즐 자체 풀이기가 답이 하나뿐인지 확인하는 데 든 시간 (ms)
 //  추론  : 화면의 빨간 표시(evaluate)만 규칙으로 아는 사람 모형.
@@ -404,6 +404,82 @@ function trial(G, limit = 3e4) {
   return { placed, guess: choices / Math.max(1, G.vars.length), over };
 }
 
+// 칸에 값을 채우지 않는 퍼즐을 사람처럼 푸는 흉내. 결과에 T(초)까지 넣어 돌려준다
+const PLAYERS = {
+  // 체스: 아직 어두운 칸 가운데 밝힐 방법이 가장 적은 칸을 찾아, 그 칸을 밝히는 놓기를 많이 밝히는 것부터 놓아 본다.
+  // 어떤 어두운 칸도 남은 말로 못 밝히면, 또는 남은 말이 저마다 가장 많이 밝혀도 어두운 칸이 남으면 막힌 것으로 보고 되돌린다 (규칙 검사 evaluate만 쓴다).
+  // 시간: 빈칸 훑기 칸마다 4초, 답에 남는 말 하나 6초, 되돌린 놓기 하나 15초
+  chess: (P, p, limit = 4000) => {
+    const n = p.n, N = n * n, wall = new Set(p.walls.map(([r, c]) => r * n + c));
+    const placed = new Map(), left = {};
+    for (const t of p.pieces) left[t] = (left[t] || 0) + 1;
+    let placements = 0, over = false;
+    const rec = () => {
+      if (placements > limit) { over = true; return true; }
+      const ev = P.evaluate(p, placed);
+      if (!ev.left) return ev.dark === 0;
+      const kinds = Object.keys(left).filter((t) => left[t]);
+      let best = null;
+      if (ev.dark) {
+        const opts = new Map(), most = {};
+        for (let k = 0; k < N; k++) if (!wall.has(k) && !ev.lit[k]) opts.set(k, []);
+        for (const t of kinds)
+          for (let c = 0; c < N; c++) {
+            if (wall.has(c) || placed.has(c)) continue;
+            placed.set(c, t);
+            const e2 = P.evaluate(p, placed);
+            placed.delete(c);
+            const gain = e2.lit.reduce((a, v, k) => a + (v && !ev.lit[k] ? 1 : 0), 0);
+            for (const k of opts.keys()) if (e2.lit[k]) opts.get(k).push([t, c, gain]);
+            most[t] = Math.max(most[t] || 0, gain);
+          }
+        if (kinds.reduce((a, t) => a + left[t] * (most[t] || 0), 0) < ev.dark) return false;
+        for (const o of opts.values()) { if (!o.length) return false; if (!best || o.length < best.length) best = o; }
+        best = best.slice().sort((a, b) => b[2] - a[2]);
+      } else {
+        const c = PZ.range(N).find((k) => !wall.has(k) && !placed.has(k));
+        best = [[kinds[0], c, 0]];
+      }
+      for (const [t, c] of best) {
+        placed.set(c, t); left[t]--; placements++;
+        if (rec()) return true;
+        placed.delete(c); left[t]++;
+      }
+      return false;
+    };
+    rec();
+    const cells = N - wall.size, pieces = p.pieces.length;
+    // 두 번째 흉내: 센 말부터, 새로 가장 많이 밝히는 자리 (위 셋 가운데 아무거나)에 놓고, 안 되면 처음부터 다시.
+    // 여러 사람(무작위 20번)이 처음 성공하기까지 걸린 시도 수의 중간값
+    const ORD = ['Q', 'R', 'B', 'N', 'K'], tries = [], rnd = PZ.rng(7);
+    for (let who = 0; who < 20; who++) {
+      let att = 0;
+      for (; att < 300; att++) {
+        const pl = new Map();
+        for (const t of p.pieces.slice().sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b))) {
+          const ev = P.evaluate(p, pl), sc = [];
+          for (let c = 0; c < N; c++) {
+            if (wall.has(c) || pl.has(c)) continue;
+            pl.set(c, t);
+            const e2 = P.evaluate(p, pl);
+            pl.delete(c);
+            sc.push([ev.dark - e2.dark + rnd() * 0.5, c]);
+          }
+          sc.sort((a, b) => b[0] - a[0]);
+          pl.set(sc[PZ.randInt(rnd, Math.min(3, sc.length))][1], t);
+        }
+        if (P.evaluate(p, pl).done) break;
+      }
+      tries.push(att + 1);
+    }
+    tries.sort((a, b) => a - b);
+    const att = tries[10];
+    // 사람은 두 방법(어려운 칸부터 따져 보기, 눈대중으로 크게 놓아 보기)을 섞어 쓰므로 더 빨리 끝나는 쪽을 걸린 시간으로 본다
+    const Tdfs = 4 * cells + 6 * pieces + 15 * (placements - pieces), Tgreedy = 4 * cells + 6 * pieces * att;
+    return { cells, pieces, back: placements - pieces, pover: over, att, Tdfs, Tgreedy, T: Math.min(Tdfs, Tgreedy) };
+  },
+};
+
 // 사람이 푸는 시간 추정 (초): 칸 하나 두기 2초, 1단계로 안 보이는 칸은 훑기 2초 더,
 // "여기 두면?" 한 번 15초, 2단계로도 못 푸는 칸은 찍고 확인하기 40초. 최소 수 퍼즐은 한 수에 6초
 const estT = (r) => (r.cells != null ? 2 * r.cells * (2 - r.L1) + 15 * r.L2 + 40 * r.left * r.cells : r.min != null ? 6 * r.min : null);
@@ -432,7 +508,8 @@ for (const id of ids) {
         const tr = trial(G);
         Object.assign(row, { placed: tr.placed, guess: tr.guess, tover: tr.over });
       }
-      row.T = estT(row);
+      if (PLAYERS[id]) Object.assign(row, PLAYERS[id](P, p));
+      else row.T = estT(row);
       if (process.env.VERBOSE) console.error(id, d, s, JSON.stringify(row));
       rows.push(row);
     }

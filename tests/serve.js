@@ -1,4 +1,4 @@
-// 로컬 확인용 정적 서버: node tests/serve.js [포트]
+// 로컬 확인용 정적 서버: bun tests/serve.js [포트]
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

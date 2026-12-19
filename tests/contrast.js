@@ -1,4 +1,4 @@
-// node tests/contrast.js [--ref 커밋] [--md] [--diff 커밋]
+// bun tests/contrast.js [--ref 커밋] [--md] [--diff 커밋]
 // 글자·배경과 뜻이 있는 그림·배경 색 쌍의 명도 대비를 잽니다.
 //  - APCA Lc (WCAG 3 초안, 0.0.98G-4g 상수): 글자 크기·굵기별 권장값(Bronze Simple Mode)을 넘는지
 //  - WCAG 2 대비율: 한국형 웹 콘텐츠 접근성 지침(KWCAG) 2.2 5.4.3의 4.5:1(큰 글자 3:1), 그림은 3:1

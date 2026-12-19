@@ -190,7 +190,7 @@
       return PZ.el('path', { d: `M${x - 2.2},${y + 2}V${y - 0.4}L${x},${y - 2.6}L${x + 2.2},${y - 0.4}V${y + 2}Z`, class: 'phouse' }, svg);
     });
     PZ.el('circle', { cx: M + p.src[1] * S + S / 2, cy: M + p.src[0] * S + S / 2, r: 2.4, class: 'psrc' }, svg);
-    PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+    board.frame();
     const draw = () => {
       const ev = evaluate(p, turns);
       tiles.forEach((g, c) => {

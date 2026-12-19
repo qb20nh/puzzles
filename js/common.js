@@ -394,6 +394,8 @@
         return r >= 0 && r < rows && c >= 0 && c < cols ? [r, c] : null;
       },
       clear: () => { svg.textContent = ''; },
+      // 판 바깥 테두리 (칸 위에 그리도록 다른 것을 다 그린 뒤에 부른다)
+      frame: () => PZ.el('rect', { x: left, y: top, width: cols * step - gap, height: rows * step - gap, class: 'frame' }, svg),
       key: () => false,
       // 화면 읽기 프로그램에 칸 위치와 상태를 알린다 (describe가 있을 때)
       say: (cell) => { if (board.describe) PZ.say(`${cell[0] + 1}행 ${cell[1] + 1}열, ${board.describe(cell)}${errAt(cell) ? ', 규칙에 어긋남' : ''}`, svg); },

@@ -410,7 +410,7 @@
           if (ev.deg[r][c] === 1) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.2, class: 'mend' }, svg);
           else if (ev.deg[r][c] > 2) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.14, class: 'mdot err' }, svg);
         }
-      PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'frame' }, svg);
+      board.frame();
     }
     draw();
     return {

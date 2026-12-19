@@ -152,7 +152,7 @@
           const v = entry.vals[r][c];
           if (v) PZ.el('text', { x: O + c * S + S / 2, y: O + r * S + S / 2, class: 'num' + (entry.fixed(r, c) ? ' given' : ' user') + (ev.bad[r][c] ? ' err' : '') }, svg, v);
         }
-      PZ.el('rect', { x: O, y: O, width: n * S, height: n * S, class: 'frame' }, svg);
+      board.frame();
       const clue = (s, i, x, y) => {
         if (!p[s][i]) return;
         PZ.el('text', { x, y, class: 'clue' + (ev.badClue[s][i] ? ' err' : '') }, svg, p[s][i]);
@@ -165,17 +165,10 @@
       }
     }
     draw();
-    return {
-      // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
-      save: () => entry.vals,
-      load: (s) => entry.load(s),
-      reset: () => entry.reset(),
-      key: (e) => entry.key(e),
-      check: () => {
-        const ev = evaluate(p, entry.vals);
-        return { done: ev.done, errors: ev.errors, empty: n * n - ev.filled };
-      },
-    };
+    return entry.controller(() => {
+      const ev = evaluate(p, entry.vals);
+      return { done: ev.done, errors: ev.errors, empty: n * n - ev.filled };
+    });
   }
 
   PZ.register({

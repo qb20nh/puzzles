@@ -212,7 +212,7 @@
             clue.forEach((num, i) => PZ.el('text', { x: x + S / 2 + spots[i][0] * S, y: y + S / 2 + spots[i][1] * S, class: 'tpclue' + (clue.length > 1 ? ' small' : '') + (ev.bad[k] ? ' err' : '') }, svg, num));
           }
         }
-      PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+      board.frame();
     }
     draw();
     return {

@@ -75,6 +75,9 @@
         ev.preventDefault();
         return true;
       },
+      // mount가 돌려줄 판 손잡이 (js/types.d.ts의 Controller). 숫자 입력 퍼즐은 상태가 vals뿐이라
+      // 되돌리기·이어 풀기·키는 여기서 맡고, 퍼즐은 check만 준다. load는 다시 그리기만 하고 changed는 부르지 않는다
+      controller: (check) => ({ save: () => st.vals, load: (s) => st.load(s), reset: () => st.reset(), key: (e) => st.key(e), check }),
     };
     // 화면 읽기 프로그램에 알릴 칸 상태
     if (board) board.describe = ([r, c]) => (st.vals[r][c] ? String(st.vals[r][c]) + (givens[r][c] > 0 ? ', 주어진 수' : '') : '빈칸');

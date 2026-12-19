@@ -295,7 +295,7 @@
           if (shape && !ev.bad[k]) PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'lletter' }, svg, shape);
         }
       PZ.regionWalls(svg, p.region, S, M);
-      PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+      board.frame();
     }
     draw();
     return {

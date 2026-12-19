@@ -181,7 +181,7 @@
           if (v === 1) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: S * 0.36, class: 'hring' + (ev.bad[k] ? ' err' : '') }, svg);
           PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'hnum' + (v === 2 ? ' off' : '') }, svg, p.nums[r][c]);
         }
-      PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+      board.frame();
     }
     draw();
     return {

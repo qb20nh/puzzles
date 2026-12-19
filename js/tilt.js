@@ -126,7 +126,7 @@
       PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'ttarget', style: `stroke:${COLORS[i]}`, ...symDash(S - 2.4, 1.2, 4, 0.62) }, svg);
       PZ.el('text', { x: M + c * S + S / 2, y: M + r * S + S / 2, class: 'ttnum' }, svg, i + 1); // 번호로도 짝을 알 수 있게
     });
-    PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+    board.frame();
     const els = pos.map((_, i) => {
       const g = PZ.el('g', { class: 'tblock' }, svg);
       PZ.el('rect', { x: 1, y: 1, width: S - 2, height: S - 2, rx: 2, style: `fill:${COLORS[i]}` }, g);

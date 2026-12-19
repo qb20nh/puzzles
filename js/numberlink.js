@@ -289,7 +289,7 @@
           const k = ownerOf(r * w + c);
           PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell', style: k >= 0 ? `fill:${PZ.COLORS[k % PZ.COLORS.length]}22` : undefined }, svg);
         }
-      PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'frame' }, svg);
+      board.frame();
       paths.forEach((pt, k) => {
         if (pt.length < 2) return;
         PZ.el('polyline', { points: pt.map((c) => center(c).join(',')).join(' '), class: 'path', style: `stroke:${PZ.COLORS[k % PZ.COLORS.length]}` }, svg);

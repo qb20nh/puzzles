@@ -240,20 +240,13 @@
           if (cl.a !== undefined) PZ.el('text', { x: x + S * 0.7, y: y + S * 0.3, class: 'kclue' + (ev.badRun[cl.a] ? ' err' : '') }, svg, p.runs[cl.a].sum);
           if (cl.d !== undefined) PZ.el('text', { x: x + S * 0.3, y: y + S * 0.72, class: 'kclue' + (ev.badRun[cl.d] ? ' err' : '') }, svg, p.runs[cl.d].sum);
         }
-      PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'frame' }, svg);
+      board.frame();
     }
     draw();
-    return {
-      // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
-      save: () => entry.vals,
-      load: (s) => entry.load(s),
-      reset: () => entry.reset(),
-      key: (e) => entry.key(e),
-      check: () => {
-        const ev = evaluate(p, entry.vals);
-        return { done: ev.done, errors: ev.errors, empty: ev.total - ev.filled };
-      },
-    };
+    return entry.controller(() => {
+      const ev = evaluate(p, entry.vals);
+      return { done: ev.done, errors: ev.errors, empty: ev.total - ev.filled };
+    });
   }
 
   PZ.register({

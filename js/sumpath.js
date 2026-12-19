@@ -291,7 +291,7 @@
           PZ.el('rect', { x: x - S / 2, y: y - S / 2, width: S, height: S, class: 'stint', style: `fill:${color(k)}24` }, svg);
         }
       });
-      PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+      board.frame();
       paths.forEach((pt, k) => {
         if (pt.length < 2) return;
         const x = ev.info[k];

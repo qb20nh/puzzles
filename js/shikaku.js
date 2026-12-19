@@ -229,7 +229,7 @@
         PZ.el('text', { x: M + (l + rw / 2) * S, y: M + (t + rh / 2) * S, class: 'dragsize' }, svg, String(rh * rw));
       }
       for (const [y, x, v] of p.clues) PZ.el('text', { x: M + x * S + S / 2, y: M + y * S + S / 2, class: 'num given' }, svg, v);
-      PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'frame' }, svg);
+      board.frame();
     }
     draw();
     return {

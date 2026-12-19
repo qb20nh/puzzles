@@ -169,7 +169,7 @@
           if (shown(r, c) === 1) PZ.el('path', { d: `M${cx - 1.4},${cy - 1.4}L${cx + 1.4},${cy + 1.4}M${cx + 1.4},${cy - 1.4}L${cx - 1.4},${cy + 1.4}`, class: 'qx' + (g[r][c] === 0 ? ' auto' : '') }, svg);
           if (g[r][c] === 2) PZ.el('path', { d: CROWN, transform: `translate(${cx},${cy - 0.2})`, class: 'crown' + (ev.bad[r][c] ? ' err' : '') }, svg);
         }
-      PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+      board.frame();
     }
     draw();
     return {

@@ -215,7 +215,7 @@
       // 5칸마다 굵은 선
       for (let t = 5; t < w; t += 5) PZ.el('line', { x1: OX + t * S, y1: OY, x2: OX + t * S, y2: OY + h * S, class: 'nfive' }, svg);
       for (let t = 5; t < h; t += 5) PZ.el('line', { x1: OX, y1: OY + t * S, x2: OX + w * S, y2: OY + t * S, class: 'nfive' }, svg);
-      PZ.el('rect', { x: OX, y: OY, width: w * S, height: h * S, class: 'frame' }, svg);
+      board.frame();
     }
     draw();
     return {

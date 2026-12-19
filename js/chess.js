@@ -293,7 +293,7 @@
         const r = (k / n) | 0, c = k % n;
         PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: isWall[k] ? 'cwall' : 'ccell' + (ev.lit[k] ? ' lit' : '') }, svg);
       }
-      PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'frame' }, svg);
+      board.frame();
       for (const [k, t] of placed) PZ.el('text', { x: M + (k % n) * S + S / 2, y: M + ((k / n) | 0) * S + S / 2 + 0.3, class: 'cpiece' }, svg, KINDS[t].glyph);
       kinds.forEach((t, i) => {
         const b = buttons[i], left = leftOf(t);

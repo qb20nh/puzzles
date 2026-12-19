@@ -13,7 +13,7 @@
   // ---------- 풀이기 ----------
   function solveCount(p, limit = 2, budget = 2e4, sols) {
     const n = p.n, N = n * n;
-    const nb = PZ.range(N).map((c) => PZ.DIRS.map(([dy, dx]) => { const r = ((c / n) | 0) + dy, k = (c % n) + dx; return r >= 0 && r < n && k >= 0 && k < n ? r * n + k : -1; }));
+    const nb = PZ.neighbours(n, n, PZ.DIRS, true); // 방향 순서대로, 판 밖은 -1
     const start = PZ.range(N).map((c) => {
       const m = p.tiles[(c / n) | 0][c % n], set = [];
       for (let k = 0; k < 4; k++) { const x = rotN(m, k); if (!set.includes(x)) set.push(x); }

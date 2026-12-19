@@ -17,14 +17,6 @@
       return out;
     });
   }
-  const neighbours = (n) => PZ.range(n * n).map((c) => {
-    const r = (c / n) | 0, k = c % n, out = [];
-    for (const [dy, dx] of PZ.DIRS) {
-      const a = r + dy, b = k + dx;
-      if (a >= 0 && a < n && b >= 0 && b < n) out.push(a * n + b);
-    }
-    return out;
-  });
 
   // 지우지 않은 칸(남김+모름)으로 남김 칸이 모두 이어지는지
   function whitesReachable(st, n, nb) {
@@ -71,7 +63,7 @@
   }
 
   function solveCount(p, limit = 2, budget = 5e4) {
-    const n = p.n, peers = peersOf(p), nb = neighbours(n);
+    const n = p.n, peers = peersOf(p), nb = PZ.neighbours(n, n);
     let count = 0, nodes = 0;
     const rec = (st) => {
       if (++nodes > budget) return true;
@@ -95,7 +87,7 @@
   // 라틴 방진에서 지울 칸을 고르고(붙지 않게, 남은 칸이 이어지게), 그 칸의 숫자를 같은 줄 남은 칸의 숫자로 바꾼다
   function generate(diff, r) {
     const { n, dens } = DIFF[diff];
-    const nb = neighbours(n);
+    const nb = PZ.neighbours(n, n);
     for (;;) {
       const nums = PZ.latin(n, r);
       const black = new Uint8Array(n * n);
@@ -124,7 +116,7 @@
 
   // 규칙 검사
   function evaluate(p, g) {
-    const n = p.n, N = n * n, peers = peersOf(p), nb = neighbours(n);
+    const n = p.n, N = n * n, peers = peersOf(p), nb = PZ.neighbours(n, n);
     const bad = new Array(N).fill(false);
     let errors = 0, dups = 0;
     const isBlack = (c) => g[c] === 2;
@@ -150,11 +142,9 @@
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let g = new Array(n * n).fill(0);
     const NEXT = [2, 0, 1]; // 그대로 → 지움 → ○ → 그대로
-    let paint = 0;
-    PZ.dragCells(board, {
-      down: ([r, c]) => { paint = g[r * n + c] = NEXT[g[r * n + c]]; draw(); },
-      over: ([r, c]) => { g[r * n + c] = paint; draw(); },
-      up: () => api.changed(),
+    PZ.paintCells(board, {
+      get: ([r, c]) => g[r * n + c], set: ([r, c], v) => (g[r * n + c] = v),
+      next: (v) => NEXT[v], draw, changed: api.changed,
     });
     function draw() {
       board.clear();

@@ -26,7 +26,6 @@
   }
   const letterOf = (cells, n) => SHAPE_OF.get(JSON.stringify(norm(cells.map((c) => [(c / n) | 0, c % n])))) || null;
 
-  const nbOf = (n) => PZ.range(n * n).map((c) => PZ.DIRS.map(([dy, dx]) => { const r = ((c / n) | 0) + dy, k = (c % n) + dx; return r >= 0 && r < n && k >= 0 && k < n ? r * n + k : -1; }).filter((x) => x >= 0));
   const winsOf = (n) => PZ.range(n * n).map((c) => {
     const r = (c / n) | 0, k = c % n, out = [];
     for (const [a, b] of [[-1, -1], [-1, 0], [0, -1], [0, 0]]) {
@@ -51,7 +50,7 @@
   }
 
   function solveCount(p, limit = 2, budget = 3e4, sols) {
-    const n = p.n, N = n * n, nb = nbOf(n), wins = winsOf(n);
+    const n = p.n, N = n * n, nb = PZ.neighbours(n, n), wins = winsOf(n);
     const reg = p.region.flat(), all = placementsOf(p), R = all.length;
     const shaded = new Uint8Array(N), letter = new Array(N).fill(null);
     const fits = (pl) => {
@@ -126,7 +125,7 @@
   // 1) 조건에 맞게 네 칸 조각을 이어 붙이고 2) 조각마다 구역을 키워 판을 나눈 뒤
   // 3) 다른 답이 있으면 그 답의 조각 칸 하나를 옆 구역으로 넘겨 막는다
   function generate(diff, r) {
-    const { n } = DIFF[diff], N = n * n, nb = nbOf(n), wins = winsOf(n);
+    const { n } = DIFF[diff], N = n * n, nb = PZ.neighbours(n, n), wins = winsOf(n);
     for (;;) {
       const shaded = new Uint8Array(N), letter = new Array(N).fill(null), owner = new Int16Array(N).fill(-1);
       const pieces = [];
@@ -187,7 +186,7 @@
 
   // ---------- 규칙 검사 ----------
   function evaluate(p, g) {
-    const n = p.n, N = n * n, nb = nbOf(n), reg = p.region.flat(), R = Math.max(...reg) + 1;
+    const n = p.n, N = n * n, nb = PZ.neighbours(n, n), reg = p.region.flat(), R = Math.max(...reg) + 1;
     const bad = new Array(N).fill(false), shapeOf = new Array(R).fill(null);
     let errors = 0, left = 0;
     for (let k = 0; k < R; k++) {
@@ -218,11 +217,8 @@
     const n = p.n, S = 10, M = 1;
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let g = new Array(n * n).fill(0);
-    let paint = 0;
-    PZ.dragCells(board, {
-      down: ([r, c]) => { paint = g[r * n + c] = (g[r * n + c] + 1) % 3; draw(); }, // 모름 → 칠함 → · → 모름
-      over: ([r, c]) => { g[r * n + c] = paint; draw(); },
-      up: () => api.changed(),
+    PZ.paintCells(board, { // 모름 → 칠함 → · → 모름
+      get: ([r, c]) => g[r * n + c], set: ([r, c], v) => (g[r * n + c] = v), draw, changed: api.changed,
     });
     function draw() {
       board.clear();

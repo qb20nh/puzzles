@@ -127,15 +127,9 @@
     const n = p.n, S = 10, M = 1;
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let g = p.givens.map((r) => r.slice());
-    let paint = 0; // 끌면서 같은 색으로 칠하기
-    PZ.dragCells(board, {
-      down: ([r, c]) => {
-        if (p.givens[r][c]) return false;
-        paint = g[r][c] = (g[r][c] + 1) % 3; // 빈칸 → 해 → 바다 → 빈칸
-        draw();
-      },
-      over: ([r, c]) => { if (!p.givens[r][c]) { g[r][c] = paint; draw(); } },
-      up: () => api.changed(),
+    PZ.paintCells(board, { // 빈칸 → 해 → 바다 → 빈칸
+      get: ([r, c]) => g[r][c], set: ([r, c], v) => (g[r][c] = v),
+      locked: ([r, c]) => !!p.givens[r][c], draw, changed: api.changed,
     });
     function draw() {
       board.clear();

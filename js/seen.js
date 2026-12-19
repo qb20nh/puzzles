@@ -114,16 +114,9 @@
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let g = start(p);
     const fixed = (c) => p.cells[(c / n) | 0][c % n] !== 0;
-    let paint = 0;
-    PZ.dragCells(board, {
-      down: ([r, c]) => {
-        const k = r * n + c;
-        if (fixed(k)) return false;
-        paint = g[k] = (g[k] + 1) % 3; // 빈칸 → 파랑 → 벽 → 빈칸
-        draw();
-      },
-      over: ([r, c]) => { if (!fixed(r * n + c)) { g[r * n + c] = paint; draw(); } },
-      up: () => api.changed(),
+    PZ.paintCells(board, { // 빈칸 → 파랑 → 벽 → 빈칸
+      get: ([r, c]) => g[r * n + c], set: ([r, c], v) => (g[r * n + c] = v),
+      locked: ([r, c]) => fixed(r * n + c), draw, changed: api.changed,
     });
     function draw() {
       board.clear();

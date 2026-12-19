@@ -56,6 +56,16 @@
   PZ.grid = (h, w, v) => Array.from({ length: h }, () => Array(w).fill(v));
   PZ.clone = (o) => JSON.parse(JSON.stringify(o));
   PZ.DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+  // 칸 번호(r*w+c)마다 offsets 쪽 이웃 칸 번호들. keepOff면 판 밖도 -1로 남겨 방향 순서를 지킨다
+  PZ.neighbours = (h, w, offsets = PZ.DIRS, keepOff = false) => PZ.range(h * w).map((c) => {
+    const out = [];
+    for (const [dy, dx] of offsets) {
+      const r = ((c / w) | 0) + dy, k = (c % w) + dx;
+      if (r >= 0 && r < h && k >= 0 && k < w) out.push(r * w + k);
+      else if (keepOff) out.push(-1);
+    }
+    return out;
+  });
   PZ.popcount = (x) => { let c = 0; while (x) { x &= x - 1; c++; } return c; };
 
   // inside(r,c)가 참인 칸들이 상하좌우로 모두 이어져 있는지 (칸이 하나도 없으면 false)
@@ -234,6 +244,16 @@
     };
     svg.addEventListener('pointerup', finish(false));
     svg.addEventListener('pointercancel', finish(true));
+  };
+
+  // 칸 상태 칠하기: 누르면 next 상태로 바꾸고, 누른 채 끌면 지나는 칸을 같은 상태로 칠한다
+  PZ.paintCells = (board, { get, set, next = (v) => (v + 1) % 3, locked = () => false, draw, changed }) => {
+    let paint = 0;
+    PZ.dragCells(board, {
+      down: (c) => { if (locked(c)) return false; paint = next(get(c)); set(c, paint); draw(); },
+      over: (c) => { if (!locked(c)) { set(c, paint); draw(); } },
+      up: () => changed(),
+    });
   };
 
   // 구역 경계를 굵은 선으로 (조각 스도쿠·왕관 놓기)

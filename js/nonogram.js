@@ -166,11 +166,8 @@
     const board = PZ.board(root, { rows: h, cols: w, cell: S, left: OX, top: OY, right: 1, bottom: 1, cls: 'board wide' }), { svg } = board;
     // 값: 0 빈칸, 1 칠함, 2 ×표
     let g = new Array(h * w).fill(0);
-    let paint = 0;
-    PZ.dragCells(board, {
-      down: ([r, c]) => { paint = g[r * w + c] = (g[r * w + c] + 1) % 3; draw(); }, // 빈칸 → 칠함 → × → 빈칸
-      over: ([r, c]) => { g[r * w + c] = paint; draw(); },
-      up: () => api.changed(),
+    PZ.paintCells(board, { // 빈칸 → 칠함 → × → 빈칸
+      get: ([r, c]) => g[r * w + c], set: ([r, c], v) => (g[r * w + c] = v), draw, changed: api.changed,
     });
     function draw() {
       board.clear();

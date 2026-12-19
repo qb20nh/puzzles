@@ -26,7 +26,7 @@
   const clueKey = (clue) => clue.slice().sort((a, b) => a - b).join(',');
 
   // 칸마다 둘레 칸 번호 (판 밖은 -1)
-  const ringOf = (n) => PZ.range(n * n).map((c) => RING.map(([dy, dx]) => { const r = ((c / n) | 0) + dy, k = (c % n) + dx; return r >= 0 && r < n && k >= 0 && k < n ? r * n + k : -1; }));
+  const ringOf = (n) => PZ.neighbours(n, n, RING, true);
 
   // 단서마다 가능한 둘레 모양들
   function patternsFor(p, ring) {
@@ -191,11 +191,9 @@
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let g = new Array(n * n).fill(0);
     const isClue = (r, c) => !!p.clues[r][c];
-    let paint = 0;
-    PZ.dragCells(board, {
-      down: ([r, c]) => { if (isClue(r, c)) return false; paint = g[r * n + c] = (g[r * n + c] + 1) % 3; draw(); }, // 모름 → 칠함 → · → 모름
-      over: ([r, c]) => { if (!isClue(r, c)) { g[r * n + c] = paint; draw(); } },
-      up: () => api.changed(),
+    PZ.paintCells(board, { // 모름 → 칠함 → · → 모름
+      get: ([r, c]) => g[r * n + c], set: ([r, c], v) => (g[r * n + c] = v),
+      locked: ([r, c]) => isClue(r, c), draw, changed: api.changed,
     });
     // 단서 숫자 배치 (개수에 따라)
     const SPOTS = { 1: [[0, 0]], 2: [[-0.2, -0.2], [0.2, 0.2]], 3: [[0, -0.22], [-0.22, 0.18], [0.22, 0.18]], 4: [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]] };

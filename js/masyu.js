@@ -366,22 +366,26 @@
     const { h, w } = p, S = 10, M = 1, ed = edges(h, w);
     const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
     let on = new Uint8Array(ed.E);
-    let prev = null, mode = -1, trail = [];
+    let prev = null, pen = false, tip = -1, trail = [];
+    // 칸에 이어진 선 수
+    const deg = ([r, c]) => [0, 1, 2, 3].filter((k) => { const e = ed.at(r, c, k); return e >= 0 && on[e]; }).length;
     PZ.dragCells(board, {
-      down: (c) => { prev = c; mode = -1; trail = []; },
-      // 한 번 끄는 동안은 처음 지난 칸 사이에서 한 일을 이어 간다: 처음에 그었으면 긋기만, 지웠으면 지우기만.
-      // 다만 이번 끌기에서 방금 바꾼 칸 사이로 되짚어 오면 그것만 되돌린다 (그은 선을 줄였다가 다시 늘일 수 있게)
+      // 빈 칸이나 선 끝에서 시작하면 펜: 선 끝을 끌고 다니며 새 칸으로 가면 늘이고, 지나온 선으로 되돌아가면 줄인다.
+      // 선 가운데(선이 둘인 칸)에서 시작하면 지우개: 지나는 선을 지우기만 하고, 방금 지운 곳으로 되짚어 오면 되살린다
+      down: (c) => { prev = c; pen = deg(c) < 2; tip = c[0] * w + c[1]; trail = []; },
       over: (c) => {
         const dr = c[0] - prev[0], dc = c[1] - prev[1];
         const d = PZ.DIRS.findIndex(([y, x]) => y === dr && x === dc);
         if (d >= 0) {
           const id = ed.at(prev[0], prev[1], d);
-          // 선은 갈래를 치지 않는다: 새로 그으면 어느 끝이든 선이 셋이 되는 곳이면 긋지 않는다 (지우기는 언제나 된다)
-          const deg = ([r, c]) => [0, 1, 2, 3].filter((k) => { const e = ed.at(r, c, k); return e >= 0 && on[e]; }).length;
-          if (mode < 0) mode = on[id] ? 0 : 1;
-          if (trail.at(-1) === id) { on[id] = 1 - mode; trail.pop(); draw(); }
-          else if (mode === 0 && on[id]) { on[id] = 0; trail.push(id); draw(); }
-          else if (mode === 1 && !on[id] && deg(prev) < 2 && deg(c) < 2) { on[id] = 1; trail.push(id); draw(); }
+          if (pen) {
+            // 선 끝(선이 하나인 칸)에서 그 선을 따라가면 줄이고, 빈 곳으로 가면 늘인다. 갈래(선 셋)는 만들지 않는다.
+            // 막혀서 펜이 남아 있는 칸(tip)을 벗어나 지나간 곳에는 긋지 않는다 (그 칸으로 돌아오면 다시 이어 간다)
+            const ok = prev[0] * w + prev[1] === tip;
+            if (ok && on[id] && deg(prev) === 1) { on[id] = 0; tip = c[0] * w + c[1]; draw(); }
+            else if (ok && !on[id] && deg(prev) < 2 && deg(c) < 2) { on[id] = 1; tip = c[0] * w + c[1]; draw(); }
+          } else if (trail.at(-1) === id) { on[id] = 1; trail.pop(); draw(); }
+          else if (on[id]) { on[id] = 0; trail.push(id); draw(); }
         }
         prev = c;
       },

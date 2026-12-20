@@ -1,0 +1,42 @@
+# 심심풀이 퍼즐: 작업 지침
+
+빌드 과정이 없는 정적 웹 퍼즐 21종입니다. 사용자에게 보이는 글, 커밋 메시지, 코드 주석은 한국어로 씁니다.
+
+## 명령 (JS는 모두 bun)
+
+- `node`, `npm`, `npx`는 쓰지 않고 `bun`과 `bunx`를 씁니다. CI도 bun을 씁니다.
+- `bun run dev`: 개발 서버를 `http://localhost:8093`에서 띄웁니다. `.claude/launch.json`의 `puzzles`와 같습니다.
+- `bun run check`: 커밋 전에 꼭 돌립니다. 타입 검사(`tsc`), 퍼즐 검사(`tests/check.js`), 명도 대비 검사(`tests/contrast.js`)를 차례로 돌립니다.
+- 퍼즐 하나만 볼 때는 `bun tests/check.js <퍼즐> <횟수>`, 난이도를 잴 때는 `bun tests/difficulty.js`를 씁니다.
+- 시간이 오래 걸리는 측정은 한 번에 2개까지만 돌립니다.
+
+## 구조
+
+- `index.html`: CSP가 엄격합니다. `script-src 'self'`, `style-src 'self'`, Trusted Types `pz`를 씁니다.
+  - 인라인 스크립트, `style=""` 속성, `innerHTML`은 쓰지 않습니다.
+  - 요소마다 다른 값은 JS에서 CSSOM(`el.style.setProperty('--c', …)`)으로 넘깁니다.
+- `js/common.js`: 공통 `PZ` 도우미입니다(색 팔레트, `PZ.crisp` 등).
+- `js/catalog.js`: 퍼즐 목록입니다.
+- `js/app/*.js`: 화면을 담당하는 ES 모듈입니다.
+- `js/<퍼즐>.js`: 퍼즐마다 생성기, 풀이기, 규칙 검사, 그리기를 담습니다.
+- `js/worker.js`: 문제를 화면과 따로 만드는 일꾼입니다.
+- `sw.js`: 서비스 워커입니다. `js/app/`에 모듈을 더하거나 빼면 `sw.js`의 `APP` 목록도 맞춰 고칩니다.
+- `docs/접근성-점검표.md`: KWCAG 2.2 점검 기록입니다. 접근성에 영향이 있는 변경을 하면 같이 고칩니다.
+- 새 퍼즐은 **답이 하나뿐인지** 풀이기로 확인한 문제만 냅니다. 블록을 미는 퍼즐은 예외로, 풀 수 있는지와 최소 수를 봅니다. 정답은 미리 정한 답과 비교하지 않고 규칙으로 판정합니다.
+- 마우스, 터치, 키보드로 모두 조작할 수 있어야 합니다.
+- 이미 있는 게임을 그대로 베끼지 않습니다.
+
+## 색 (style.css)
+
+- 글자로 적는 색은 `:root`의 기본 색 10가지뿐입니다: `--paper --ink --muted --line --accent --good --bad --sel --card --on-ink`.
+  - 어두운 화면(`prefers-color-scheme: dark`)에서는 이 10가지와 아래 값들만 바꿉니다.
+- 나머지 판 색은 모두 `color-mix(in srgb, …)`로 기본 색을 섞어 만듭니다. 섞는 비율은 `--mix-*` 토큰으로 정합니다.
+- 서로 구별해야 하는 색(선, 구역, 조각, 블록)은 색상환 `PZ.HUES`(12가지)에서 고르고 `oklch(var(--pal-l) var(--pal-c) <색상>)`으로 씁니다.
+  - JS에서는 `PZ.COLORS[i]`를 `--c`로 넘기고, CSS 규칙에서 섞습니다.
+- 새 hex나 rgba 색을 더하지 않습니다.
+- 색을 바꾼 뒤에는 `bun run contrast`가 밝은 화면과 어두운 화면 둘 다 통과해야 합니다. 새 색 쌍이 생기면 `tests/contrast.js`에도 더합니다.
+
+## 저장소와 배포
+
+- `qb20nh/puzzles`의 `main`에 푸시하면 GitHub Actions(`.github/workflows/static.yml`)가 GitHub Pages로 배포합니다. 주소는 https://apps.qb20nh.dev/puzzles/ 이고 Cloudflare를 거칩니다.
+- 작업 사본의 줄바꿈은 CRLF입니다(autocrlf). 문자열을 통째로 바꿔 고칠 때는 이 점을 감안합니다.

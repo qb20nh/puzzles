@@ -139,28 +139,26 @@
     }
   }
 
-  // 단서 가운데 w번째 수만 아무 길이나 될 수 있다고 볼 때 줄을 맞출 수 있는지 (cells: 1 칠함, 0 빈칸, -1 모름)
-  function fitsIfFree(clue, cells, w) {
-    const L = cells.length, k = clue.length;
-    const emptyPre = new Int32Array(L + 1);
-    for (let i = 0; i < L; i++) emptyPre[i + 1] = emptyPre[i] + (cells[i] === 0 ? 1 : 0);
-    const fits = (s, len) => s + len <= L && emptyPre[s + len] - emptyPre[s] === 0 && (s + len === L || cells[s + len] !== 1);
-    const f = Array.from({ length: L + 2 }, () => new Uint8Array(k + 1));
-    f[0][0] = 1;
-    for (let i = 0; i < L; i++)
-      for (let j = 0; j <= k; j++) {
-        if (!f[i][j]) continue;
-        if (cells[i] !== 1) f[i + 1][j] = 1;
-        if (j === k) continue;
-        for (let len = j === w ? 1 : clue[j]; len <= (j === w ? L - i : clue[j]); len++)
-          if (fits(i, len)) f[i + len === L ? L : i + len + 1][j + 1] = 1;
-      }
-    return !!f[L][k];
-  }
-  // 틀린 줄에서 탓할 단서 수: 그 수 하나만 바꾸면 맞출 수 있는 수들. 그런 수가 없으면 줄의 단서 모두
+  // 틀린 줄에서 빨갛게 할 단서 수의 자리. 풀이를 대신 알려 주지 않도록, 이미 정해진 것만 본다:
+  // 줄 끝에서부터 모름 칸 없이 이어진 구간에서, 양쪽이 ×나 판 끝으로 막힌 칠한 덩어리는 몇 번째 수인지 정해지므로
+  // 그 길이가 단서와 다르면 그 수만. 그런 덩어리가 없으면 줄의 단서 모두 (cells: 1 칠함, 0 ×, -1 모름)
   function blame(clue, cells) {
-    const idx = clue.map((_, i) => i).filter((i) => fitsIfFree(clue, cells, i));
-    return idx.length ? idx : clue.length ? clue.map((_, i) => i) : [0];
+    const L = cells.length, k = clue.length, all = k ? clue.map((_, i) => i) : [0], bad = new Set();
+    for (const dir of [1, -1]) {
+      let i = dir > 0 ? 0 : L - 1, t = 0;
+      const inside = (x) => x >= 0 && x < L;
+      while (inside(i) && cells[i] !== -1) {
+        if (cells[i] !== 1) { i += dir; continue; }
+        let j = i;
+        while (inside(j) && cells[j] === 1) j += dir;
+        if (inside(j) && cells[j] === -1) break; // 덩어리 끝이 모름 칸: 길이가 아직 정해지지 않음
+        if (t >= k) return all; // 단서보다 덩어리가 많다
+        const at = dir > 0 ? t : k - 1 - t;
+        if (Math.abs(j - i) !== clue[at]) bad.add(at);
+        t++; i = j;
+      }
+    }
+    return bad.size ? [...bad] : all;
   }
 
   // 규칙 검사: 줄마다 칠한 칸의 묶음이 단서와 같은지. 칠한 칸만으로 이미 단서에 맞출 수 없으면 오류.

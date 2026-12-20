@@ -169,19 +169,14 @@
     }
   }
 
-  // 틀린 단서 칸에서 탓할 수: 그 수 하나만 다른 수로 바꾸면 지금 칠함·· 표시와 맞는 둘레 모양이 있는 수들. 그런 수가 없으면 모두
+  // 틀린 단서 칸에서 빨갛게 할 수. 풀이를 대신 알려 주지 않도록, 둘레 8칸이 모두 정해졌을 때만
+  // 실제 덩어리들과 짝이 맞지 않는 수를 고른다. 아직 모름 칸이 있으면 칸의 수 모두
   function blame(clue, rc, g) {
-    const free = new Set();
-    for (let m = 0; m < 256; m++) {
-      if (!rc.every((o, i) => (o < 0 ? !(m & (1 << i)) : m & (1 << i) ? g[o] !== 2 : g[o] !== 1))) continue;
-      const runs = KEYS[m] === '0' ? [] : KEYS[m].split(',').map(Number);
-      if (runs.length !== clue.length) continue;
-      clue.forEach((v, i) => {
-        const rest = runs.slice();
-        if (clue.every((u, j) => j === i || (rest.includes(u) && rest.splice(rest.indexOf(u), 1)))) free.add(v);
-      });
-    }
-    return clue.map((v) => !free.size || free.has(v));
+    if (rc.some((o) => o >= 0 && g[o] === 0)) return clue.map(() => true);
+    const m = rc.reduce((acc, o, i) => acc | (o >= 0 && g[o] === 1 ? 1 << i : 0), 0);
+    const runs = KEYS[m] === '0' ? [] : KEYS[m].split(',').map(Number);
+    const out = clue.map((v) => { const i = runs.indexOf(v); if (i < 0) return true; runs.splice(i, 1); return false; });
+    return out.some(Boolean) ? out : clue.map(() => true); // 수는 다 맞는데 덩어리가 더 많으면 모두
   }
 
   // ---------- 규칙 검사 ---------- (모름은 안 칠한 것으로 본다)

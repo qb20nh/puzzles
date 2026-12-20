@@ -360,6 +360,8 @@ function pairs(C, at, chromeOnly = false) {
   add('배관: 물 안 닿은 관 / 칸 선 (관이 칸 선을 가로지른다)', css('.pipe', 'stroke'), css('.pcell', 'stroke'), 'decor');
   add('배관: 물 닿은 관 / 칸 선', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), css('.pcell', 'stroke'), 'decor');
   add('배관: 물 닿은 관 / 칸', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), pcell, 'solid');
+  // 물 닿은 관과 안 닿은 관은 굵기가 같아 색·밝기로만 구분된다 (두 관이 칸 경계에서 맞닿기도 한다)
+  add('배관: 물 닿은 관 / 물 안 닿은 관', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), css('.pipe', 'stroke'), 'solid');
   add('배관: 다 이은 관 / 칸', css('.ptile.done .pipe', 'stroke', null, { '--c': raw('.ptile.done', '--c') }), pcell, 'solid');
   add('배관: 수도꼭지 / 칸', css('.psrc', 'fill'), pcell, 'solid');
   add('배관: 물 안 닿은 집 / 칸', css('.phouse', 'fill'), pcell, 'solid');

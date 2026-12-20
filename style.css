@@ -145,11 +145,9 @@ body:has(#play:not([hidden])) .foot { display: none; }
 .chip {
   display: flex; flex-direction: column; align-items: center; text-decoration: none;
   border: 1.5px solid var(--ink); border-radius: var(--r-m); padding: 6px 14px; background: var(--card);
-  font-weight: 700; font-size: var(--fs-m); min-width: 84px;
+  font-weight: 700; font-size: var(--fs-m); min-width: 84px; min-height: 44px; justify-content: center;
 }
-.chip small { font-weight: 500; font-size: var(--fs-xs); }
 .chip.on { background: var(--ink); color: var(--on-ink); }
-.chip.on small { color: var(--on-ink); }
 
 .status { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: var(--fs-m); min-height: 1.5em; margin: 4px 2px 8px; }
 /* 상태 글은 한 줄로 (길어지면 말줄임): 줄이 늘면 판이 아래로 밀린다. 긴 안내는 확인을 누르면 아래 알림에 다 나온다 */
@@ -169,7 +167,7 @@ body:has(#play:not([hidden])) .foot { display: none; }
 .boardph { aspect-ratio: 1; border-radius: var(--r-s); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 3%, transparent) 0 10px, transparent 10px 20px); }
 .boardph.tall { aspect-ratio: .78; }
 .padph { width: 100%; }
-.choose { min-height: 2.6rem; }
+.choose { min-height: 44px; }
 /* 한 손가락은 판이 받고, 두 손가락으로 벌리면 화면을 확대한다 (작은 글자를 키워 볼 수 있게) */
 /* contain: 판은 끄는 동안 자주 통째로 다시 그리므로, 그 배치·그리기 계산이 판 밖으로 번지지 않게 가둔다 (느린 기기) */
 .board { contain: layout style paint; width: min(100%, 560px, 68dvh); height: auto; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; display: block; }
@@ -327,10 +325,8 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .titlebar { flex-wrap: wrap; row-gap: 8px; margin: 0 0 12px; }
   .titlebar h1 { order: 3; flex: 1 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rulesbtn { order: 2; }
-  /* 난이도 단추와 상태 줄은 두 줄 높이를 늘 잡아 둔다 (설명이 한 줄인 퍼즐과 두 줄인 퍼즐에서 아래가 움직이지 않게) */
   .choose { flex-wrap: nowrap; }
-  .chip { min-width: 0; flex: 1; padding: 6px 4px; height: 4.25rem; justify-content: center; }
-  .chip small { white-space: normal; text-align: center; line-height: 1.25; }
+  .chip { min-width: 0; flex: 1; padding: 6px 4px; }
   /* 상태 줄: 남은 칸, 그 아래 걸린 시간 (좁은 칸에서 둘이 엉켜 줄바꿈되지 않게) */
   .status { margin: 10px 2px 0; line-height: 1.5; flex-direction: column; align-items: flex-start; gap: 2px; }
   #pinfo { white-space: normal; } /* 옆 칸에서는 아래에 밀릴 것이 없으므로 줄을 바꿔 다 보인다 */
@@ -362,7 +358,6 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .play { padding: 8px 8px 32px; }
   .titlebar h1 { font-size: var(--fs-h3); }
   .chip { min-width: 0; flex: 1; padding: 6px 4px; font-size: var(--fs-s); white-space: nowrap; }
-  .chip small { white-space: normal; text-align: center; } /* 긴 크기 설명은 두 줄로 (칸 밖으로 넘치지 않게) */
   .choose { margin-bottom: 6px; }
   .status { margin: 2px 2px 6px; }
   .titlebar { margin: 0 0 8px; }

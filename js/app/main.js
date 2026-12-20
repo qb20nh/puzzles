@@ -19,7 +19,7 @@ let updateReady = false;
 // 난이도 단추를 눌러 왔으면 다시 그린 뒤에도 그 단추에 초점을 둔다 (초점이 사라지지 않게)
 let chipPressed = false;
 $('choose').addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest('.chip')) chipPressed = true; });
-/** 퍼즐 스크립트를 받기 전에는 크기 글자만 비워 같은 높이로 그려 둔다 @param {CatalogEntry | Puzzle} p */
+/** 난이도 단추 셋: 쉬움·보통·어려움 (판 크기 같은 다른 정보는 적지 않는다) @param {CatalogEntry | Puzzle} p */
 function chooser(p, mode) {
   const box = $('choose');
   const refocus = box.contains(document.activeElement) || chipPressed;
@@ -28,7 +28,6 @@ function chooser(p, mode) {
   for (const d of ['easy', 'normal', 'hard']) {
     const a = PZ.el('a', { class: 'chip' + (mode === d ? ' on' : ''), href: `#${p.id}/${d}/${newSeed()}` }, box, DIFF_NAMES[d]);
     if (mode === d) a.setAttribute('aria-current', 'true');
-    PZ.el('small', null, a, 'diffs' in p ? p.diffs[d] : ' ');
     if (mode === d && refocus) a.focus({ preventScroll: true });
   }
 }

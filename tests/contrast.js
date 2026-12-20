@@ -215,9 +215,7 @@ function pairs(C, at, chromeOnly = false) {
   add('규칙 창 키보드 안내 (.keyhelp) / 창', css('.keyhelp', 'color', ink), paper, 'body', C.rem('.keyhelp', 1) * 16, 400);
   add('규칙 단추 (.rulesbtn)', css('.rulesbtn', 'color'), css('.rulesbtn', 'background'), 'text', C.rem('.rulesbtn', 1) * 16, 700);
   add('난이도 단추 / 카드', ink, card, 'text', C.rem('.chip', 0.875) * 16, 700);
-  add('난이도 크기 (.chip small)', css('.chip small', 'color', ink), card, 'text', C.rem('.chip small', 0.8125) * 16, 500);
   add('고른 난이도 (.chip.on)', css('.chip.on', 'color'), css('.chip.on', 'background'), 'text', C.rem('.chip', 0.875) * 16, 700);
-  add('고른 난이도 크기 (.chip.on small)', css('.chip.on small', 'color'), css('.chip.on', 'background'), 'text', C.rem('.chip small', 0.8125) * 16, 500);
   add('상태 줄 (.status)', css('.status', 'color'), paper, 'text', 16, 400);
   add('단추 (.btn)', css('.btn', 'color'), css('.btn', 'background'), 'text', C.rem('.btn', 1.0625) * 16, 700);
   add('주 단추 (.btn.primary)', css('.btn.primary', 'color'), css('.btn.primary', 'background'), 'text', C.rem('.btn', 1.0625) * 16, 700);

@@ -223,7 +223,7 @@
             const drop = PZ.el('circle', { cx: +(ex + Math.cos(t) * far).toFixed(3), cy: +(ey + Math.sin(t) * far).toFixed(3), r: rad, class: 'pleak' }, set);
             drop.style.setProperty('--dx', `${(Math.cos(t) * DRIP).toFixed(3)}px`);
             drop.style.setProperty('--dy', `${(Math.sin(t) * DRIP).toFixed(3)}px`);
-            drop.style.setProperty('--dl', `${i * 0.12}s`); // 가운데부터 차례로
+            drop.style.setProperty('--dl', `${i * 0.1}s`); // 가운데부터 차례로
           });
         }
       for (const [k, set] of shown) if (!now.has(k)) { set.remove(); shown.delete(k); }

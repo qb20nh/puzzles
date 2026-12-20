@@ -169,10 +169,19 @@
       const ev = evaluate(p, rects);
       return rects.every((q, i) => ev.bad[i] || !overlaps(q, nr) || inside(from, q) || inside(clueOf(q), nr));
     };
-    // 끌어서 새 조각을 만들면 틀린(빨간) 조각은 바로 지운다
-    const dropBad = () => { const ev = evaluate(p, rects); rects = rects.filter((_, i) => !ev.bad[i]); };
+    // 틀린(빨간) 조각을 지운다. keep은 두 번 눌러 만들기를 기다리는 한 칸 조각이라 남긴다
+    const dropBad = (keep) => {
+      const ev = evaluate(p, rects);
+      rects = rects.filter((q, i) => !ev.bad[i] || (keep && inside(keep, q)));
+    };
 
-    const start = (c) => { drag = { a: c, b: c, moved: false }; draw(); };
+    // 누르는 순간 틀린 조각은 사라진다. 그만두면(Esc 등) 되살린다
+    const start = (c) => {
+      const before = rects;
+      dropBad(anchor);
+      drag = { a: c, b: c, moved: false, before, wasBad: before.some((q) => inside(c, q)) && hit(c) < 0 };
+      draw();
+    };
     const stretch = (c) => {
       if (!drag || (c[0] === drag.b[0] && c[1] === drag.b[1])) return;
       if (c[0] !== drag.a[0] || c[1] !== drag.a[1]) drag.moved = true;
@@ -191,8 +200,9 @@
     });
     const end = () => {
       if (!drag) return;
-      const { a, b, moved } = drag;
+      const { a, b, moved, wasBad } = drag;
       drag = null;
+      if (!moved && wasBad && !(anchor && hit(anchor) >= 0)) { anchor = null; draw(); api.changed(); return; } // 틀린 조각을 누르기만 했으면 지우기만 한다
       const i = hit(a);
       const ai = anchor ? hit(anchor) : -1;
       // 그 한 칸 조각이 없어졌거나, 그대로 맞는 조각(숫자 1)이면 넓히지 않는다
@@ -215,7 +225,7 @@
       api.changed();
     };
     svg.addEventListener('pointerup', end);
-    const cancel = () => { drag = null; draw(); };
+    const cancel = () => { if (drag) rects = drag.before; drag = null; draw(); };
     svg.addEventListener('pointercancel', cancel);
     // 키보드: Enter·Space는 그 칸을 누르고 뗀 것, Shift+화살표로 조각을 넓히고 Shift를 떼면 놓는다 (Esc는 그만두기)
     board.keyboard({
@@ -238,7 +248,6 @@
         for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'cell' }, svg);
       for (const [y, x] of p.blocks || []) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'sblock' }, svg);
       rects.forEach(([t, l, rh, rw], i) => {
-        if (drag && drag.moved && ev.bad[i]) return; // 끄는 동안 틀린 조각은 이미 지운 것처럼 보인다
         PZ.el('rect', { x: M + l * S + 0.6, y: M + t * S + 0.6, width: rw * S - 1.2, height: rh * S - 1.2, rx: 1.2, class: 'piece' + (ev.bad[i] ? ' bad' : ' good') }, svg);
       });
       if (drag) {
@@ -274,7 +283,7 @@
     ],
     howto: [
       '한 모서리에서 반대쪽 모서리까지 끌거나, 두 모서리를 차례로 누릅니다.',
-      '조각을 누르면 지워집니다. 새 조각을 끌어 만들면 틀린 조각은 지워집니다.',
+      '조각을 누르면 지워집니다. 틀린 조각은 다음에 누르거나 끌기 시작할 때 사라집니다.',
       '맞은 조각은 덮지 못합니다. 그 조각의 숫자를 품거나, 새 조각도 맞거나, 그 조각 안에서 끌기 시작하면 덮어씁니다.',
       '맞는 조각은 초록 실선, 틀린 조각은 빨간 점선으로 보입니다.',
     ],

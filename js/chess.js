@@ -50,13 +50,74 @@
     }
   }
 
+  // 판 크기마다 칸에서 뻗는 줄(방향마다 가까운 칸부터)과 뛰는 말이 닿는 칸을 미리 구해 둔다 (풀이기가 가장 자주 쓴다)
+  const GEO = new Map();
+  function geo(n) {
+    if (GEO.has(n)) return GEO.get(n);
+    const N = n * n, inside = (y, x) => y >= 0 && y < n && x >= 0 && x < n, g = { rays: [], jumps: {} };
+    for (let k = 0; k < N; k++) {
+      const r = (k / n) | 0, c = k % n;
+      g.rays.push([...ORTH, ...DIAG].map(([dr, dc]) => { const a = []; for (let y = r + dr, x = c + dc; inside(y, x); y += dr, x += dc) a.push(y * n + x); return Int32Array.from(a); }));
+    }
+    for (const t of ORDER) {
+      const kind = KINDS[t];
+      if (kind.jump) g.jumps[t] = PZ.range(N).map((k) => Int32Array.from(kind.jump.filter(([dr, dc]) => inside(((k / n) | 0) + dr, (k % n) + dc)).map(([dr, dc]) => (((k / n) | 0) + dr) * n + (k % n) + dc)));
+    }
+    GEO.set(n, g);
+    return g;
+  }
+  // 미끄러지는 말이 쓰는 줄 번호 (geo의 rays 차례: 가로세로 넷, 대각선 넷)
+  const DIRS = { Q: [0, 1, 2, 3, 4, 5, 6, 7], R: [0, 1, 2, 3], B: [4, 5, 6, 7] };
+  const OPP = [2, 3, 0, 1, 6, 7, 4, 5]; // 반대 방향
+  const MASK = { Q: 0xff, R: 0x0f, B: 0xf0, N: 0, K: 0 }; // 미끄러지는 방향 비트
+
+  // 모든 말이 밝히는 칸 (reach와 같은 규칙)
   function lights(n, cells) {
-    const lit = new Uint8Array(n * n), mark = (j) => { lit[j] = 1; };
-    for (let k = 0; k < n * n; k++) {
+    const N = n * n, lit = new Uint8Array(N), g = geo(n);
+    for (let k = 0; k < N; k++) {
       const t = cells[k];
-      if (t && t !== WALL) reach(n, cells, k, t, mark);
+      if (!t || t === WALL) continue;
+      lit[k] = 1;
+      const js = g.jumps[t];
+      if (js) {
+        const a = js[k];
+        for (let i = 0; i < a.length; i++) if (cells[a[i]] !== WALL) lit[a[i]] = 1;
+      } else {
+        const rs = g.rays[k];
+        for (const d of DIRS[t]) {
+          const a = rs[d];
+          for (let i = 0; i < a.length; i++) {
+            const j = a[i], v = cells[j];
+            if (v === WALL) break;
+            lit[j] = 1;
+            if (v) break; // 다른 말에 막힌다 (그 말이 있는 칸까지는 밝다)
+          }
+        }
+      }
     }
     return lit;
+  }
+
+  // 거꾸로 찾기: 어두운 칸 j를 t 말로 밝힐 수 있는 빈 자리를 out에 넣고 개수를 돌려준다 (reach로 찾는 것과 같은 자리들).
+  // 미끄러지는 말은 j에서 줄을 따라가며 빈칸이 이어지는 동안의 자리, 뛰는 말은 j에서 거꾸로 뛴 빈 자리 (뛰는 방향 모음이 대칭이라 같은 칸들)
+  function reachers(n, cells, j, t, out) {
+    const g = geo(n), js = g.jumps[t];
+    let m = 0;
+    out[m++] = j;
+    if (js) {
+      const a = js[j];
+      for (let i = 0; i < a.length; i++) if (!cells[a[i]]) out[m++] = a[i];
+    } else {
+      const rs = g.rays[j];
+      for (const d of DIRS[t]) {
+        const a = rs[d];
+        for (let i = 0; i < a.length; i++) {
+          if (cells[a[i]]) break; // 벽이나 다른 말에 막힌다
+          out[m++] = a[i];
+        }
+      }
+    }
+    return m;
   }
 
   const emptyCells = (p) => {
@@ -85,11 +146,36 @@
       most[t] = m;
     }
     let count = 0, nodes = 0, remaining = p.pieces.length;
+    const buf = new Int32Array(4 * n + 9);
+    // 칸마다 몇 번 밝혀졌는지를 들고 다니며 말을 놓고 뺄 때 바뀌는 곳만 고친다 (lights를 매번 새로 구하지 않게).
+    // 놓을 때: 그 칸을 지나던 미끄러지는 말의 줄이 그 칸에서 막히고(behind), 새 말이 밝히는 칸이 더해진다(own)
+    const g = geo(n), lit = new Int32Array(N);
+    let dark = need;
+    const up = (j) => { if (lit[j]++ === 0) dark--; }, down = (j) => { if (--lit[j] === 0) dark++; };
+    const behind = (s, f) => {
+      const rs = g.rays[s];
+      for (let e = 0; e < 8; e++) {
+        const a = rs[e];
+        let q = -1;
+        for (let i = 0; i < a.length; i++) { const v = cells[a[i]]; if (v) { if (v !== WALL) q = a[i]; break; } }
+        if (q < 0 || !((MASK[cells[q]] >> OPP[e]) & 1)) continue;
+        const b = rs[OPP[e]];
+        for (let i = 0; i < b.length; i++) { const j = b[i], v = cells[j]; if (v === WALL) break; f(j); if (v) break; }
+      }
+    };
+    const own = (s, t, f) => {
+      f(s);
+      const js = g.jumps[t];
+      if (js) { const a = js[s]; for (let i = 0; i < a.length; i++) if (cells[a[i]] !== WALL) f(a[i]); return; }
+      for (const d of DIRS[t]) {
+        const a = g.rays[s][d];
+        for (let i = 0; i < a.length; i++) { const j = a[i], v = cells[j]; if (v === WALL) break; f(j); if (v) break; }
+      }
+    };
+    const put = (s, t) => { behind(s, down); cells[s] = t; own(s, t, up); };
+    const take = (s, t) => { own(s, t, down); cells[s] = ''; behind(s, up); };
     const rec = () => {
       if (++nodes > budget) return true;
-      const lit = lights(n, cells);
-      let dark = 0;
-      for (let k = 0; k < N; k++) if (!lit[k] && cells[k] !== WALL) dark++;
       if (!remaining) {
         if (!dark) { count++; return count >= limit; }
         return false;
@@ -101,22 +187,23 @@
       // 어두운 칸 하나를 고른다 (밝힐 수 있는 놓기가 가장 적은 칸)
       let best = null;
       if (dark) {
-        // 놓을 수 있는 (종류, 자리)마다, 어두운 칸 가운데 그 말이 밝히는 칸에 그 놓기를 모은다.
-        // 새 말은 다른 말의 줄을 막을 뿐이므로, 어두운 칸이 밝아지는 것은 새 말이 직접 밝힐 때뿐이다
-        const opts = new Map();
-        for (let k = 0; k < N; k++) if (!lit[k] && cells[k] !== WALL) opts.set(k, []);
+        // 어두운 칸마다 그 칸을 밝힐 수 있는 (종류, 자리) 수를 센다. 새 말은 다른 말의 줄을 막을 뿐이므로,
+        // 어두운 칸이 밝아지는 것은 새 말이 직접 밝힐 때뿐이다. 놓기가 가장 적은 칸(같으면 앞 칸)을 고른다
+        let bestK = -1, bestN = Infinity;
+        for (let k = 0; k < N; k++) {
+          if (lit[k] || cells[k] === WALL) continue;
+          // 지금까지 가장 적은 칸보다 많아지면 더 셀 필요가 없다 (0인지와 더 적은지만 본다)
+          let m = 0;
+          for (let i = 0; i < ORDER.length && m < bestN; i++) if (left[ORDER[i]]) m += reachers(n, cells, k, ORDER[i], buf);
+          if (!m) return false;
+          if (m < bestN) { bestN = m; bestK = k; }
+        }
+        // 고른 칸의 놓기를 종류 차례, 자리 차례로 (전에 판 전체를 훑어 모으던 차례와 같게)
+        best = [];
         for (const t of ORDER) {
           if (!left[t]) continue;
-          for (let s = 0; s < N; s++) {
-            if (cells[s]) continue;
-            cells[s] = t;
-            reach(n, cells, s, t, (j) => { const o = opts.get(j); if (o) o.push([t, s]); });
-            cells[s] = '';
-          }
-        }
-        for (const o of opts.values()) {
-          if (!o.length) return false;
-          if (!best || o.length < best.length) best = o;
+          const m = reachers(n, cells, bestK, t, buf), ss = Array.from(buf.subarray(0, m)).sort((a, b) => a - b);
+          for (const s of ss) best.push([t, s]);
         }
       } else {
         // 모두 밝은데 말이 남았다: 남은 말 하나를 아무 빈칸에나 놓아 본다
@@ -125,9 +212,9 @@
         for (let s = 0; s < N; s++) if (!cells[s]) best.push([t, s]);
       }
       for (const [t, s] of best) {
-        cells[s] = t; left[t]--; remaining--;
+        put(s, t); left[t]--; remaining--;
         const stop = rec();
-        cells[s] = ''; left[t]++; remaining++;
+        take(s, t); left[t]++; remaining++;
         if (stop) return true;
       }
       return false;

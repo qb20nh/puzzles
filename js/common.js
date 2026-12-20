@@ -113,29 +113,29 @@
 
   // 격자 위 무작위 해밀턴 경로 (backbite). 칸 번호 = r*w+c
   PZ.hamPath = (h, w, r) => {
-    let path = [];
+    // 길과 칸마다 길 위 자리(idx)를 형식 배열에 두고, 뒤집을 때 바뀌는 부분만 제자리에서 고친다
+    const N = h * w, path = new Int32Array(N), idx = new Int32Array(N);
+    let k = 0;
     for (let i = 0; i < h; i++)
-      for (let j = 0; j < w; j++) path.push(i * w + (i % 2 ? w - 1 - j : j));
-    const nb = (c) => {
-      const y = (c / w) | 0, x = c % w, out = [];
-      if (y > 0) out.push(c - w);
-      if (y < h - 1) out.push(c + w);
-      if (x > 0) out.push(c - 1);
-      if (x < w - 1) out.push(c + 1);
-      return out;
+      for (let j = 0; j < w; j++) path[k++] = i * w + (i % 2 ? w - 1 - j : j);
+    for (let i = 0; i < N; i++) idx[path[i]] = i;
+    const flip = (a, b) => { // path[a..b]를 뒤집는다
+      for (; a < b; a++, b--) { const x = path[a], y = path[b]; path[a] = y; path[b] = x; idx[y] = a; idx[x] = b; }
     };
-    const iters = h * w * 60;
-    const idx = new Int32Array(h * w);
+    const iters = h * w * 60, cands = [];
     for (let it = 0; it < iters; it++) {
-      if (r() < 0.5) path.reverse();
-      path.forEach((c, i) => (idx[c] = i));
-      const L = path.length - 1, end = path[L];
-      const cands = nb(end).filter((c) => c !== path[L - 1]);
+      if (r() < 0.5) flip(0, N - 1);
+      // 끝 칸의 이웃 (위·아래·왼쪽·오른쪽 차례) 가운데 바로 앞 칸이 아닌 것으로 끝을 잇고, 그 뒤를 뒤집는다 (backbite)
+      const L = N - 1, end = path[L], prev = path[L - 1], y = (end / w) | 0, x = end % w;
+      cands.length = 0;
+      if (y > 0 && end - w !== prev) cands.push(end - w);
+      if (y < h - 1 && end + w !== prev) cands.push(end + w);
+      if (x > 0 && end - 1 !== prev) cands.push(end - 1);
+      if (x < w - 1 && end + 1 !== prev) cands.push(end + 1);
       if (!cands.length) continue;
-      const i = idx[cands[PZ.randInt(r, cands.length)]];
-      path = path.slice(0, i + 1).concat(path.slice(i + 1).reverse());
+      flip(idx[cands[PZ.randInt(r, cands.length)]] + 1, L);
     }
-    return path;
+    return Array.from(path);
   };
 
   // 두 칸 사이를 곧게 지나는 칸들 (끝 칸 포함, 시작 칸 제외). 빨리 끌어 건너뛴 칸을 채울 때 씀

@@ -12,7 +12,7 @@
   // 덮인 칸은 블록 자리로 정해지므로 이것만으로 상태가 하나로 정해진다. 같은 모양 블록은 구별하지 않는다.
   const CODE = { B: 1, V: 2, H: 3, S: 4 }, TYPE = [null, 'B', 'V', 'H', 'S'];
   const encode = (arr) => { let v = 0; for (let k = arr.length - 1; k >= 0; k--) v = v * 5 + arr[k]; return v; };
-  const decode = (num, arr) => { for (let k = 0; k < arr.length; k++) { arr[k] = num % 5; num = Math.floor(num / 5); } return arr; };
+  const decode = (num, arr) => { for (let k = 0; k < arr.length; k++) { const d = num % 5; arr[k] = d; num = (num - d) / 5; } return arr; };
   const keyOf = (pieces, w, h) => { const arr = new Array(w * h).fill(0); for (const { t, r, c } of pieces) arr[r * w + c] = CODE[t]; return encode(arr); };
   const piecesOf = (key, w, h) => decode(key, new Array(w * h)).flatMap((v, k) => (v ? [{ t: TYPE[v], r: (k / w) | 0, c: k % w }] : []));
 
@@ -39,7 +39,7 @@
 
   // 한 수로 갈 수 있는 상태들을 visit(열쇠)로 넘긴다
   function makeStepper(w, h) {
-    const N = w * h, arr = new Array(N), occ = new Int8Array(N);
+    const N = w * h, arr = new Array(N), occ = new Int8Array(N), P = PZ.range(N).map((k) => 5 ** k);
     return (key, visit) => {
       decode(key, arr);
       occ.fill(-1);
@@ -59,10 +59,9 @@
             let free = true;
             for (let y = 0; y < ph && free; y++) for (let x = 0; x < pw; x++) { const o = occ[(nr + y) * w + nc + x]; if (o !== -1 && o !== k) { free = false; break; } }
             if (!free) break;
+            // 옮긴 블록 자리만 바뀌므로 열쇠도 그 두 자리만 고친다 (encode와 같은 값, 2^53 아래라 정확하다)
             const nk = nr * w + nc;
-            arr[k] = 0; arr[nk] = t;
-            visit(encode(arr));
-            arr[nk] = 0; arr[k] = t;
+            visit(key + t * (P[nk] - P[k]));
           }
         }
       }

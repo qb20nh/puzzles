@@ -46,31 +46,37 @@
         cap[t][i] = Math.min(cap[t][i], f(p.top[i], t), f(p.bottom[i], n - 1 - t));
       }
     let count = 0, nodes = 0;
+    // 칸을 줄 차례로 채우므로 줄마다 앞에서부터 본 가장 높은 빌딩과 보이는 수를 들고 다닌다 (prefixOk와 같은 판정).
+    // 앞에서 보이는 수는 늘기만 하므로 단서를 넘으면 틀리고, 가장 높은 빌딩(n)이 나오면 그 뒤로 바뀌지 않으므로 그때 단서와 같아야 한다
+    const rM = new Int32Array(n), rK = new Int32Array(n), cM = new Int32Array(n), cK = new Int32Array(n);
+    const back = (vals) => { let m = 0, k = 0; for (let t = n - 1; t >= 0; t--) if (vals[t] > m) { m = vals[t]; k++; } return k; };
+    const col = new Int32Array(n);
     const rec = (k) => {
       if (++nodes > budget) return true;
       if (k === n * n) { count++; return count >= limit; }
       const r = (k / n) | 0, c = k % n;
       const lo = giv[r][c] || 1, hi = giv[r][c] || cap[r][c];
+      const L = p.left[r], T = p.top[c], m0 = rM[r], k0 = rK[r], m1 = cM[c], k1 = cK[c];
       for (let v = lo; v <= hi; v++) {
         const bit = 1 << v;
         if (rowU[r] & bit || colU[c] & bit) continue;
+        const rm = v > m0 ? v : m0, rk = v > m0 ? k0 + 1 : k0, cm = v > m1 ? v : m1, ck = v > m1 ? k1 + 1 : k1;
+        if (L && (rk > L || (rm === n && rk !== L))) continue;
+        if (T && (ck > T || (cm === n && ck !== T))) continue;
         g[r][c] = v;
         let ok = true;
-        // 왼쪽·위쪽은 앞에서부터 차므로 부분 검사, 줄이 끝나면 반대쪽까지 검사
-        const row = g[r], col = g.map((x) => x[c]);
-        if (!prefixOk(row, p.left[r], n) || !prefixOk(col, p.top[c], n)) ok = false;
-        if (ok && c === n - 1) {
-          if (p.left[r] && visible(row) !== p.left[r]) ok = false;
-          if (p.right[r] && visible(row.toReversed()) !== p.right[r]) ok = false;
-        }
-        if (ok && r === n - 1) {
-          if (p.top[c] && visible(col) !== p.top[c]) ok = false;
-          if (p.bottom[c] && visible(col.toReversed()) !== p.bottom[c]) ok = false;
+        // 줄이 끝나면 반대쪽에서 본 수도 (왼쪽·위쪽은 위에서 이미 맞췄다)
+        if (c === n - 1 && p.right[r] && back(g[r]) !== p.right[r]) ok = false;
+        if (ok && r === n - 1 && p.bottom[c]) {
+          for (let t = 0; t < n; t++) col[t] = g[t][c];
+          if (back(col) !== p.bottom[c]) ok = false;
         }
         if (ok) {
           rowU[r] |= bit; colU[c] |= bit;
+          rM[r] = rm; rK[r] = rk; cM[c] = cm; cK[c] = ck;
           const stop = rec(k + 1);
           rowU[r] &= ~bit; colU[c] &= ~bit;
+          rM[r] = m0; rK[r] = k0; cM[c] = m1; cK[c] = k1;
           if (stop) { g[r][c] = 0; return true; }
         }
         g[r][c] = 0;

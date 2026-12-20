@@ -8,30 +8,40 @@
   const holds = (op, a, b) => !op || !a || !b || (op === '<' ? a < b : a > b);
 
   function solveCount(p, limit = 2, budget = 2e6) {
-    const n = p.n, g = PZ.grid(n, n, 0);
-    const rowU = new Array(n).fill(0), colU = new Array(n).fill(0);
+    const n = p.n, N = n * n, g = new Int32Array(N);
+    const rowU = new Int32Array(n), colU = new Int32Array(n);
+    // 칸마다 미리: 넣을 수 있는 수(비트). 주어진 수, 오른쪽·아래가 주어진 수일 때의 부등호, < 왼쪽은 n이 아니고 > 왼쪽은 1이 아님.
+    // 왼쪽·위 칸과의 부등호(1: 앞 칸이 작다, 2: 앞 칸이 크다)는 채운 값으로 그때그때 본다
+    const allow = new Int32Array(N), lop = new Int8Array(N), uop = new Int8Array(N), code = (op) => (op === '<' ? 1 : op === '>' ? 2 : 0);
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++) {
+        const k = r * n + c, giv = p.givens[r][c];
+        for (let v = giv || 1; v <= (giv || n); v++) {
+          if (c < n - 1 && !holds(p.h[r][c], v, p.givens[r][c + 1])) continue;
+          if (r < n - 1 && !holds(p.v[r][c], v, p.givens[r + 1][c])) continue;
+          if (c < n - 1 && p.h[r][c] === '<' && v === n) continue;
+          if (c < n - 1 && p.h[r][c] === '>' && v === 1) continue;
+          if (r < n - 1 && p.v[r][c] === '<' && v === n) continue;
+          if (r < n - 1 && p.v[r][c] === '>' && v === 1) continue;
+          allow[k] |= 1 << v;
+        }
+        if (c > 0) lop[k] = code(p.h[r][c - 1]);
+        if (r > 0) uop[k] = code(p.v[r - 1][c]);
+      }
     let count = 0, nodes = 0;
     const rec = (k) => {
       if (++nodes > budget) return true;
-      if (k === n * n) { count++; return count >= limit; }
-      const r = (k / n) | 0, c = k % n;
-      const giv = p.givens[r][c];
-      for (let v = giv || 1; v <= (giv || n); v++) {
+      if (k === N) { count++; return count >= limit; }
+      const r = (k / n) | 0, c = k - r * n;
+      const m = allow[k] & ~rowU[r] & ~colU[c], lo = lop[k], uo = uop[k], L = lo ? g[k - 1] : 0, U = uo ? g[k - n] : 0;
+      for (let v = 1; v <= n; v++) {
         const bit = 1 << v;
-        if (rowU[r] & bit || colU[c] & bit) continue;
-        if (c > 0 && !holds(p.h[r][c - 1], g[r][c - 1], v)) continue;
-        if (r > 0 && !holds(p.v[r - 1][c], g[r - 1][c], v)) continue;
-        // 오른쪽·아래 칸이 문제에 주어진 수라면 미리 확인
-        if (c < n - 1 && !holds(p.h[r][c], v, p.givens[r][c + 1])) continue;
-        if (r < n - 1 && !holds(p.v[r][c], v, p.givens[r + 1][c])) continue;
-        // 부등호가 이어지면 최솟값/최댓값 여유 확인 (간단히: '<'의 왼쪽은 n일 수 없음)
-        if (c < n - 1 && p.h[r][c] === '<' && v === n) continue;
-        if (c < n - 1 && p.h[r][c] === '>' && v === 1) continue;
-        if (r < n - 1 && p.v[r][c] === '<' && v === n) continue;
-        if (r < n - 1 && p.v[r][c] === '>' && v === 1) continue;
-        g[r][c] = v; rowU[r] |= bit; colU[c] |= bit;
+        if (!(m & bit)) continue;
+        if (lo === 1 ? L >= v : lo === 2 && L <= v) continue;
+        if (uo === 1 ? U >= v : uo === 2 && U <= v) continue;
+        g[k] = v; rowU[r] |= bit; colU[c] |= bit;
         const stop = rec(k + 1);
-        g[r][c] = 0; rowU[r] &= ~bit; colU[c] &= ~bit;
+        g[k] = 0; rowU[r] &= ~bit; colU[c] &= ~bit;
         if (stop) return true;
       }
       return false;

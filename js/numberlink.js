@@ -30,46 +30,17 @@
     const done = new Uint8Array(K);
     const comp = new Int32Array(N);
     const stack = new Int32Array(N);
-    // 상태 검사: cur = 지금 잇는 쌍, head = 그 쌍의 머리
+    // 상태 검사: cur = 지금 잇는 쌍, head = 그 쌍의 머리 (가장 자주 불려서 이웃을 형식 배열로, 버퍼는 다시 쓴다)
+    const nbT = nb.map((a) => Int32Array.from(a)), used = new Uint8Array(N);
+    const touches = (c, x) => { const a = nbT[c]; for (let i = 0; i < a.length; i++) if (comp[a[i]] === x) return true; return false; };
     const feasible = (cur, head) => {
-      // 빈칸 + 아직 못 이은 쌍의 끝을 묶어 연결 요소를 만든다
-      comp.fill(-1);
-      let nc = 0;
-      const open = (c) => own[c] === -1;
-      for (let s = 0; s < N; s++) {
-        if (!open(s) || comp[s] >= 0) continue;
-        let sp = 0;
-        stack[sp++] = s; comp[s] = nc;
-        while (sp) {
-          const c = stack[--sp];
-          for (const d of nb[c]) if (open(d) && comp[d] < 0) { comp[d] = nc; stack[sp++] = d; }
-        }
-        nc++;
-      }
-      // 각 빈 요소는 남은 쌍 하나가 양 끝 모두 닿아야 채울 수 있다
-      const used = new Uint8Array(nc);
-      const touches = (c, x) => { for (const d of nb[c]) if (comp[d] === x) return true; return false; };
-      const ends = (k) => (k === cur ? [head, B[k]] : [A[k], B[k]]);
-      for (let k = 0; k < K; k++) {
-        if (done[k]) continue;
-        const [e1, e2] = ends(k);
-        if (nb[e1].includes(e2)) { // 이미 붙어 있음
-          for (const d of nb[e1]) if (comp[d] >= 0 && touches(e2, comp[d])) used[comp[d]] = 1;
-          continue;
-        }
-        let ok = false;
-        for (const d of nb[e1]) {
-          const x = comp[d];
-          if (x >= 0 && touches(e2, x)) { ok = true; used[x] = 1; }
-        }
-        if (!ok) return false;
-      }
-      for (let x = 0; x < nc; x++) if (!used[x]) return false;
-      // 막다른 빈칸: 빈칸은 경로 가운데에 놓이므로 열린 이웃이 둘 이상 있어야 한다
+      // 막다른 빈칸: 빈칸은 경로 가운데에 놓이므로 열린 이웃이 둘 이상 있어야 한다 (가장 싸고 자주 걸려서 먼저 본다)
       for (let c = 0; c < N; c++) {
         if (own[c] !== -1) continue;
         let deg = 0;
-        for (const d of nb[c]) {
+        const a = nbT[c];
+        for (let i = 0; i < a.length; i++) {
+          const d = a[i];
           if (own[d] === -1) deg++;
           else {
             const k = own[d];
@@ -78,6 +49,38 @@
         }
         if (deg < 2) return false;
       }
+      // 빈칸 + 아직 못 이은 쌍의 끝을 묶어 연결 요소를 만든다
+      comp.fill(-1);
+      let nc = 0;
+      for (let s = 0; s < N; s++) {
+        if (own[s] !== -1 || comp[s] >= 0) continue;
+        let sp = 0;
+        stack[sp++] = s; comp[s] = nc;
+        while (sp) {
+          const a = nbT[stack[--sp]];
+          for (let i = 0; i < a.length; i++) { const d = a[i]; if (own[d] === -1 && comp[d] < 0) { comp[d] = nc; stack[sp++] = d; } }
+        }
+        nc++;
+      }
+      // 각 빈 요소는 남은 쌍 하나가 양 끝 모두 닿아야 채울 수 있다
+      used.fill(0, 0, nc);
+      for (let k = 0; k < K; k++) {
+        if (done[k]) continue;
+        const e1 = k === cur ? head : A[k], e2 = B[k], a1 = nbT[e1];
+        let next = false;
+        for (let i = 0; i < a1.length; i++) if (a1[i] === e2) next = true;
+        if (next) { // 이미 붙어 있음
+          for (let i = 0; i < a1.length; i++) { const x = comp[a1[i]]; if (x >= 0 && touches(e2, x)) used[x] = 1; }
+          continue;
+        }
+        let ok = false;
+        for (let i = 0; i < a1.length; i++) {
+          const x = comp[a1[i]];
+          if (x >= 0 && touches(e2, x)) { ok = true; used[x] = 1; }
+        }
+        if (!ok) return false;
+      }
+      for (let x = 0; x < nc; x++) if (!used[x]) return false;
       return true;
     };
     let count = 0, nodes = 0;

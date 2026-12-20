@@ -49,7 +49,9 @@
           const w = new Map();
           for (const k of ids) for (const win of wins[k]) w.set(win[0], win);
           const around = [...new Set(ids.flatMap((k) => nb[k]))].filter((o) => !ids.includes(o));
-          out.push({ letter, cells: ids, wins: [...w.values()], out: around });
+          // w4·ou·li: 풀이기·생성기가 자주 도는 값들을 평평한 배열로 (wins를 넷씩 이어 붙인 것, out, 글자 번호)
+          const ws = [...w.values()];
+          out.push({ letter, cells: ids, wins: ws, out: around, w4: Int32Array.from(ws.flat()), ou: Int32Array.from(around), li: 'LITS'.indexOf(letter), id: out.length });
         }
     // 칸마다 그 칸에 맞닿는 자리들 (조각을 놓은 뒤 새로 붙일 수 있는 자리를 바로 찾으려고)
     out.byOut = PZ.range(n * n).map(() => []);
@@ -71,14 +73,14 @@
   function solveCount(p, limit = 2, budget = 3e4, sols, stat) {
     const n = p.n, N = n * n, nb = PZ.neighbours(n, n);
     const reg = p.region.flat(), all = placementsOf(p), R = all.length;
-    const shaded = new Uint8Array(N), letter = new Array(N).fill(null);
+    const shaded = new Uint8Array(N), letter = new Int8Array(N).fill(-1); // letter: 칠한 칸의 조각 글자 번호 (pl.li), 없으면 -1
     // 조각을 놓아도 2×2가 생기지 않고, 다른 구역의 같은 모양 조각과 맞닿지 않는지
     const fits = (pl) => {
-      const cs = pl.cells;
+      const cs = pl.cells, w4 = pl.w4;
       shaded[cs[0]] = shaded[cs[1]] = shaded[cs[2]] = shaded[cs[3]] = 1;
       let ok = true;
-      for (const w of pl.wins) if (shaded[w[0]] && shaded[w[1]] && shaded[w[2]] && shaded[w[3]]) { ok = false; break; }
-      if (ok) { const g = reg[cs[0]]; for (const o of pl.out) if (letter[o] === pl.letter && reg[o] !== g) { ok = false; break; } }
+      for (let i = 0; i < w4.length; i += 4) if (shaded[w4[i]] && shaded[w4[i + 1]] && shaded[w4[i + 2]] && shaded[w4[i + 3]]) { ok = false; break; }
+      if (ok) { const g = reg[cs[0]], ou = pl.ou, L = pl.li; for (let i = 0; i < ou.length; i++) if (letter[ou[i]] === L && reg[ou[i]] !== g) { ok = false; break; } }
       shaded[cs[0]] = shaded[cs[1]] = shaded[cs[2]] = shaded[cs[3]] = 0;
       return ok;
     };
@@ -90,13 +92,14 @@
       let s = -1, total = 0;
       for (let c = 0; c < N; c++) if (shaded[c]) { pot[c] = stamp; total++; if (s < 0) s = c; }
       if (s < 0) return true;
-      for (const list of remaining) for (const pl of list) for (const c of pl.cells) pot[c] = stamp;
+      for (const list of remaining) for (let i = 0; i < list.length; i++) { const cs = list[i].cells; pot[cs[0]] = pot[cs[1]] = pot[cs[2]] = pot[cs[3]] = stamp; }
       let top = 0, got = 0;
       stack[top++] = s; seen[s] = stamp;
       while (top) {
         const c = stack[--top];
         if (shaded[c]) got++;
-        for (const o of nb[c]) if (pot[o] === stamp && seen[o] !== stamp) { seen[o] = stamp; stack[top++] = o; }
+        const ns = nb[c];
+        for (let i = 0; i < ns.length; i++) { const o = ns[i]; if (pot[o] === stamp && seen[o] !== stamp) { seen[o] = stamp; stack[top++] = o; } }
       }
       return got === total;
     };
@@ -113,12 +116,22 @@
         return count >= limit;
       }
       for (const pl of cands[best]) {
-        for (const c of pl.cells) { shaded[c] = 1; letter[c] = pl.letter; }
-        const next = cands.map((list, g) => (g === best || !list ? null : list.filter(fits)));
-        if (next.every((list, g) => !cands[g] || g === best || list.length) && connectable(next.filter(Boolean))) {
-          if (rec(next)) { for (const c of pl.cells) { shaded[c] = 0; letter[c] = null; } return true; }
+        for (const c of pl.cells) { shaded[c] = 1; letter[c] = pl.li; }
+        // 남은 구역마다 아직 들어맞는 자리만 (어느 구역이 비면 바로 그만)
+        const next = new Array(R).fill(null), live = [];
+        let dead = false;
+        for (let g = 0; g < R && !dead; g++) {
+          const list = cands[g];
+          if (g === best || !list) continue;
+          const keep = [];
+          for (let i = 0; i < list.length; i++) if (fits(list[i])) keep.push(list[i]);
+          if (!keep.length) dead = true;
+          next[g] = keep; live.push(keep);
         }
-        for (const c of pl.cells) { shaded[c] = 0; letter[c] = null; }
+        if (!dead && connectable(live)) {
+          if (rec(next)) { for (const c of pl.cells) { shaded[c] = 0; letter[c] = -1; } return true; }
+        }
+        for (const c of pl.cells) { shaded[c] = 0; letter[c] = -1; }
       }
       return false;
     };
@@ -142,7 +155,7 @@
     const n = Math.sqrt(region.length) | 0, keep = region[c];
     region[c] = g;
     let k = 0;
-    for (const ids of aroundOf(n)[c]) if (ids.every((x) => region[x] === g)) k++;
+    for (const ids of aroundOf(n)[c]) if (region[ids[0]] === g && region[ids[1]] === g && region[ids[2]] === g && region[ids[3]] === g) k++;
     region[c] = keep;
     return k;
   }
@@ -165,33 +178,34 @@
     const { n, band: [lo, hi] } = DIFF[diff], N = n * n, nb = PZ.neighbours(n, n);
     let best = null, gap = Infinity, seen = 0;
     for (;;) {
-      const shaded = new Uint8Array(N), letter = new Array(N).fill(null), owner = new Int16Array(N).fill(-1);
+      const shaded = new Uint8Array(N), letter = new Int8Array(N).fill(-1), owner = new Int16Array(N).fill(-1);
       const pieces = [];
       const target = Math.round(N / 5.5);
       // 빈 칸에만, 같은 모양 조각과 맞닿지 않게, 2×2가 생기지 않게 (자리마다 미리 구한 이웃·2×2 창을 쓴다)
       const ok = (pl) => {
-        const cs = pl.cells;
+        const cs = pl.cells, ou = pl.ou, w4 = pl.w4, L = pl.li;
         if (shaded[cs[0]] || shaded[cs[1]] || shaded[cs[2]] || shaded[cs[3]]) return false;
-        for (const o of pl.out) if (letter[o] === pl.letter) return false;
+        for (let i = 0; i < ou.length; i++) if (letter[ou[i]] === L) return false;
         shaded[cs[0]] = shaded[cs[1]] = shaded[cs[2]] = shaded[cs[3]] = 1;
         let good = true;
-        for (const w of pl.wins) if (shaded[w[0]] && shaded[w[1]] && shaded[w[2]] && shaded[w[3]]) { good = false; break; }
+        for (let i = 0; i < w4.length; i += 4) if (shaded[w4[i]] && shaded[w4[i + 1]] && shaded[w4[i + 2]] && shaded[w4[i + 3]]) { good = false; break; }
         shaded[cs[0]] = shaded[cs[1]] = shaded[cs[2]] = shaded[cs[3]] = 0;
         return good;
       };
       // 이미 놓은 조각에 맞닿는 자리 가운데 조건에 맞는 것을 모두 모아 하나를 고른다.
       // 후보는 판 전체를 매번 훑지 않고 이어 간다: 조각을 놓으면 그 조각에 맞닿는 자리를 더하고, 조건이 깨진 자리는 뺀다
       const all = placesFor(n);
-      let cands = all.filter(ok);
-      const inC = new Set();
+      // 빈 판에서는 모든 자리가 맞는다 (조각 하나로는 2×2가 생기지 않는다) 그래서 첫 조각은 거르지 않고 전체에서 고른다
+      let cands = all;
+      const inC = new Uint8Array(all.length); // 후보에 넣은 자리 (pl.id)
       for (;;) {
-        cands = cands.filter(ok);
+        if (pieces.length) cands = cands.filter(ok);
         if (!cands.length || pieces.length >= target) break;
-        const { letter: L, cells: ids } = cands[PZ.randInt(r, cands.length)];
+        const { li: L, cells: ids } = cands[PZ.randInt(r, cands.length)];
         for (const c of ids) { shaded[c] = 1; letter[c] = L; owner[c] = pieces.length; }
-        if (!pieces.length) { cands = []; inC.clear(); }
+        if (!pieces.length) { cands = []; inC.fill(0); }
         pieces.push(ids);
-        for (const c of ids) for (const pl of all.byOut[c]) if (!inC.has(pl)) { inC.add(pl); cands.push(pl); }
+        for (const c of ids) for (const pl of all.byOut[c]) if (!inC[pl.id]) { inC[pl.id] = 1; cands.push(pl); }
       }
       if (pieces.length < target * 0.85) continue;
       // 구역 키우기 (막히면 같은 조각 배치로 몇 번 다시 키운다)

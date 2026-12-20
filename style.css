@@ -373,6 +373,15 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .keypad { gap: 6px; }
   .key { min-height: 46px; }
 }
+/* 세로로 쌓는 화면(옆 칸 배치가 아닐 때): 위에는 제목 줄, 판은 남은 자리 한가운데, 단추·숫자판은 엄지가 닿는 아래 */
+@media not (((min-width: 960px) and (min-height: 600px)) or ((max-height: 560px) and (min-width: 600px))) {
+  body:has(#play:not([hidden])) { display: flex; flex-direction: column; }
+  body:has(#play:not([hidden])) main { flex: 1; display: flex; flex-direction: column; }
+  .play { flex: 1; display: flex; flex-direction: column; width: 100%; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .stage { flex: 1; justify-content: center; }
+  /* 알림은 아래 단추를 가리지 않게 위에 */
+  body:has(#play:not([hidden])) .toast { inset: max(12px, env(safe-area-inset-top)) 16px auto; translate: none; margin-inline: auto; width: fit-content; }
+}
 
 /* 두 색 채우기 */
 .bin, .seen { fill: var(--f); stroke: var(--f); stroke-width: .35; } /* 칠한 칸도 빈칸 테두리와 같은 굵기로 제 색 테를 둘러, 칠해도 칸 크기가 그대로 */

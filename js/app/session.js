@@ -227,5 +227,5 @@ export function show(p, q, label, mode) {
   setInfo();
   undoState();
   $('pinfo').textContent = label + ' · ' + $('pinfo').textContent;
-  if (resumed) $('msg').textContent = saved.done ? '이미 다 푼 판입니다. 처음부터를 누르면 다시 풀 수 있습니다.' : '풀던 곳에서 이어 풉니다. 처음부터를 눌러도 되돌리기로 돌아올 수 있습니다.';
+  if (resumed) toast(saved.done ? '이미 다 푼 판입니다. 처음부터를 누르면 다시 풀 수 있습니다.' : '풀던 곳에서 이어 풉니다. 처음부터를 눌러도 되돌리기로 돌아올 수 있습니다.');
 }

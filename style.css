@@ -447,8 +447,8 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .hnum.off { fill: color-mix(in srgb, var(--on-ink) 85%, var(--wall)); }
 
 /* 진주 고리 */
-.mline { stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
-.mhalo { stroke: var(--card); stroke-width: 2.6; stroke-linecap: butt; pointer-events: none; } /* 선 둘레 받침 */
+.mline { fill: none; stroke-linejoin: round; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
+.mhalo { fill: none; stroke: var(--card); stroke-width: 2.6; stroke-linecap: butt; stroke-linejoin: round; pointer-events: none; } /* 선 둘레 받침 */
 .mendhalo { fill: var(--card); pointer-events: none; }
 .mline.done { stroke: oklch(var(--pal-l) var(--pal-c) 135); }
 .pearl { stroke: var(--ink); stroke-width: .7; pointer-events: none; }
@@ -456,6 +456,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .pearl.black { fill: var(--ink); }
 .pearl.err { stroke: var(--bad); stroke-width: 1.1; }
 .pearl.black.err { fill: var(--bad); }
+.perr { fill: none; stroke: var(--bad); stroke-width: 1.1; pointer-events: none; } /* 틀린 진주 테두리: 선 위에 한 번 더 */
 .mdot.err { fill: var(--bad); stroke: var(--card); stroke-width: 1; paint-order: stroke; pointer-events: none; } /* 선 위에 놓여 바탕색 받침으로 둘러 선과 떼어 놓는다 */
 .mend { fill: var(--card); stroke: var(--accent); stroke-width: .8; pointer-events: none; }
 

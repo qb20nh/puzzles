@@ -375,8 +375,9 @@
         const d = PZ.DIRS.findIndex(([y, x]) => y === dr && x === dc);
         if (d >= 0) {
           const id = ed.at(prev[0], prev[1], d);
-          on[id] ^= 1;
-          draw();
+          // 선은 갈래를 치지 않는다: 새로 그으면 어느 끝이든 선이 셋이 되는 곳이면 긋지 않는다 (지우기는 언제나 된다)
+          const deg = ([r, c]) => [0, 1, 2, 3].filter((k) => { const e = ed.at(r, c, k); return e >= 0 && on[e]; }).length;
+          if (on[id] || (deg(prev) < 2 && deg(c) < 2)) { on[id] ^= 1; draw(); }
         }
         prev = c;
       },
@@ -403,27 +404,37 @@
         }
       // 진주 안을 지나는 선 밑에만 판 바탕색 받침(.mhalo)을 깔아, 선이 진주 테두리·검은 진주와 맞닿지 않게 한다
       // (진주 밖까지 깔면 칸 선이 끊겨 보인다)
+      // 받침은 진주마다 한 줄(들어오는 다리 끝 → 가운데 → 나가는 다리 끝)로 그려, 꺾이는 곳도 끊기지 않고 선을 따라 둥글게 이어진다
       const reach = S * 0.3 + 0.6;
-      for (let id = 0; id < ed.E; id++) {
-        if (!on[id]) continue;
-        const ends = ed.ends(id);
-        ends.forEach(([r, c], j) => {
-          if (!p.pearls[r][c]) return;
-          // 흰 진주는 받침을 테두리 안쪽까지만 깔아 테두리를 끊지 않는다 (어두운 화면에서 밝게 칠한 흰 진주 위의 선도 보이게)
-          const len = p.pearls[r][c] === 2 || ev.bad[r][c] ? reach : S * 0.3 - 0.35;
-          const [r2, c2] = ends[1 - j], dx = Math.sign(c2 - c), dy = Math.sign(r2 - r);
-          PZ.el('line', { x1: cx(c), y1: cy(r), x2: cx(c) + dx * len, y2: cy(r) + dy * len, class: 'mhalo' }, svg);
-        });
-      }
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++) {
+          const k = p.pearls[r][c];
+          if (!k) continue;
+          // 흰 진주도 검은 진주처럼 받침을 테두리 바깥까지 깔아, 선이 지나는 자리에서 테두리를 깔끔히 끊는다
+          const len = reach;
+          const legs = [0, 1, 2, 3].filter((d) => { const id = ed.at(r, c, d); return id >= 0 && on[id]; });
+          if (!legs.length) continue;
+          const pt = (d) => `${cx(c) + PZ.DIRS[d][1] * len} ${cy(r) + PZ.DIRS[d][0] * len}`;
+          const mid = `${cx(c)} ${cy(r)}`;
+          const d = `M${pt(legs[0])} L${mid}` + (legs[1] !== undefined ? ` L${pt(legs[1])}` : '') + legs.slice(2).map((l) => ` M${mid} L${pt(l)}`).join('');
+          PZ.el('path', { d, class: 'mhalo' }, svg);
+        }
       // 진주 위의 끊긴 끝 고리도 받침을 둘러, 밝게 칠한 흰 진주(어두운 화면) 위에서 고리가 묻히지 않게 한다
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++)
           if (ev.deg[r][c] === 1 && p.pearls[r][c]) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.2 + 0.4 + 0.5, class: 'mendhalo' }, svg);
+      // 선은 한 path로 그린다: 칸마다 따로 그리면 둥근 끝이 겹치는 칸 가운데마다 가장자리가 살짝 볼록하게 보인다
+      let line = '';
       for (let id = 0; id < ed.E; id++) {
         if (!on[id]) continue;
         const [[r1, c1], [r2, c2]] = ed.ends(id);
-        PZ.el('line', { x1: cx(c1), y1: cy(r1), x2: cx(c2), y2: cy(r2), class: 'mline' + (ev.loopDone ? ' done' : '') }, svg);
+        line += `M${cx(c1)} ${cy(r1)} L${cx(c2)} ${cy(r2)} `;
       }
+      if (line) PZ.el('path', { d: line, class: 'mline' + (ev.loopDone ? ' done' : '') }, svg);
+      // 틀린 진주는 빨간 테두리만 선 위에 한 번 더 그려, 선이 지나가도 틀렸다는 표시가 가려지지 않게
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++)
+          if (p.pearls[r][c] && ev.bad[r][c]) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.3 - 0.2, class: 'perr' }, svg);
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {
           if (ev.deg[r][c] === 1) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.2, class: 'mend' }, svg);

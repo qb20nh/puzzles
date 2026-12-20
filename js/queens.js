@@ -142,7 +142,7 @@
         draw();
       },
       up: (_moved, cancelled) => {
-        if (!drag.painted && !cancelled) { const [a, b] = drag.start; g[a][b] = (shown(a, b) + 1) % 3; } // 빈칸 → × → 왕관 → 빈칸 (저절로 생긴 ×는 누르면 바로 왕관)
+        if (!drag.painted && !cancelled) { const [a, b] = drag.start; g[a][b] = (g[a][b] + 1) % 3; } // 빈칸 → × → 왕관 → 빈칸. 저절로 생긴 ×는 먼저 손으로 놓은 ×가 되고, 한 번 더 눌러야 왕관
         draw();
         api.changed();
       },

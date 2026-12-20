@@ -38,6 +38,8 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
+      # README의 퍼즐 표가 퍼즐 목록과 같은지 (다르면 bun run check를 돌려 고친 README를 올리지 않은 것)
+      - run: bun tests/readme.js --check
       - run: bun run check
 
   # 올리기와 배포를 다른 job으로 나눈다. 같은 job에서 올린 직후에 배포하면 아티팩트 목록이 아직

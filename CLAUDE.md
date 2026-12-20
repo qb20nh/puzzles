@@ -6,7 +6,8 @@
 
 - `node`, `npm`, `npx`는 쓰지 않고 `bun`과 `bunx`를 씁니다. CI도 bun을 씁니다.
 - `bun run dev`: 개발 서버를 `http://localhost:8093`에서 띄웁니다. `.claude/launch.json`의 `puzzles`와 같습니다.
-- `bun run check`: 커밋 전에 꼭 돌립니다. 타입 검사(`tsc`), 퍼즐 검사(`tests/check.js`), 명도 대비 검사(`tests/contrast.js`)를 차례로 돌립니다.
+- `bun run check`: 커밋 전에 꼭 돌립니다. README 표 만들기(`tests/readme.js`), 타입 검사(`tsc`), 퍼즐 검사(`tests/check.js`), 명도 대비 검사(`tests/contrast.js`)를 차례로 돌립니다.
+- README는 늘 지금 상태에 맞게 고쳐 둡니다. 퍼즐 표와 퍼즐 수는 `tests/readme.js`가 `js/catalog.js`와 각 퍼즐의 `diffs`에서 만들므로 손으로 고치지 않습니다(CI가 `--check`로 확인). 그 밖의 설명(기능, 구조, 명령)은 바꿀 때마다 같은 커밋에서 같이 고칩니다.
 - 퍼즐 하나만 볼 때는 `bun tests/check.js <퍼즐> <횟수>`, 난이도를 잴 때는 `bun tests/difficulty.js`를 씁니다.
 - 시간이 오래 걸리는 측정은 한 번에 2개까지만 돌립니다.
 

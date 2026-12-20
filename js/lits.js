@@ -273,7 +273,7 @@
     return { bad, errors, left, connected, shapeOf, done: !errors && !left && connected };
   }
 
-  const TINT = { L: '#eba865', I: '#8bb9e8', T: '#c6aee2', S: '#86c79b' }; // 검은 모양 글자가 잘 읽히는 밝기 (APCA Lc 60 넘게)
+  const TINT = { L: PZ.COLORS[3], I: PZ.COLORS[1], T: PZ.COLORS[4], S: PZ.COLORS[2] }; // 모양 색 (style.css의 .lcell.shape가 판 바탕과 섞는다)
 
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;
@@ -290,7 +290,7 @@
         for (let c = 0; c < n; c++) {
           const k = r * n + c, x = M + c * S, y = M + r * S, v = g[k];
           const shape = v === 1 ? ev.shapeOf[p.region[r][c]] : null;
-          PZ.el('rect', { x, y, width: S, height: S, class: 'lcell' + (v === 1 ? ' on' : '') + (ev.bad[k] ? ' err' : ''), style: shape && !ev.bad[k] ? `fill:${TINT[shape]}` : undefined }, svg);
+          PZ.el('rect', { x, y, width: S, height: S, class: 'lcell' + (v === 1 ? ' on' : '') + (ev.bad[k] ? ' err' : shape ? ' shape' : ''), style: shape && !ev.bad[k] ? `--c:${TINT[shape]}` : undefined }, svg);
           if (v === 2) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.7, class: 'tpdot' }, svg);
           if (shape && !ev.bad[k]) PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'lletter' }, svg, shape);
         }

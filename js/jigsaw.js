@@ -139,7 +139,8 @@
   }
   // 색약이 있어도 이웃 구역이 확실히 갈리도록 밝기를 크게 다르게 하고, 색은 노랑·파랑 축(적록 색약에도 보이는)으로 고른다.
   // 흰색 L*100, 노랑 91, 파랑 87, 회갈색 82. 어느 색각이든 둘 사이 색차(ΔE)가 12 이상
-  const TINTS = ['#ffffff', '#f6e4a6', '#d6e5f6', '#e2dccf']; // 써넣은 수(파랑)·틀린 수(빨강)가 어느 색 위에서도 APCA Lc 60 넘게
+  // 구역 바탕: 흰 칸과 노랑·파랑·회색을 옅게 섞은 칸 (style.css의 .cell.jig). 써넣은 수·틀린 수가 어느 색 위에서도 APCA Lc 60 넘게
+  const TINTS = ['var(--card)', PZ.COLORS[3], PZ.COLORS[1], 'var(--line)'];
 
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;
@@ -154,7 +155,7 @@
         for (let c = 0; c < n; c++) {
           const isSel = sel && sel[0] === r && sel[1] === c;
           const same = sv && entry.vals[r][c] === sv;
-          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' + (isSel ? ' sel' : same ? ' same' : ''), style: isSel || same ? undefined : `fill:${TINTS[colors[p.region[r][c]]]}` }, svg);
+          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' + (isSel ? ' sel' : same ? ' same' : ' jig'), style: isSel || same ? undefined : `--c:${TINTS[colors[p.region[r][c]]]}` }, svg);
           const v = entry.vals[r][c];
           if (v) PZ.el('text', { x: M + c * S + S / 2, y: M + r * S + S / 2, class: 'num' + (entry.fixed(r, c) ? ' given' : ' user') + (ev.bad[r][c] ? ' err' : '') }, svg, v);
         }

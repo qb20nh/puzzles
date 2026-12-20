@@ -288,7 +288,7 @@
       paths.forEach((pt, k) => {
         for (const c of pt) {
           const [x, y] = center(c);
-          PZ.el('rect', { x: x - S / 2, y: y - S / 2, width: S, height: S, class: 'stint', style: `fill:${color(k)}24` }, svg);
+          PZ.el('rect', { x: x - S / 2, y: y - S / 2, width: S, height: S, class: 'stint', style: `fill:${PZ.tint(color(k), 14)}` }, svg);
         }
       });
       board.frame();

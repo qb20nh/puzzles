@@ -111,7 +111,7 @@
     return { bad, queens: qs.length, errors, done: qs.length === n && errors === 0 };
   }
 
-  const REGION_COLORS = ['#f4c7c3', '#c6dcf5', '#cfe8c4', '#f8deb0', '#dccbef', '#bfe6e2', '#f2cde3', '#e3e3b8', '#d9c9b6', '#c9cff0'];
+  const REGION_COLORS = PZ.COLORS.slice(0, 10); // 구역 바탕은 이 선 색을 옅게 섞은 것 (style.css의 .qcell)
   const CROWN = 'M-3.2,1.8 L-3.6,-2.2 L-1.6,-0.2 L0,-3 L1.6,-0.2 L3.6,-2.2 L3.2,1.8 Z M-3.2,2.6 L3.2,2.6 L3.2,3.4 L-3.2,3.4 Z';
 
   function mount(root, p, api) {
@@ -155,7 +155,7 @@
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const x = M + c * S, y = M + r * S;
-          PZ.el('rect', { x, y, width: S, height: S, class: 'qcell' + (g[r][c] === 2 && ev.bad[r][c] ? ' err' : ''), style: `fill:${REGION_COLORS[p.region[r][c] % REGION_COLORS.length]}` }, svg);
+          PZ.el('rect', { x, y, width: S, height: S, class: 'qcell' + (g[r][c] === 2 && ev.bad[r][c] ? ' err' : ''), style: `--c:${REGION_COLORS[p.region[r][c] % REGION_COLORS.length]}` }, svg);
         }
       // 구역 경계는 굵게
       // 가는 칸 선은 칸마다 그리지 않고 한 모양으로 그린다 (반투명 선이 겹쳐 두 겹·진한 점이 생기지 않게)

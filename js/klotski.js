@@ -201,7 +201,7 @@
     const s = ((straight + (Math.PI * rx) / 4) / quarter) * per;
     return { pathLength: 4 * per, 'stroke-dasharray': `${fill} ${1 - fill}`, 'stroke-dashoffset': (((fill / 2 - s) % 1) + 1) % 1 };
   };
-  const COLORS = { B: '#c8453b', V: '#cf9748', H: '#c98f45', S: '#b98a5a' };
+  const COLORS = { B: PZ.COLORS[0], V: PZ.COLORS[3], H: PZ.COLORS[3], S: PZ.COLORS[7] }; // 선 색에서 고른다
 
   function mount(root, p, api) {
     const { w, h } = p, S = 10, M = 2;
@@ -217,7 +217,7 @@
     const els = pieces.map((pc) => {
       const [ph, pw] = SIZE[pc.t];
       const g = PZ.el('g', { class: 'kpiece' }, layer);
-      PZ.el('rect', { x: 0.4, y: 0.4, width: pw * S - 0.8, height: ph * S - 0.8, rx: 1.6, style: `fill:${COLORS[pc.t]}` }, g);
+      PZ.el('rect', { x: 0.4, y: 0.4, width: pw * S - 0.8, height: ph * S - 0.8, rx: 1.6, style: `--c:${COLORS[pc.t]}` }, g);
       return g;
     });
     const place = (i, dx = 0, dy = 0, smooth = true) => {

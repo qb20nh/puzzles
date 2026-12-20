@@ -2,7 +2,8 @@
 // 글자·배경과 뜻이 있는 그림·배경 색 쌍의 명도 대비를 잽니다.
 //  - APCA Lc (WCAG 3 초안, 0.0.98G-4g 상수): 글자 크기·굵기별 권장값(Bronze Simple Mode)을 넘는지
 //  - WCAG 2 대비율: 한국형 웹 콘텐츠 접근성 지침(KWCAG) 2.2 5.4.3의 4.5:1(큰 글자 3:1), 그림은 3:1
-// 색은 style.css와 퍼즐 파일에서 그대로 읽습니다 (--ref를 주면 그 커밋의 파일에서).
+// 색은 style.css에서 그대로 읽습니다 (--ref를 주면 그 커밋의 파일에서). 퍼즐 파일의 색 목록도 style.css의 색 이름을 쓴다.
+// 밝은 화면과 어두운 화면(@media (prefers-color-scheme: dark))을 따로 한 번씩 잽니다.
 // 글자 크기는 375px 휴대폰 화면, 가장 큰 판에서 잰 가장 작은 크기(px)입니다.
 const fs = require('fs');
 const path = require('path');
@@ -29,20 +30,58 @@ const L = ([r, g, b]) => 0.2126 * srgb(r) + 0.7152 * srgb(g) + 0.0722 * srgb(b);
 const ratio = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
 // ---------- 색 읽기 ----------
-function parseColor(s) {
-  s = s.trim();
-  let m = /^#([0-9a-f]{3,8})$/i.exec(s);
+// style.css가 쓰는 꼴을 읽는다: #hex, rgb()/rgba(), transparent, oklch(L C H), color-mix(in srgb, A p%, B),
+// calc(수 ± 수), var(--이름). get(이름)은 var()의 값(문자열)을 준다. 결과는 [r, g, b, a] (0–255, a는 0–1)
+const split = (str, sep) => { // 괄호 밖의 sep로 나눈다
+  const out = []; let d = 0, cur = '';
+  for (const ch of str) { if (ch === '(') d++; if (ch === ')') d--; if (!d && sep.test(ch)) { if (cur.trim()) out.push(cur.trim()); cur = ''; } else cur += ch; }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+};
+const toGam = (c) => 255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
+function oklch(Lk, C, H) {
+  const h = (H * Math.PI) / 180, A = C * Math.cos(h), B = C * Math.sin(h);
+  const l = (Lk + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (Lk - 0.1055613458 * A - 0.0638541728 * B) ** 3, q = (Lk - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * q].map(toGam);
+}
+function parseColor(str, get = () => undefined) {
+  const val = (x) => { // var()·calc()를 풀어 문자열로
+    x = x.trim();
+    const v = /^var\((--[\w-]+)\)$/.exec(x);
+    if (v) { const g = get(v[1]); if (g === undefined) throw new Error('정하지 않은 색 이름: ' + v[1]); return val(g); }
+    const c = /^calc\((.*)\)$/.exec(x);
+    if (c) { const p = split(c[1], /\s/); let n = num(p[0]); for (let i = 1; i < p.length; i += 2) n += (p[i] === '-' ? -1 : 1) * num(p[i + 1]); return String(n); }
+    return x;
+  };
+  const num = (x) => parseFloat(val(x));
+  str = val(str);
+  let m = /^#([0-9a-f]{3,8})$/i.exec(str);
   if (m) {
     let h = m[1];
     if (h.length <= 4) h = [...h].map((x) => x + x).join('');
     const n = (i) => parseInt(h.slice(i, i + 2), 16);
     return [n(0), n(2), n(4), h.length === 8 ? n(6) / 255 : 1];
   }
-  m = /^rgba?\(([^)]+)\)$/.exec(s);
-  if (m) { const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] === undefined ? 1 : p[3]]; }
-  if (s === 'white' || s === '#fff') return [255, 255, 255, 1];
-  if (s === 'black') return [0, 0, 0, 1];
-  throw new Error('색을 읽지 못함: ' + s);
+  if (str === 'transparent') return [0, 0, 0, 0];
+  if (str === 'white') return [255, 255, 255, 1];
+  if (str === 'black') return [0, 0, 0, 1];
+  m = /^(rgba?|oklch|color-mix)\((.*)\)$/s.exec(str);
+  if (!m) throw new Error('색을 읽지 못함: ' + str);
+  if (m[1] === 'color-mix') {
+    const [space, x, y] = split(m[2], /,/);
+    if (space !== 'in srgb') throw new Error('srgb만 섞는다: ' + str);
+    const part = (p) => { const w = split(p, /\s/); return w.length > 1 ? [parseColor(w[0], get), num(w[1]) / 100] : [parseColor(w[0], get), null]; };
+    let [ca, pa] = part(x), [cb, pb] = part(y);
+    if (pa === null) pa = pb === null ? 0.5 : 1 - pb;
+    if (pb === null) pb = 1 - pa;
+    // 알파를 곱해 섞고 (CSS Color 5) 다시 나눈다
+    const al = ca[3] * pa + cb[3] * pb;
+    if (!al) return [0, 0, 0, 0];
+    return [0, 1, 2].map((i) => (ca[i] * ca[3] * pa + cb[i] * cb[3] * pb) / al).concat(al);
+  }
+  const p = split(m[2].replace(/\//g, ' / '), /[\s,]/).filter((x) => x !== '/');
+  if (m[1] === 'oklch') return [...oklch(num(p[0]), num(p[1]), num(p[2])), p[3] === undefined ? 1 : num(p[3])];
+  return [num(p[0]), num(p[1]), num(p[2]), p[3] === undefined ? 1 : num(p[3])];
 }
 // 반투명 색을 배경 위에 겹친다
 const over = (c, bg) => { const a = c[3] === undefined ? 1 : c[3]; return [0, 1, 2].map((i) => Math.round(c[i] * a + bg[i] * (1 - a))); };
@@ -50,8 +89,8 @@ const over = (c, bg) => { const a = c[3] === undefined ? 1 : c[3]; return [0, 1,
 const ref = arg('--ref');
 const read = (rel, at = ref) => (at ? execFileSync('git', ['show', `${at}:${rel}`], { cwd: root, encoding: 'utf8' }) : fs.readFileSync(path.join(root, rel), 'utf8'));
 
-// 어두운 화면 덩어리(@media (prefers-color-scheme: dark) { … })를 떼어 낸다: 판 색은 밝은 화면 값으로 재고,
-// 화면 글자·단추는 따로 어두운 값으로 한 번 더 잰다
+// 어두운 화면 덩어리(@media (prefers-color-scheme: dark) { … })를 떼어 낸다: 밝은 화면은 그것 없이,
+// 어두운 화면은 그것을 뒤에 붙여 (같은 이름의 값을 덮어써서) 잰다
 function splitDark(css) {
   const i = css.search(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/);
   if (i < 0) return [css, ''];
@@ -72,22 +111,28 @@ function load(at, dark = false) {
     }
   }
   const resolve = (v) => v.replace(/var\((--[\w-]+)\)/g, (_, k) => resolve(vars[k]));
-  const cssv = (sel, prop, inherit) => {
+  // ctx: 그 칸에만 정한 이름 (퍼즐 파일이 style로 주는 --c 따위)
+  const col = (str, ctx = {}) => parseColor(str, (k) => ctx[k] ?? vars[k]);
+  const cssv = (sel, prop, inherit, ctx) => {
     const r = rules.get(sel);
     if ((!r || !r[prop]) && inherit) return inherit;
     if (!r || !r[prop]) throw new Error(`style.css에 ${sel} { ${prop} } 없음`);
-    return parseColor(resolve(r[prop].replace(/\s*!important/, '')));
+    return col(r[prop].replace(/\s*!important/, ''), ctx);
   };
-  const jsConst = (file, name) => {
-    const src = read('js/' + file, at), m = new RegExp(`(?:const|PZ\\.)\\s*${name}\\s*=\\s*([\\[{][^;]*?[\\]}]);`).exec(src);
+  const raw = (sel, prop) => (rules.get(sel) || {})[prop];
+  // 퍼즐 파일의 색 목록: PZ.COLORS로 만든 것은 common.js의 PZ.HUES에서 다시 만든다
+  const hues = Function(`return ${/PZ\.HUES\s*=\s*(\[[^\]]*\])/.exec(read('js/common.js', at))[1]}`)();
+  const PZc = { COLORS: hues.map((h) => `oklch(var(--pal-l) var(--pal-c) ${h})`) };
+  const jsv = (file, name) => {
+    const m = new RegExp(`const\\s+${name}\\s*=\\s*(.*?);\\s*(//.*)?$`, 'm').exec(read('js/' + file, at));
     if (!m) throw new Error(`${file}에 ${name} 없음`);
-    return Function(`return ${m[1]}`)();
+    return Function('PZ', `return ${m[1]}`)(PZc);
   };
   const has = (sel, prop) => !!(rules.get(sel) || {})[prop];
   // 글자 크기(rem). 크기 토큰(var(--fs-…))도 풀어 읽는다. @media 안 값이 뒤에 있으면 그 값(좁은 화면)이 남는다
   const rem = (sel, dflt) => { const m = /([\d.]+)rem/.exec(resolve((rules.get(sel) || {})['font-size'] || '')); return m ? +m[1] : dflt; };
   const unit = (sel, dflt) => { const m = /([\d.]+)px/.exec((rules.get(sel) || {})['font-size'] || ''); return m ? +m[1] : dflt; };
-  return { v: (k) => parseColor(resolve(vars[k])), css: cssv, js: jsConst, has, hex: parseColor, rem, unit };
+  return { v: (k) => col(`var(${k})`), css: cssv, has, hex: (x) => col(x), col, raw, rem, unit, jsv, pal: PZc.COLORS };
 }
 
 // ---------- 목표값 (APCA Bronze Simple Mode) ----------
@@ -125,9 +170,9 @@ function nonoPx(at) {
 // ---------- 색 쌍 ----------
 // [이름, 글자(앞) 색, 배경 색, 종류, px, 굵기]
 function pairs(C, at, chromeOnly = false) {
-  const { v, css, js, has, hex } = C;
+  const { v, css, has, hex, col, raw, jsv, pal: palette } = C;
   const read2 = (rel) => read(rel, at);
-  const W = hex('#fff'), paper = v('--paper'), card = v('--card'), ink = v('--ink');
+  const W = v('--card'), paper = v('--paper'), card = v('--card'), ink = v('--ink');
   const sel = css('.cell.sel', 'fill');
   const out = [];
   const add = (name, fg, bg, kind, px = 0, w = 400) => out.push({ name, fg: over(fg, bg), bg, kind, px, w });
@@ -173,25 +218,28 @@ function pairs(C, at, chromeOnly = false) {
   add('부등호 / 바탕', ink, paper, 'text', 18.6, 800);
   add('틀린 단서 / 바탕', v('--bad'), paper, 'text', 24, 800);
   // 조각 스도쿠
-  for (const [i, t] of js('jigsaw.js', 'TINTS').entries()) {
-    add(`조각 스도쿠 구역색 ${i + 1} ${t}: 주어진 수`, ink, hex(t), 'text', 23.4, 800);
-    add(`조각 스도쿠 구역색 ${i + 1}: 써넣은 수`, v('--accent'), hex(t), 'text', 23.4, 700);
-    add(`조각 스도쿠 구역색 ${i + 1}: 틀린 수`, v('--bad'), hex(t), 'text', 23.4, 700);
-    add(`조각 스도쿠 구역색 ${i + 1}: 구역 벽`, ink, hex(t), 'fine');
+  for (const [i, c] of jsv('jigsaw.js', 'TINTS').entries()) {
+    const t = css('.cell.jig', 'fill', null, { '--c': c });
+    add(`조각 스도쿠 구역색 ${i + 1}: 주어진 수`, ink, t, 'text', 23.4, 800);
+    add(`조각 스도쿠 구역색 ${i + 1}: 써넣은 수`, v('--accent'), t, 'text', 23.4, 700);
+    add(`조각 스도쿠 구역색 ${i + 1}: 틀린 수`, v('--bad'), t, 'text', 23.4, 700);
+    add(`조각 스도쿠 구역색 ${i + 1}: 구역 벽`, ink, t, 'fine');
   }
   // 왕관 놓기
-  for (const [i, t] of js('queens.js', 'REGION_COLORS').entries()) {
-    add(`왕관 구역색 ${i + 1} ${t}: 손으로 놓은 ×`, css('.qx', 'stroke'), hex(t), 'fine');
-    add(`왕관 구역색 ${i + 1}: 저절로 생긴 ×`, css('.qx.auto', 'stroke'), hex(t), 'fine');
-    add(`왕관 구역색 ${i + 1}: 왕관`, ink, hex(t), 'fine');
-    add(`왕관 구역색 ${i + 1}: 틀린 왕관`, v('--bad'), hex(t), 'fine');
+  for (const [i, c] of jsv('queens.js', 'REGION_COLORS').entries()) {
+    const t = css('.qcell', 'fill', null, { '--c': c });
+    add(`왕관 구역색 ${i + 1}: 손으로 놓은 ×`, css('.qx', 'stroke'), t, 'fine');
+    add(`왕관 구역색 ${i + 1}: 저절로 생긴 ×`, css('.qx.auto', 'stroke'), t, 'fine');
+    add(`왕관 구역색 ${i + 1}: 왕관`, ink, t, 'fine');
+    add(`왕관 구역색 ${i + 1}: 틀린 왕관`, v('--bad'), t, 'fine');
   }
   // 같은 숫자 잇기
-  for (const [i, t] of js('common.js', 'COLORS').entries()) {
-    add(`선 색 ${i + 1} ${t}: 선 / 칸`, hex(t), over(hex(t + '22'), W), 'solid');
-    add(`선 색 ${i + 1}: 끝 동그라미 테두리 / 흰 바탕`, hex(t), W, 'fine');
+  const pal = palette.map((c) => col(c)), alpha = (t, a) => [...t.slice(0, 3), a];
+  for (const [i, t] of pal.entries()) {
+    add(`선 색 ${i + 1}: 선 / 칸`, t, over(alpha(t, 0x22 / 255), W), 'solid');
+    add(`선 색 ${i + 1}: 끝 동그라미 테두리 / 칸`, t, W, 'fine');
   }
-  add('같은 숫자 잇기 끝 숫자 / 흰 동그라미', hex('#000'), css('.end', 'fill'), 'text', 22.8, 700);
+  add('같은 숫자 잇기 끝 숫자 / 끝 동그라미', ink, css('.end', 'fill'), 'text', 22.8, 700);
   // 칸 나누기
   add('칸 나누기 맞은 조각의 수', ink, over(css('.piece.good', 'fill'), W), 'text', 23.4, 800);
   add('칸 나누기 틀린 조각의 수', ink, over(css('.piece.bad', 'fill'), W), 'text', 23.4, 800);
@@ -223,7 +271,7 @@ function pairs(C, at, chromeOnly = false) {
   add('보이는 칸: 파랑 / 빈칸', s1, s0, 'solid');
   add('보이는 칸: 벽 / 빈칸', s2, s0, 'solid');
   add('보이는 칸: 파랑 / 벽', s1, s2, 'solid');
-  add('보이는 칸: 주어진 칸 점 / 파랑', css('.pin.light', 'fill'), s1, 'fine');
+  add('보이는 칸: 주어진 칸 점 / 파랑', css(has('.pin.onaccent', 'fill') ? '.pin.onaccent' : '.pin.light', 'fill'), s1, 'fine');
   // 네모 로직
   // 단서 크기는 판마다 다르다: 문제를 만들어 375px 화면에서 가장 작은 단서 크기를 잰다
   for (const px of [nonoPx(at)]) {
@@ -249,26 +297,30 @@ function pairs(C, at, chromeOnly = false) {
   add('진주 고리: 선 / 칸', css('.mline', 'stroke'), W, 'fine');
   add('진주 고리: 완성된 선 / 칸', css('.mline.done', 'stroke'), W, 'fine');
   add('진주 고리: 흰 진주 테두리 / 칸', css('.pearl', 'stroke'), W, 'fine');
-  add('진주 고리: 검은 진주 / 칸', css('.pearl.black', 'fill'), W, 'solid');
+  // 흰 진주와 검은 진주는 서로 밝기로 구분되고, 둘 다 테두리로 칸과 구분된다
+  add('진주 고리: 흰 진주 / 검은 진주', css('.pearl.white', 'fill'), css('.pearl.black', 'fill'), 'solid');
+  add('진주 고리: 진주 테두리 / 칸', css('.pearl', 'stroke'), W, 'fine');
   // 블록 밀기
   const kbed = css('.kbed', 'fill');
-  for (const [k, t] of Object.entries(js('klotski.js', 'COLORS'))) add(`블록 밀기 블록 ${k} ${t} / 판`, hex(t), kbed, 'solid');
+  for (const [k, c] of Object.entries(jsv('klotski.js', 'COLORS'))) add(`블록 밀기 블록 ${k} / 판`, css('.kpiece rect', 'fill', null, { '--c': c }), kbed, 'solid');
   add('블록 밀기 출구 점선 / 판', css('.kgoal', 'stroke'), kbed, 'fine');
   add('블록 밀기 벽 / 바탕', css('.kwall', 'stroke'), paper, 'fine');
   // 블록 기울이기
   const tcell = css('.tcell', 'fill');
   add('블록 기울이기 벽 / 칸', css('.twall', 'fill'), tcell, 'solid');
-  for (const [i, t] of js('tilt.js', 'COLORS').entries()) {
-    add(`블록 기울이기 블록 ${i + 1} ${t} / 칸`, hex(t), tcell, 'solid');
-    add(`블록 기울이기 목표 테두리 ${i + 1} / 칸`, hex(t), over(css('.ttarget', 'fill'), tcell), 'fine');
-    if (has('.tnum', 'font-size')) add(`블록 기울이기 블록 ${i + 1} 번호`, hex(js('tilt.js', 'NUMS')[i]), hex(t), 'text', C.unit('.tnum', 6) * 4.35, 800);
+  const tnums = jsv('tilt.js', 'NUMS');
+  for (const [i, c] of jsv('tilt.js', 'COLORS').entries()) {
+    const t = css('.tblock rect', 'fill', null, { '--c': c });
+    add(`블록 기울이기 블록 ${i + 1} / 칸`, t, tcell, 'solid');
+    add(`블록 기울이기 목표 테두리 ${i + 1} / 칸`, css('.ttarget', 'stroke', null, { '--c': c }), over(css('.ttarget', 'fill'), tcell), 'fine');
+    if (has('.tnum', 'font-size')) add(`블록 기울이기 블록 ${i + 1} 번호`, over(col(tnums[i]), t), t, 'text', C.unit('.tnum', 6) * 4.35, 800);
   }
   if (has('.ttnum', 'fill')) add('블록 기울이기 목표 칸 번호 / 칸', css('.ttnum', 'fill'), tcell, 'text', C.unit('.ttnum', 4) * 4.35, 800);
   // 배관 돌리기
   const pcell = css('.pcell', 'fill');
   add('배관: 물 안 닿은 관 / 칸', css('.pipe', 'stroke'), pcell, 'solid');
-  add('배관: 물 닿은 관 / 칸', css('.ptile.lit .pipe', 'stroke'), pcell, 'solid');
-  add('배관: 다 이은 관 / 칸', css('.ptile.done .pipe', 'stroke'), pcell, 'solid');
+  add('배관: 물 닿은 관 / 칸', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), pcell, 'solid');
+  add('배관: 다 이은 관 / 칸', css('.ptile.done .pipe', 'stroke', null, { '--c': raw('.ptile.done', '--c') }), pcell, 'solid');
   add('배관: 수도꼭지 / 칸', css('.psrc', 'fill'), pcell, 'solid');
   add('배관: 물 안 닿은 집 / 칸', css('.phouse', 'fill'), pcell, 'solid');
   add('배관: 물 닿은 집 / 칸', css('.phouse.lit', 'fill'), pcell, 'solid');
@@ -279,9 +331,10 @@ function pairs(C, at, chromeOnly = false) {
   add('둘레 덩어리: 안 칠함 점 / 칸', css('.tpdot', 'fill'), css('.tpcell', 'fill'), 'fine');
   // 네 칸 조각 칠하기
   add('네 칸 조각: 칠한 칸 / 칸', css('.lcell.on', 'fill'), css('.lcell', 'fill'), 'solid');
-  for (const [k, t] of Object.entries(js('lits.js', 'TINT'))) {
-    add(`네 칸 조각 ${k} ${t}: 모양 글자`, css('.lletter', 'fill'), hex(t), 'text', C.unit('.lletter', 4) * 3.9, 800);
-    add(`네 칸 조각 ${k}: 칸 / 빈칸`, hex(t), css('.lcell', 'fill'), 'solid');
+  for (const [k, c] of Object.entries(jsv('lits.js', 'TINT'))) {
+    const t = css('.lcell.shape', 'fill', null, { '--c': c });
+    add(`네 칸 조각 ${k}: 모양 글자`, css('.lletter', 'fill'), t, 'text', C.unit('.lletter', 4) * 3.9, 800);
+    add(`네 칸 조각 ${k}: 칸 / 빈칸`, t, css('.lcell', 'fill'), 'solid');
   }
   // 체스 말로 밝히기
   if (has('.ccell', 'fill')) {
@@ -290,25 +343,25 @@ function pairs(C, at, chromeOnly = false) {
     add('체스: 말 / 어두운 칸', css('.cpiece', 'fill'), css('.ccell', 'fill'), 'text', C.unit('.cpiece', 7.6) * 4.9, 400);
     add('체스: 말 / 밝힌 칸', css('.cpiece', 'fill'), css('.ccell.lit', 'fill'), 'text', C.unit('.cpiece', 7.6) * 4.9, 400);
     add('체스: 키보드 커서 / 어두운 칸', v('--accent'), css('.ccell', 'fill'), 'fine');
-    add('체스: 고른 말 단추', hex('#fff'), ink, 'text', 16.8, 700);
+    add('체스: 고른 말 단추', v('--on-ink'), ink, 'text', 16.8, 700);
   }
   // 셈 길 찾기: 6×6 판이 375px 화면(판 폭 343px)에서 단위 하나가 5.5px. 숫자·기호는 반투명(80%) 길 선 위에도 놓인다
   if (has('.ssign', 'fill')) {
-    const u = 343 / 62, sg = css('.ssign', 'fill'), alpha = (t, a) => [...hex(t).slice(0, 3), a];
+    const u = 343 / 62, sg = css('.ssign', 'fill');
     add('셈 길: 숫자 / 칸', ink, W, 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
     add('셈 길: 기호 / 기호 칸', css('.ssym', 'fill'), sg, 'text', +(C.unit('.ssym', 6.6) * u).toFixed(1), 700);
-    for (const [i, t] of js('common.js', 'COLORS').entries()) {
-      const tint = over(hex(t + '24'), W), line = over(alpha(t, 0.8), tint);
-      add(`셈 길 ${i + 1} ${t}: 길 선 / 칠한 칸`, line, tint, 'solid');
+    for (const [i, t] of pal.entries()) {
+      const tint = over(alpha(t, 0x24 / 255), W), line = over(alpha(t, 0.8), tint);
+      add(`셈 길 ${i + 1}: 길 선 / 칠한 칸`, line, tint, 'solid');
       // 길 선 위의 숫자·기호는 흰 테두리(.snum·.ssym의 stroke) 위에 놓인다
       add(`셈 길 ${i + 1}: 숫자·기호 / 길 선 위 흰 테두리`, ink, css('.snum', 'stroke'), 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
       add(`셈 길 ${i + 1}: 흰 테두리 / 길 선 (글자 둘레가 보이는지)`, css('.snum', 'stroke'), line, 'decor');
-      add(`셈 길 ${i + 1}: 끝점 고리 / 칠한 칸`, hex(t), tint, 'solid');
+      add(`셈 길 ${i + 1}: 끝점 고리 / 칠한 칸`, t, tint, 'solid');
       add(`셈 길 ${i + 1}: 길 값 / 칠한 칸`, css('.sval', 'fill'), tint, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
       add(`셈 길 ${i + 1}: 맞지 않는 길 값 / 칠한 칸`, css('.sval.err', 'fill'), tint, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
     }
     add('셈 길: 목표 수', ink, card, 'text', 20, 700);
-    add('셈 길: 맞춘 목표 수', hex('#fff'), ink, 'text', 20, 700);
+    add('셈 길: 맞춘 목표 수', v('--on-ink'), ink, 'text', 20, 700);
     add('셈 길: 목표 숫자 개수', ink, card, 'text', C.rem('.stargets small', 0.8125) * 16, 600);
     add('셈 길: 맞춘 목표 숫자 개수', v('--on-ink'), ink, 'text', C.rem('.stargets small', 0.8125) * 16, 600);
   }
@@ -316,7 +369,7 @@ function pairs(C, at, chromeOnly = false) {
 }
 
 function run(at) {
-  const dark = splitDark(read('style.css', at))[1] ? pairs(load(at, true), at, true).map((p) => ({ ...p, name: '어두운 화면: ' + p.name })) : [];
+  const dark = splitDark(read('style.css', at))[1] ? pairs(load(at, true), at).map((p) => ({ ...p, name: '어두운 화면: ' + p.name })) : [];
   return [...pairs(load(at), at), ...dark].map((p) => {
     const lc = apca(p.fg, p.bg), cr = ratio(p.fg, p.bg), t = target(p.kind, p.px, p.w), wm = wcagMin(p.kind, p.px, p.w);
     // 12px보다 작은 글자는 어떤 색으로도 권장값(목표 100)에 못 미친다: 실패다 (글자를 키워야 한다). size는 그 까닭을 적으려고 둔다
@@ -324,7 +377,7 @@ function run(at) {
     return { ...p, lc: Math.abs(lc), cr, t, wm, size: t === 100 && !okLc, ok: okLc && okCr };
   });
 }
-const hexOf = (c) => '#' + c.slice(0, 3).map((x) => x.toString(16).padStart(2, '0')).join('');
+const hexOf = (c) => '#' + c.slice(0, 3).map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
 const KIND = { body: '본문', text: '글자', fine: '가는 그림', solid: '꽉 찬 그림', decor: '구분선' };
 const size = (p) => (p.px ? `${p.px}px/${p.w}` : '');
 

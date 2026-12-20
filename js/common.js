@@ -588,7 +588,12 @@
   };
 
   // 선 잇기용 색 (흑백 인쇄 느낌을 해치지 않게 차분한 색)
-  PZ.COLORS = ['#d1495b', '#2e86ab', '#3c9d5d', '#e08e0b', '#7b4fa8', '#1f9e95', '#c2549d', '#6b7a2b', '#a0522d', '#4a5fc1', '#8c8c8c', '#b8860b'];
+  // 선 색: 같은 밝기·채도(style.css의 --pal-l·--pal-c)에서 색상만 30°씩 다르게. 이웃한 번호끼리 색상이 멀도록 늘어놓았다.
+  // 밝기·채도는 화면 색(밝은·어두운)마다 style.css가 정한다
+  PZ.HUES = [15, 225, 135, 75, 285, 195, 345, 105, 45, 255, 165, 315];
+  PZ.COLORS = PZ.HUES.map((h) => `oklch(var(--pal-l) var(--pal-c) ${h})`);
+  // 색을 옅게 깔 때: 판 바탕 위에 그 색을 조금만 섞는다
+  PZ.tint = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
   // 숫자판 (빌딩/부등호/1부터 N까지). name: 기호(↑ 등)만 보이는 단추의 이름
   PZ.keypad = (container, keys, onKey) => {

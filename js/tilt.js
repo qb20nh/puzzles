@@ -110,8 +110,8 @@
     const s = ((straight + (Math.PI * rx) / 4) / quarter) * per;
     return { pathLength: 4 * per, 'stroke-dasharray': `${fill} ${1 - fill}`, 'stroke-dashoffset': (((fill / 2 - s) % 1) + 1) % 1 };
   };
-  const COLORS = ['#c23a4c', '#235fa6', '#2f7f49', '#e08e0b'];
-  const NUMS = ['#fff', '#fff', '#fff', '#1d1d1b']; // 블록 번호 글자색 (색 없이도 블록과 목표 칸을 짝지을 수 있게 번호를 쓴다)
+  const COLORS = PZ.COLORS.slice(0, 4); // style.css의 선 색
+  const NUMS = [1, 2, 3, 4].map(() => 'var(--on-ink)'); // 블록 번호 글자색 (색 없이도 블록과 목표 칸을 짝지을 수 있게 번호를 쓴다)
   const ARROWS = [{ label: '↑', value: 0 }, { label: '→', value: 1 }, { label: '↓', value: 2 }, { label: '←', value: 3 }];
 
   function mount(root, p, api) {
@@ -123,13 +123,13 @@
     for (let r = 0; r < n; r++)
       for (let c = 0; c < n; c++) PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: walls[r][c] ? 'twall' : 'tcell' }, svg);
     p.targets.forEach(([r, c], i) => {
-      PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'ttarget', style: `stroke:${COLORS[i]}`, ...symDash(S - 2.4, 1.2, 4, 0.62) }, svg);
+      PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'ttarget', style: `--c:${COLORS[i]}`, ...symDash(S - 2.4, 1.2, 4, 0.62) }, svg);
       PZ.el('text', { x: M + c * S + S / 2, y: M + r * S + S / 2, class: 'ttnum' }, svg, i + 1); // 번호로도 짝을 알 수 있게
     });
     board.frame();
     const els = pos.map((_, i) => {
       const g = PZ.el('g', { class: 'tblock' }, svg);
-      PZ.el('rect', { x: 1, y: 1, width: S - 2, height: S - 2, rx: 2, style: `fill:${COLORS[i]}` }, g);
+      PZ.el('rect', { x: 1, y: 1, width: S - 2, height: S - 2, rx: 2, style: `--c:${COLORS[i]}` }, g);
       PZ.el('text', { x: S / 2, y: S / 2, class: 'tnum', style: `fill:${NUMS[i]}` }, g, i + 1);
       PZ.el('circle', { cx: S - 2.4, cy: 2.4, r: 0.9, class: 'tdot' }, g); // 제자리에 오면 오른쪽 위에 흰 점
       return g;

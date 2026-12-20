@@ -287,7 +287,7 @@
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {
           const k = ownerOf(r * w + c);
-          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell', style: k >= 0 ? `fill:${PZ.COLORS[k % PZ.COLORS.length]}22` : undefined }, svg);
+          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell', style: k >= 0 ? `fill:${PZ.tint(PZ.COLORS[k % PZ.COLORS.length], 13)}` : undefined }, svg);
         }
       board.frame();
       paths.forEach((pt, k) => {

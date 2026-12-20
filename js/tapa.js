@@ -169,10 +169,26 @@
     }
   }
 
+  // 틀린 단서 칸에서 탓할 수: 그 수 하나만 다른 수로 바꾸면 지금 칠함·· 표시와 맞는 둘레 모양이 있는 수들. 그런 수가 없으면 모두
+  function blame(clue, rc, g) {
+    const free = new Set();
+    for (let m = 0; m < 256; m++) {
+      if (!rc.every((o, i) => (o < 0 ? !(m & (1 << i)) : m & (1 << i) ? g[o] !== 2 : g[o] !== 1))) continue;
+      const runs = KEYS[m] === '0' ? [] : KEYS[m].split(',').map(Number);
+      if (runs.length !== clue.length) continue;
+      clue.forEach((v, i) => {
+        const rest = runs.slice();
+        if (clue.every((u, j) => j === i || (rest.includes(u) && rest.splice(rest.indexOf(u), 1)))) free.add(v);
+      });
+    }
+    return clue.map((v) => !free.size || free.has(v));
+  }
+
   // ---------- 규칙 검사 ---------- (모름은 안 칠한 것으로 본다)
+  // badNum: 틀린 단서 칸마다 숫자별로 어긋났는지 (같은 수가 여럿이면 함께)
   function evaluate(p, g) {
     const n = p.n, N = n * n, ring = ringOf(n);
-    const bad = new Array(N).fill(false);
+    const bad = new Array(N).fill(false), badNum = {};
     let errors = 0, left = 0;
     for (const w of windows(n)) if (w.every((c) => g[c] === 1)) { for (const c of w) bad[c] = true; errors++; }
     for (const { c, ms } of patternsFor(p, ring)) {
@@ -180,10 +196,10 @@
       const now = rc.reduce((acc, o, i) => acc | (o >= 0 && g[o] === 1 ? 1 << i : 0), 0);
       if (!ms.includes(now)) left++;
       // 지금 칠한 칸과 · 표시로는 어떤 모양도 맞출 수 없으면 오류
-      if (!ms.some((m) => rc.every((o, i) => o < 0 || (m & (1 << i) ? g[o] !== 2 : g[o] !== 1)))) { bad[c] = true; errors++; }
+      if (!ms.some((m) => rc.every((o, i) => o < 0 || (m & (1 << i) ? g[o] !== 2 : g[o] !== 1)))) { bad[c] = true; errors++; badNum[c] = blame(p.clues[(c / n) | 0][c % n], rc, g); }
     }
     const connected = PZ.connected(n, n, (a, b) => g[a * n + b] === 1);
-    return { bad, errors, left, connected, done: !errors && !left && connected };
+    return { bad, badNum, errors, left, connected, done: !errors && !left && connected };
   }
 
   function mount(root, p, api) {
@@ -212,7 +228,7 @@
           const clue = p.clues[r][c];
           if (clue) {
             const spots = SPOTS[clue.length];
-            clue.forEach((num, i) => PZ.el('text', { x: x + S / 2 + spots[i][0] * S, y: y + S / 2 + spots[i][1] * S, class: 'tpclue' + (clue.length > 1 ? ' small' : '') + (ev.bad[k] ? ' err' : '') }, svg, num));
+            clue.forEach((num, i) => PZ.el('text', { x: x + S / 2 + spots[i][0] * S, y: y + S / 2 + spots[i][1] * S, class: 'tpclue' + (clue.length > 1 ? ' small' : '') + (ev.badNum[k]?.[i] ? ' err' : '') }, svg, num));
           }
         }
       board.frame();

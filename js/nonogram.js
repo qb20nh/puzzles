@@ -139,24 +139,51 @@
     }
   }
 
+  // 단서 가운데 w번째 수만 아무 길이나 될 수 있다고 볼 때 줄을 맞출 수 있는지 (cells: 1 칠함, 0 빈칸, -1 모름)
+  function fitsIfFree(clue, cells, w) {
+    const L = cells.length, k = clue.length;
+    const emptyPre = new Int32Array(L + 1);
+    for (let i = 0; i < L; i++) emptyPre[i + 1] = emptyPre[i] + (cells[i] === 0 ? 1 : 0);
+    const fits = (s, len) => s + len <= L && emptyPre[s + len] - emptyPre[s] === 0 && (s + len === L || cells[s + len] !== 1);
+    const f = Array.from({ length: L + 2 }, () => new Uint8Array(k + 1));
+    f[0][0] = 1;
+    for (let i = 0; i < L; i++)
+      for (let j = 0; j <= k; j++) {
+        if (!f[i][j]) continue;
+        if (cells[i] !== 1) f[i + 1][j] = 1;
+        if (j === k) continue;
+        for (let len = j === w ? 1 : clue[j]; len <= (j === w ? L - i : clue[j]); len++)
+          if (fits(i, len)) f[i + len === L ? L : i + len + 1][j + 1] = 1;
+      }
+    return !!f[L][k];
+  }
+  // 틀린 줄에서 탓할 단서 수: 그 수 하나만 바꾸면 맞출 수 있는 수들. 그런 수가 없으면 줄의 단서 모두
+  function blame(clue, cells) {
+    const idx = clue.map((_, i) => i).filter((i) => fitsIfFree(clue, cells, i));
+    return idx.length ? idx : clue.length ? clue.map((_, i) => i) : [0];
+  }
+
   // 규칙 검사: 줄마다 칠한 칸의 묶음이 단서와 같은지. 칠한 칸만으로 이미 단서에 맞출 수 없으면 오류.
+  // rowErr·colErr: 틀린 줄에서 실제로 어긋난 단서 수의 자리
   function evaluate(p, g) {
     const { h, w } = p;
-    const rowOk = [], colOk = [], rowBad = [], colBad = [];
+    const rowOk = [], colOk = [], rowBad = [], colBad = [], rowErr = [], colErr = [];
     const line = (idx) => idx.map((k) => (g[k] === 1 ? 1 : g[k] === 2 ? 0 : -1));
     for (let i = 0; i < h; i++) {
       const idx = PZ.range(w).map((j) => i * w + j);
       rowOk[i] = blocksOf(idx.map((k) => (g[k] === 1 ? 1 : 0))).join() === p.rows[i].join();
       rowBad[i] = !rowOk[i] && !solveLine(p.rows[i], line(idx));
+      rowErr[i] = rowBad[i] ? blame(p.rows[i], line(idx)) : [];
     }
     for (let j = 0; j < w; j++) {
       const idx = PZ.range(h).map((i) => i * w + j);
       colOk[j] = blocksOf(idx.map((k) => (g[k] === 1 ? 1 : 0))).join() === p.cols[j].join();
       colBad[j] = !colOk[j] && !solveLine(p.cols[j], line(idx));
+      colErr[j] = colBad[j] ? blame(p.cols[j], line(idx)) : [];
     }
     const errors = rowBad.filter(Boolean).length + colBad.filter(Boolean).length;
     const left = rowOk.filter((x) => !x).length + colOk.filter((x) => !x).length;
-    return { rowOk, colOk, rowBad, colBad, errors, left, done: left === 0 };
+    return { rowOk, colOk, rowBad, colBad, rowErr, colErr, errors, left, done: left === 0 };
   }
 
   // 단서 글자 크기와 자리. 375px 휴대폰(판 폭 343px)에서도 단서가 14px 이상이 되게 판마다 정한다:
@@ -191,19 +218,20 @@
       board.clear();
       const ev = evaluate(p, g);
       p.rows.forEach((cl, i) => {
-        const cls = 'nclue' + (ev.rowOk[i] ? ' ok' : ev.rowBad[i] ? ' err' : '');
+        const cls = (t) => 'nclue' + (ev.rowOk[i] ? ' ok' : ev.rowErr[i].includes(t) ? ' err' : '');
         let x = OX - 2;
-        for (const v of nums(cl).toReversed()) {
-          const s = span(v) * F;
-          PZ.el('text', { x: x - s / 2, y: OY + i * S + S / 2, class: cls }, svg, v);
+        const list = nums(cl);
+        for (let t = list.length - 1; t >= 0; t--) {
+          const v = list[t], s = span(v) * F;
+          PZ.el('text', { x: x - s / 2, y: OY + i * S + S / 2, class: cls(t) }, svg, v);
           x -= s;
         }
       });
       p.cols.forEach((cl, j) => {
-        const cls = 'nclue' + (ev.colOk[j] ? ' ok' : ev.colBad[j] ? ' err' : ''), list = nums(cl);
+        const cls = (t) => 'nclue' + (ev.colOk[j] ? ' ok' : ev.colErr[j].includes(t) ? ' err' : ''), list = nums(cl);
         list.forEach((v, t) => {
           const wide = String(v).length * DIGIT * F > fit;
-          PZ.el('text', { x: OX + j * S + S / 2, y: OY - 2 - (list.length - t - 0.5) * F * LINE, class: cls, ...(wide && { textLength: fit, lengthAdjust: 'spacingAndGlyphs' }) }, svg, v);
+          PZ.el('text', { x: OX + j * S + S / 2, y: OY - 2 - (list.length - t - 0.5) * F * LINE, class: cls(t), ...(wide && { textLength: fit, lengthAdjust: 'spacingAndGlyphs' }) }, svg, v);
         });
       });
       for (let k = 0; k < w * h; k++) PZ.el('rect', { x: OX + (k % w) * S, y: OY + ((k / w) | 0) * S, width: S, height: S, class: 'ncell' + (g[k] === 1 ? ' on' : '') }, svg);

@@ -121,7 +121,7 @@
 
   const DIFF = {
     // pick: 판을 몇 개 만들어 그중 가장 어려운 것(음수면 가장 쉬운 것)을 낸다
-    easy: { h: 5, w: 5, minLen: 3, maxLen: 8, pick: -3 },
+    easy: { h: 6, w: 6, minLen: 3, maxLen: 12 },
     normal: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 3 },
     // 어려움은 판을 키우지 않고 선을 길게 한다: 숫자 쌍이 많다고 어렵지 않고, 선이 길고 돌아갈수록 어렵다.
     // (8×8에서 선을 길게 하면 답이 하나인 판을 찾는 데 몇 초씩 걸린다)
@@ -349,7 +349,7 @@
       '선 위의 칸을 누르면 그 뒤가 지워지고, 숫자를 누르면 선 전체가 지워집니다.',
       '끌기 어려우면 숫자를 누른 뒤 화살표 단추로 한 칸씩 잇습니다.',
     ],
-    diffs: { easy: '5×5', normal: '7×7', hard: '7×7 (긴 선)' },
+    diffs: { easy: '6×6', normal: '7×7', hard: '7×7 (긴 선)' },
     generate, solveCount, evaluate, mount,
   });
 })();

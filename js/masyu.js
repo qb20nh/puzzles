@@ -366,10 +366,11 @@
     const { h, w } = p, S = 10, M = 1, ed = edges(h, w);
     const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
     let on = new Uint8Array(ed.E);
-    let prev = null, mode = -1;
+    let prev = null, mode = -1, trail = [];
     PZ.dragCells(board, {
-      down: (c) => { prev = c; mode = -1; },
-      // 한 번 끄는 동안은 처음 지난 칸 사이에서 한 일을 이어 간다: 처음에 그었으면 긋기만, 지웠으면 지우기만
+      down: (c) => { prev = c; mode = -1; trail = []; },
+      // 한 번 끄는 동안은 처음 지난 칸 사이에서 한 일을 이어 간다: 처음에 그었으면 긋기만, 지웠으면 지우기만.
+      // 다만 이번 끌기에서 방금 바꾼 칸 사이로 되짚어 오면 그것만 되돌린다 (그은 선을 줄였다가 다시 늘일 수 있게)
       over: (c) => {
         const dr = c[0] - prev[0], dc = c[1] - prev[1];
         const d = PZ.DIRS.findIndex(([y, x]) => y === dr && x === dc);
@@ -378,8 +379,9 @@
           // 선은 갈래를 치지 않는다: 새로 그으면 어느 끝이든 선이 셋이 되는 곳이면 긋지 않는다 (지우기는 언제나 된다)
           const deg = ([r, c]) => [0, 1, 2, 3].filter((k) => { const e = ed.at(r, c, k); return e >= 0 && on[e]; }).length;
           if (mode < 0) mode = on[id] ? 0 : 1;
-          if (mode === 0 && on[id]) { on[id] = 0; draw(); }
-          else if (mode === 1 && !on[id] && deg(prev) < 2 && deg(c) < 2) { on[id] = 1; draw(); }
+          if (trail.at(-1) === id) { on[id] = 1 - mode; trail.pop(); draw(); }
+          else if (mode === 0 && on[id]) { on[id] = 0; trail.push(id); draw(); }
+          else if (mode === 1 && !on[id] && deg(prev) < 2 && deg(c) < 2) { on[id] = 1; trail.push(id); draw(); }
         }
         prev = c;
       },

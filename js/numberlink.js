@@ -119,17 +119,30 @@
   }
 
   const DIFF = {
-    easy: { h: 5, w: 5, minLen: 3, maxLen: 8 },
-    normal: { h: 7, w: 7, minLen: 3, maxLen: 11 },
-    // 어려움은 쌍이 적은(선이 긴) 판만 고른다 (판을 키우면 만드는 데 몇 초씩 걸려서)
-    hard: { h: 8, w: 8, minLen: 3, maxLen: 12, band: [0, 13] },
+    // pick: 판을 몇 개 만들어 그중 가장 어려운 것(음수면 가장 쉬운 것)을 낸다
+    easy: { h: 5, w: 5, minLen: 3, maxLen: 8, pick: -3 },
+    normal: { h: 7, w: 7, minLen: 3, maxLen: 14, pick: 3 },
+    // 어려움은 판을 키우지 않고 선을 길게 한다: 숫자 쌍이 많다고 어렵지 않고, 선이 길고 돌아갈수록 어렵다.
+    // (8×8에서 선을 길게 하면 답이 하나인 판을 찾는 데 몇 초씩 걸린다)
+    hard: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 8 },
   };
 
+  // 어려운 정도: 선 하나의 평균 길이 + 선이 두 끝 사이 지름길보다 돌아가는 정도(돌아간 칸 비율 × 10)
+  const grade = (p) => {
+    const cells = p.h * p.w;
+    const direct = p.pairs.reduce((s, [a, b, c, d]) => s + Math.abs(a - c) + Math.abs(b - d) + 1, 0);
+    return cells / p.pairs.length + (10 * (cells - direct)) / cells;
+  };
   // 해밀턴 경로를 여러 토막으로 잘라 쌍을 만들고, 답이 하나인 것을 고른다
-  const grade = (p) => p.pairs.length;
   function generate(diff, r) {
-    const band = DIFF[diff].band;
-    return band ? PZ.banded(16, () => make(diff, r), grade, band) : make(diff, r);
+    const pick = DIFF[diff].pick;
+    if (!pick) return make(diff, r);
+    let best = null, bestScore = 0;
+    for (let i = 0; i < Math.abs(pick); i++) {
+      const p = make(diff, r), s = grade(p) * Math.sign(pick);
+      if (!best || s > bestScore) { best = p; bestScore = s; }
+    }
+    return best;
   }
 
   function make(diff, r) {
@@ -330,7 +343,7 @@
       '선 위의 칸을 누르면 그 뒤가 지워지고, 숫자를 누르면 선 전체가 지워집니다.',
       '끌기 어려우면 숫자를 누른 뒤 화살표 단추로 한 칸씩 잇습니다.',
     ],
-    diffs: { easy: '5×5', normal: '7×7', hard: '8×8' },
+    diffs: { easy: '5×5', normal: '7×7', hard: '7×7 (긴 선)' },
     generate, solveCount, evaluate, mount,
   });
 })();

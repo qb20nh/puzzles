@@ -89,9 +89,10 @@ function showPuzzle(c, mode, seed) {
       return generate(c, p, mode, seed).then((q) => {
         if (session.current() !== me) return;
         session.show(p, q, `${seed}번`, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
+        sessionStorage.removeItem(RELOADED);
         firstRules(p);
         me.next = makeAhead(c, p, mode, (s) => session.current()?.next === s);
-      });
+      }).catch(() => recover(me));
     },
     () => {
       clearTimeout(slow);
@@ -100,6 +101,29 @@ function showPuzzle(c, mode, seed) {
       PZ.el('button', { type: 'button', class: 'retry' }, pinfo, '다시 받기').addEventListener('click', route);
     },
   );
+}
+
+// 문제를 만들거나 그리다 실패했을 때. 흔한 까닭은 옛 파일과 새 파일이 섞인 것이다: 이 화면은 저장해 둔 옛 common.js로
+// 떴는데, 처음 여는 퍼즐 파일은 서버에서 새 버전을 받았다. 서비스 워커가 새 파일을 다 받으면(updateReady) 다시 연다.
+// 같은 주소에서 저절로 다시 여는 것은 한 번뿐이고, 그래도 안 되면 단추를 보인다 (같은 오류로 계속 다시 열지 않게)
+const RELOADED = 'pz-reloaded';
+function recover(me) {
+  if (session.current() !== me) return;
+  const pinfo = $('pinfo');
+  if (sessionStorage.getItem(RELOADED) !== location.hash) {
+    pinfo.textContent = '새 버전을 받는 중…';
+    const t0 = Date.now();
+    const wait = () => {
+      if (session.current() !== me) return;
+      if (!updateReady && Date.now() - t0 < 8000) { setTimeout(wait, 250); return; }
+      sessionStorage.setItem(RELOADED, location.hash);
+      location.reload();
+    };
+    wait();
+    return;
+  }
+  pinfo.textContent = '문제를 열지 못했습니다. ';
+  PZ.el('button', { type: 'button', class: 'retry' }, pinfo, '다시 열기').addEventListener('click', () => location.reload());
 }
 
 function route() {

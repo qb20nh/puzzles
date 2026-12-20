@@ -179,7 +179,7 @@
         g.style.transformOrigin = `${x + S / 2}px ${y + S / 2}px`;
         const d = [0, 1, 2, 3].filter((k) => m & (1 << k)).map((k) => `M${x + S / 2},${y + S / 2}L${x + S / 2 + PZ.DIRS[k][1] * S / 2},${y + S / 2 + PZ.DIRS[k][0] * S / 2}`).join('');
         PZ.el('path', { d, class: 'pipe' }, g);
-        PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: bits(m) === 1 ? 1.7 : 1.05, class: 'pjoint' + (bits(m) === 1 ? ' end' : '') }, g);
+        PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: bits(m) === 1 ? 1.7 : 0.3, class: 'pjoint' + (bits(m) === 1 ? ' end' : '') }, g);
         tiles.push(g);
       }
     // 집: 돌지 않는 표시 (관 끝 위에 지붕 있는 집 모양). 물이 닿으면 색이 바뀐다

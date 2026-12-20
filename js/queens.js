@@ -155,7 +155,7 @@
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const x = M + c * S, y = M + r * S;
-          PZ.el('rect', { x, y, width: S, height: S, class: 'qcell' + (g[r][c] === 2 && ev.bad[r][c] ? ' err' : ''), style: `--c:${REGION_COLORS[p.region[r][c] % REGION_COLORS.length]}` }, svg);
+          PZ.el('rect', { x, y, width: S, height: S, class: 'qcell', style: `--c:${REGION_COLORS[p.region[r][c] % REGION_COLORS.length]}` }, svg);
         }
       // 구역 경계는 굵게
       // 가는 칸 선은 칸마다 그리지 않고 한 모양으로 그린다 (반투명 선이 겹쳐 두 겹·진한 점이 생기지 않게)
@@ -180,7 +180,8 @@
       key: board.key,
       check: () => {
         const ev = evaluate(p, g);
-        return { done: ev.done, errors: ev.errors, empty: n - ev.queens, unit: '왕관' };
+        // 왕관이 너무 많으면 남은 수 대신 넘친 수를 알린다 (음수로 보이지 않게)
+        return { done: ev.done, errors: ev.errors, empty: Math.max(0, n - ev.queens), unit: '왕관', note: ev.queens > n ? `왕관 ${ev.queens - n}개 더 많음` : undefined };
       },
     };
   }

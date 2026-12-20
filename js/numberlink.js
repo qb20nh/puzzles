@@ -284,10 +284,14 @@
     const frame = PZ.frames(draw); // 끄는 동안은 한 프레임에 한 번만 다시 그린다
     function draw() {
       board.clear();
+      const ends = new Set(p.pairs.flatMap(([a, b, c, d]) => [a * w + b, c * w + d]));
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {
-          const k = ownerOf(r * w + c);
-          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell', style: k >= 0 ? `fill:${PZ.tint(PZ.COLORS[k % PZ.COLORS.length], 13)}` : undefined }, svg);
+          // 숫자 칸은 둥근 테 하나로 색을 보이고 칠하지 않는다 (칠한 네모 모서리가 테 둘레로 비죽이 보이지 않게)
+          const k = ends.has(r * w + c) ? -1 : ownerOf(r * w + c);
+          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' }, svg);
+          // 길이 지나는 칸: 칸 선에 닿지 않게 안쪽에 들여 옅게 칠한다 (칠한 칸과 칸 선이 맞닿으면 구분되지 않는다)
+          if (k >= 0) PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'stint', style: `fill:${PZ.tint(PZ.COLORS[k % PZ.COLORS.length])}` }, svg);
         }
       board.frame();
       paths.forEach((pt, k) => {
@@ -298,7 +302,7 @@
         for (const cell of [a * w + b, c * w + d]) {
           const [x, y] = center(cell);
           PZ.el('circle', { cx: x, cy: y, r: 3.6, class: 'end' + (complete(k) ? ' ok' : ''), style: `stroke:${PZ.COLORS[k % PZ.COLORS.length]}` }, svg);
-          PZ.el('text', { x, y, class: 'num endnum' }, svg, k + 1);
+          PZ.el('text', { x, y, class: 'num endnum' + (k + 1 >= 10 ? ' two' : '') }, svg, k + 1); // 두 자리 수는 조금 작게 (고리 안쪽에 닿지 않게)
         }
       });
     }

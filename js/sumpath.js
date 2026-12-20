@@ -284,11 +284,15 @@
         const [x, y] = center(c);
         PZ.el('rect', { x: x - S / 2, y: y - S / 2, width: S, height: S, class: isNum(cells[c]) ? 'cell' : 'cell ssign' }, svg);
       }
-      // 길이 지나는 칸은 그 길 색으로 옅게 칠한다 (겹치면 겹쳐 칠해진다)
+      // 길이 지나는 칸은 그 길 색으로 옅게 칠한다 (겹치면 겹쳐 칠해진다). 칸 선에 닿지 않게 안쪽에 들여 칠한다
+      // 고리를 두르는 끝 칸은 칠하지 않는다 (칠한 네모 모서리가 고리 둘레로 비죽이 보이지 않게)
+      const ringed = (/** @type {number[]} */ pt, /** @type {number} */ k) => pt.length >= 2 && (ev.info[k].open ? [pt[0]] : [pt[0], pt[pt.length - 1]]);
       paths.forEach((pt, k) => {
+        const ends = ringed(pt, k) || [];
         for (const c of pt) {
+          if (ends.includes(c)) continue;
           const [x, y] = center(c);
-          PZ.el('rect', { x: x - S / 2, y: y - S / 2, width: S, height: S, class: 'stint', style: `fill:${PZ.tint(color(k), 14)}` }, svg);
+          PZ.el('rect', { x: x - S / 2 + 1.2, y: y - S / 2 + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'stint', style: `fill:${PZ.tint(color(k))}` }, svg);
         }
       });
       board.frame();
@@ -299,7 +303,7 @@
         // 끝점 표시: 길 색 고리 (다른 길이 지나는 칸과 구별되게). 읽기 시작하는 첫 칸은 굵은 고리
         for (const c of x.open ? [pt[0]] : [pt[0], pt[pt.length - 1]]) {
           const [cx, cy] = center(c);
-          PZ.el('circle', { cx, cy, r: 4.1, class: c === pt[0] ? 'send first' : 'send', style: `stroke:${color(k)}` }, svg);
+          PZ.el('circle', { cx, cy, r: 3.6, class: c === pt[0] ? 'send first' : 'send', style: `stroke:${color(k)}` }, svg);
         }
       });
       for (let c = 0; c < N; c++) {

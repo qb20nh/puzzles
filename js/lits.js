@@ -286,11 +286,19 @@
     function draw() {
       board.clear();
       const ev = evaluate(p, g);
+      const shapeAt = (k) => (g[k] === 1 && !ev.bad[k] ? ev.shapeOf[p.region[(k / n) | 0][k % n]] : null);
+      for (let k = 0; k < n * n; k++) {
+        const shape = shapeAt(k);
+        PZ.el('rect', { x: M + (k % n) * S, y: M + ((k / n) | 0) * S, width: S, height: S, class: 'lcell' + (g[k] === 1 ? ' on' : '') + (shape ? ' shape' : ''), style: shape ? `--c:${TINT[shape]}` : undefined }, svg);
+      }
+      // 같은 구역에서 이어 칠한 칸은 한 덩어리로 (구역 경계는 굵은 벽이 따로 덮는다)
+      PZ.cellLines(svg, n, n, S, M, M, (a, b) => g[a] === 1 && g[b] === 1 && shapeAt(a) === shapeAt(b));
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const k = r * n + c, x = M + c * S, y = M + r * S, v = g[k];
-          const shape = v === 1 ? ev.shapeOf[p.region[r][c]] : null;
-          PZ.el('rect', { x, y, width: S, height: S, class: 'lcell' + (v === 1 ? ' on' : '') + (ev.bad[k] ? ' err' : shape ? ' shape' : ''), style: shape && !ev.bad[k] ? `--c:${TINT[shape]}` : undefined }, svg);
+          const shape = shapeAt(k);
+          // 틀린 칸: 칸 선에 닿지 않게 안쪽에 들여 그린 점 테두리
+          if (ev.bad[k]) PZ.el('rect', { x: x + 1.5, y: y + 1.5, width: S - 3, height: S - 3, rx: 1.1, class: 'errbox ' + (v === 1 ? 'on-mid' : 'on-card') }, svg);
           if (v === 2) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.7, class: 'tpdot' }, svg);
           if (shape && !ev.bad[k]) PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'lletter' }, svg, shape);
         }

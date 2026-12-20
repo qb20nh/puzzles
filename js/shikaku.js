@@ -248,11 +248,13 @@
         for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'cell' }, svg);
       for (const [y, x] of p.blocks || []) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'sblock' }, svg);
       rects.forEach(([t, l, rh, rw], i) => {
-        PZ.el('rect', { x: M + l * S + 0.6, y: M + t * S + 0.6, width: rw * S - 1.2, height: rh * S - 1.2, rx: 1.2, class: 'piece' + (ev.bad[i] ? ' bad' : ' good') }, svg);
+        PZ.el('rect', { x: M + l * S + 1.1, y: M + t * S + 1.1, width: rw * S - 2.2, height: rh * S - 2.2, rx: 1.2, class: 'piece' + (ev.bad[i] ? ' bad' : ' good') }, svg);
+        // 틀린 조각: 판 테두리·검은 칸에 닿지 않게 조각 안쪽에 들여 그린 점 테두리
+        if (ev.bad[i]) PZ.el('rect', { x: M + l * S + 2.1, y: M + t * S + 2.1, width: rw * S - 4.2, height: rh * S - 4.2, rx: 1, class: 'errbox on-card' }, svg);
       });
       if (drag) {
         const [t, l, rh, rw] = rectOf(drag.a, drag.b);
-        PZ.el('rect', { x: M + l * S + 0.6, y: M + t * S + 0.6, width: rw * S - 1.2, height: rh * S - 1.2, rx: 1.2, class: 'piece drag' }, svg);
+        PZ.el('rect', { x: M + l * S + 1.1, y: M + t * S + 1.1, width: rw * S - 2.2, height: rh * S - 2.2, rx: 1.2, class: 'piece drag' }, svg);
         PZ.el('text', { x: M + (l + rw / 2) * S, y: M + (t + rh / 2) * S, class: 'dragsize' }, svg, String(rh * rw));
       }
       for (const [y, x, v] of p.clues) PZ.el('text', { x: M + x * S + S / 2, y: M + y * S + S / 2, class: 'num given' }, svg, v);

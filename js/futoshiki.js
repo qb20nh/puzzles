@@ -92,6 +92,13 @@
     const n = p.n, S = 10, GAP = 5, STEP = S + GAP, M = 2;
     const board = PZ.board(root, { rows: n, cols: n, cell: S, gap: GAP, pad: M }), { svg } = board;
     const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens, board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
+    // 꺾쇠: 뾰족한 끝이 작은 쪽을 가리킨다
+    const chevron = (cx, cy, dir) => {
+      const a = 0.9, b = 1.5;
+      const f = (/** @type {number} */ u, /** @type {number} */ v) => (dir === 'left' || dir === 'right' ? `${cx + u},${cy + v}` : `${cx + v},${cy + u}`);
+      const s = dir === 'left' || dir === 'up' ? -1 : 1;
+      return `M${f(-s * a, -b)}L${f(s * a, 0)}L${f(-s * a, b)}`;
+    };
     function draw() {
       board.clear();
       const ev = evaluate(p, entry.vals);
@@ -102,8 +109,9 @@
           PZ.el('rect', { x, y, width: S, height: S, rx: 1, class: 'cell boxed' + (sel ? ' sel' : '') }, svg);
           const v = entry.vals[r][c];
           if (v) PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'num' + (entry.fixed(r, c) ? ' given' : ' user') + (ev.bad[r][c] ? ' err' : '') }, svg, v);
-          if (c < n - 1 && p.h[r][c]) PZ.el('text', { x: x + S + GAP / 2, y: y + S / 2, class: 'op' + (ev.badH[r][c] ? ' err' : '') }, svg, p.h[r][c]);
-          if (r < n - 1 && p.v[r][c]) PZ.el('text', { x: x + S / 2, y: y + S + GAP / 2, class: 'op' + (ev.badV[r][c] ? ' err' : '') }, svg, p.v[r][c] === '<' ? '∧' : '∨');
+          // 부등호는 글자 대신 꺾쇠 선으로 그려 칸 사이 틈 한가운데에 정확히 놓는다 (글꼴마다 ∧·∨의 위치가 달라 한쪽 칸에 붙어 보인다)
+          if (c < n - 1 && p.h[r][c]) PZ.el('path', { d: chevron(x + S + GAP / 2, y + S / 2, p.h[r][c] === '<' ? 'left' : 'right'), class: 'op' + (ev.badH[r][c] ? ' err' : '') }, svg);
+          if (r < n - 1 && p.v[r][c]) PZ.el('path', { d: chevron(x + S / 2, y + S + GAP / 2, p.v[r][c] === '<' ? 'up' : 'down'), class: 'op' + (ev.badV[r][c] ? ' err' : '') }, svg);
         }
     }
     draw();

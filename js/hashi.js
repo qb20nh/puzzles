@@ -254,7 +254,14 @@
     function draw() {
       board.clear();
       const ev = evaluate(p, gph, val);
-      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) PZ.el('circle', { cx: cx(c), cy: cy(r), r: 0.6, class: 'dot' }, svg);
+      // 다리가 지나는 자리에는 격자 점을 찍지 않는다 (점이 다리 사이·옆으로 비죽이 보이지 않게)
+      const under = new Set();
+      gph.edges.forEach((e, i) => {
+        if (!val[i]) return;
+        const [r1, c1] = p.islands[e.a], [r2, c2] = p.islands[e.b];
+        for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) under.add(r * w + c);
+      });
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (!under.has(r * w + c)) PZ.el('circle', { cx: cx(c), cy: cy(r), r: 0.6, class: 'dot' }, svg);
       gph.edges.forEach((e, i) => {
         if (!val[i]) return;
         const [r1, c1] = p.islands[e.a], [r2, c2] = p.islands[e.b];
@@ -268,10 +275,14 @@
         // 놓을 때처럼 더 많이 움직인 쪽(가로·세로)으로만 곧게 그린다
         const [r, c] = p.islands[drag.i];
         const hor = Math.abs(drag.mx - cx(c)) > Math.abs(drag.my - cy(r));
-        PZ.el('line', { x1: cx(c), y1: cy(r), x2: hor ? drag.mx : cx(c), y2: hor ? cy(r) : drag.my, class: 'dragline' }, svg);
+        const end = { x1: cx(c), y1: cy(r), x2: hor ? drag.mx : cx(c), y2: hor ? cy(r) : drag.my };
+        PZ.el('line', { ...end, class: 'draghalo' }, svg);
+        PZ.el('line', { ...end, class: 'dragline' }, svg);
       }
       p.islands.forEach(([r, c, d], i) => {
         const cls = 'island' + (i === sel ? ' sel' : '') + (ev.over[i] ? ' err' : ev.sum[i] === d ? ' ok' : '');
+        // 색 테두리(다 이음·넘침)는 다리 끝과 맞닿으면 색만 다른 두 선이 붙어 보이므로, 바탕색 틈을 둘러 떼어 놓는다
+        if (ev.over[i] || ev.sum[i] === d) PZ.el('circle', { cx: cx(c), cy: cy(r), r: 3.9 + 0.35 + 0.5, class: 'islandgap' }, svg);
         PZ.el('circle', { cx: cx(c), cy: cy(r), r: 3.9, class: cls }, svg);
         PZ.el('text', { x: cx(c), y: cy(r), class: 'num islandnum' }, svg, d);
       });

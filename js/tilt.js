@@ -122,8 +122,11 @@
     const history = [];
     for (let r = 0; r < n; r++)
       for (let c = 0; c < n; c++) PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: walls[r][c] ? 'twall' : 'tcell' }, svg);
+    // 칸 선은 따로 (이웃한 벽은 한 덩어리로, 벽이 한쪽으로 밀려 보이지 않게)
+    PZ.cellLines(svg, n, n, S, M, M, (a, b) => walls[(a / n) | 0][a % n] && walls[(b / n) | 0][b % n]);
     p.targets.forEach(([r, c], i) => {
-      PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'ttarget', style: `--c:${COLORS[i]}`, ...symDash(S - 2.4, 1.2, 4, 0.62) }, svg);
+      // 블록(칸 안쪽 1)이 올라오면 목표 테두리가 블록 밑에 다 가려지도록 더 안쪽에 그린다 (다른 색 블록과 맞닿지 않게)
+      PZ.el('rect', { x: M + c * S + 1.6, y: M + r * S + 1.6, width: S - 3.2, height: S - 3.2, rx: 1, class: 'ttarget', style: `--c:${COLORS[i]}`, ...symDash(S - 3.2, 1, 4, 0.62) }, svg);
       PZ.el('text', { x: M + c * S + S / 2, y: M + r * S + S / 2, class: 'ttnum' }, svg, i + 1); // 번호로도 짝을 알 수 있게
     });
     board.frame();
@@ -131,7 +134,7 @@
       const g = PZ.el('g', { class: 'tblock' }, svg);
       PZ.el('rect', { x: 1, y: 1, width: S - 2, height: S - 2, rx: 2, style: `--c:${COLORS[i]}` }, g);
       PZ.el('text', { x: S / 2, y: S / 2, class: 'tnum', style: `fill:${NUMS[i]}` }, g, i + 1);
-      PZ.el('circle', { cx: S - 2.4, cy: 2.4, r: 0.9, class: 'tdot' }, g); // 제자리에 오면 오른쪽 위에 흰 점
+      PZ.el('circle', { cx: S - 2.4, cy: 2.4, r: 0.75, class: 'tdot' }, g); // 제자리에 오면 오른쪽 위에 흰 점
       return g;
     });
     const draw = () => {

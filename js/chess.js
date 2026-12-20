@@ -10,12 +10,21 @@
   const DIAG = [[-1, -1], [-1, 1], [1, 1], [1, -1]];
   const KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
   // 종류마다: 미끄러지는 방향(slide) 또는 한 번 뛰는 칸(jump)
+  // shape: 말 모양 (가운데가 0,0, 높이 약 7). 글꼴의 체스 기호는 글꼴마다 모양·굵기·높이가 달라 직접 그린다.
+  // 모두 같은 받침(아래 띠)과 같은 높이에 맞추고, 비숍의 홈·나이트의 눈은 evenodd로 뚫는다 (그래서 조각끼리는 겹치지 않고 맞닿게만 그린다)
+  const BASE = 'M-3,3.5H3V2.6H-3Z';
+  const dot = (x, y, r) => `M${x + r},${y}A${r},${r} 0 1 1 ${x - r},${y}A${r},${r} 0 1 1 ${x + r},${y}Z`;
   const KINDS = {
-    Q: { name: '퀸', glyph: '♛', slide: [...ORTH, ...DIAG] },
-    R: { name: '룩', glyph: '♜', slide: ORTH },
-    B: { name: '비숍', glyph: '♝', slide: DIAG },
-    N: { name: '나이트', glyph: '♞', jump: KNIGHT },
-    K: { name: '킹', glyph: '♚', jump: [...ORTH, ...DIAG] },
+    Q: { name: '퀸', slide: [...ORTH, ...DIAG],
+      shape: BASE + 'M-2.2,2.2L-3,-1.5L-1.9,-0.3L-1.5,-2.2L-0.6,-0.7L0,-2.7L0.6,-0.7L1.5,-2.2L1.9,-0.3L3,-1.5L2.2,2.2Z' + dot(-3, -1.95, 0.45) + dot(-1.5, -2.65, 0.45) + dot(0, -3.15, 0.45) + dot(1.5, -2.65, 0.45) + dot(3, -1.95, 0.45) },
+    R: { name: '룩', slide: ORTH,
+      shape: BASE + 'M-2.1,2.2L-1.8,-1.3H1.8L2.1,2.2Z' + 'M-2.5,-1.7V-3.4H-1.5V-2.5H-0.5V-3.4H0.5V-2.5H1.5V-3.4H2.5V-1.7Z' },
+    B: { name: '비숍', slide: DIAG,
+      shape: BASE + 'M-1.9,2.2C-2.7,0.4 -1.7,-1.5 0,-2.5C1.7,-1.5 2.7,0.4 1.9,2.2Z' + 'M0.15,-1.75L1.2,-0.7L0.8,-0.3L-0.25,-1.35Z' + dot(0, -3, 0.5) },
+    N: { name: '나이트', jump: KNIGHT,
+      shape: BASE + 'M-1.9,2.2C-1.7,1.1 -0.9,0.4 -0.7,-0.2L-2.2,0.6L-3,-0.2C-2.6,-1.6 -1.6,-2.6 -0.3,-2.8L0.2,-3.5L0.7,-2.7C2.3,-1.9 2.8,0.2 2.3,2.2Z' + dot(-0.7, -1.6, 0.38) },
+    K: { name: '킹', jump: [...ORTH, ...DIAG],
+      shape: BASE + 'M-2.2,2.2L-2.8,-1.2H2.8L2.2,2.2Z' + 'M-0.4,-3.6H0.4V-3H1.1V-2.3H0.4V-1.2H-0.4V-2.3H-1.1V-3H-0.4Z' },
   };
   const ORDER = ['Q', 'R', 'B', 'N', 'K'];
   const WALL = '#';
@@ -293,11 +302,15 @@
         const r = (k / n) | 0, c = k % n;
         PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: isWall[k] ? 'cwall' : 'ccell' + (ev.lit[k] ? ' lit' : '') }, svg);
       }
+      PZ.cellLines(svg, n, n, S, M, M, (a, b) => (isWall[a] && isWall[b] ? true : 'c')); // 이웃한 벽은 한 덩어리로
       board.frame();
-      for (const [k, t] of placed) PZ.el('text', { x: M + (k % n) * S + S / 2, y: M + ((k / n) | 0) * S + S / 2 + 0.3, class: 'cpiece' }, svg, KINDS[t].glyph);
+      for (const [k, t] of placed) PZ.el('path', { d: KINDS[t].shape, transform: `translate(${M + (k % n) * S + S / 2},${M + ((k / n) | 0) * S + S / 2})`, class: 'cpiece' }, svg);
       kinds.forEach((t, i) => {
         const b = buttons[i], left = leftOf(t);
-        b.textContent = `${KINDS[t].glyph} ${KINDS[t].name} ${left}`;
+        b.textContent = '';
+        const icon = PZ.el('svg', { viewBox: '-4 -4 8 8', class: 'ticon', 'aria-hidden': 'true' }, b);
+        PZ.el('path', { d: KINDS[t].shape }, icon);
+        b.append(` ${KINDS[t].name} ${left}`);
         b.setAttribute('aria-label', `${KINDS[t].name} ${left}개 남음`); // 보이는 글자(이름과 개수)가 이름 안에 그대로 들어가게
         b.setAttribute('aria-pressed', String(pick === t));
         b.disabled = !left;

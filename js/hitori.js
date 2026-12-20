@@ -174,10 +174,13 @@
     function draw() {
       board.clear();
       const ev = evaluate(p, g);
+      for (let k = 0; k < n * n; k++) PZ.el('rect', { x: M + (k % n) * S, y: M + ((k / n) | 0) * S, width: S, height: S, class: 'hcell' + (g[k] === 2 ? ' off' : '') }, svg);
+      PZ.cellLines(svg, n, n, S, M, M, (a, b) => g[a] === 2 && g[b] === 2);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const k = r * n + c, v = g[k], x = M + c * S, y = M + r * S;
-          PZ.el('rect', { x, y, width: S, height: S, class: 'hcell' + (v === 2 ? ' off' : '') + (ev.bad[k] ? ' err' : '') }, svg);
+          // 틀린 칸: 칸 안쪽에 들여 그린 점 테두리 (동그라미 친 칸은 동그라미 색으로 알린다)
+          if (ev.bad[k] && v !== 1) PZ.el('rect', { x: x + 1.2, y: y + 1.2, width: S - 2.4, height: S - 2.4, rx: 1, class: 'errbox ' + (v === 2 ? 'on-shade' : 'on-card') }, svg);
           if (v === 1) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: S * 0.36, class: 'hring' + (ev.bad[k] ? ' err' : '') }, svg);
           PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'hnum' + (v === 2 ? ' off' : '') }, svg, p.nums[r][c]);
         }

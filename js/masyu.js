@@ -400,6 +400,24 @@
           const k = p.pearls[r][c];
           if (k) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.3, class: 'pearl ' + (k === 2 ? 'black' : 'white') + (ev.bad[r][c] ? ' err' : '') }, svg);
         }
+      // 진주 안을 지나는 선 밑에만 판 바탕색 받침(.mhalo)을 깔아, 선이 진주 테두리·검은 진주와 맞닿지 않게 한다
+      // (진주 밖까지 깔면 칸 선이 끊겨 보인다)
+      const reach = S * 0.3 + 0.6;
+      for (let id = 0; id < ed.E; id++) {
+        if (!on[id]) continue;
+        const ends = ed.ends(id);
+        ends.forEach(([r, c], j) => {
+          if (!p.pearls[r][c]) return;
+          // 흰 진주는 받침을 테두리 안쪽까지만 깔아 테두리를 끊지 않는다 (어두운 화면에서 밝게 칠한 흰 진주 위의 선도 보이게)
+          const len = p.pearls[r][c] === 2 || ev.bad[r][c] ? reach : S * 0.3 - 0.35;
+          const [r2, c2] = ends[1 - j], dx = Math.sign(c2 - c), dy = Math.sign(r2 - r);
+          PZ.el('line', { x1: cx(c), y1: cy(r), x2: cx(c) + dx * len, y2: cy(r) + dy * len, class: 'mhalo' }, svg);
+        });
+      }
+      // 진주 위의 끊긴 끝 고리도 받침을 둘러, 밝게 칠한 흰 진주(어두운 화면) 위에서 고리가 묻히지 않게 한다
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++)
+          if (ev.deg[r][c] === 1 && p.pearls[r][c]) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.2 + 0.4 + 0.5, class: 'mendhalo' }, svg);
       for (let id = 0; id < ed.E; id++) {
         if (!on[id]) continue;
         const [[r1, c1], [r2, c2]] = ed.ends(id);

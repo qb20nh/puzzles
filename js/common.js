@@ -292,10 +292,23 @@
       }
       if (dw) el.style.strokeWidth = +(dw / s).toFixed(4);
     };
+    // 점선(틀린 곳 표시: 길이 0 대시 + 간격)은 둘레를 같은 간격으로 나누어 이음매에서 점이 몰리거나 벌어지지 않게 한다
+    const DOTTED = '.err, .errbox';
+    const evenDots = (el) => {
+      if (!el.matches(DOTTED) || typeof el.getTotalLength !== 'function') return;
+      el.style.strokeDasharray = '';
+      const d = getComputedStyle(el).strokeDasharray.split(/[\s,]+/).map(parseFloat);
+      if (d.length !== 2 || d[0] !== 0 || !(d[1] > 0)) return;
+      const L = el.getTotalLength();
+      if (!(L > 0)) return;
+      el.style.strokeDasharray = `0 ${+(L / Math.max(3, Math.round(L / d[1]))).toFixed(4)}`;
+    };
     const snapTree = (n) => {
       if (n.nodeType !== 1 || !n.isConnected) return;
       snapEl(n);
       for (const e of n.querySelectorAll('rect,line,path,polyline')) snapEl(e);
+      if (n.matches(DOTTED)) evenDots(n);
+      for (const e of n.querySelectorAll(DOTTED)) evenDots(e);
     };
     // 판 상자 자체를 기기 화소 경계로 옮기고 (브라우저는 SVG 상자를 화소에 붙여 그리므로, 보고된 위치가
     // 화소 사이면 그린 위치와 어긋난다), 상자 안에서는 viewBox를 밀어 칸 경계를 화소 경계에 맞춘다
@@ -576,6 +589,22 @@
     });
   };
 
+  // 칸 선을 칸 바탕과 따로, 칸 사이마다 한 토막씩 그린다. kind(k1, k2): true면 그 사이는 비워 한 덩어리로 보이게,
+  // 글자면 그 class를 더한다 (둘 다 칠한 칸 사이의 선 색 따위). 판 왼쪽 위가 (X, Y)
+  // 칸 네모에 선을 두르면 나중에 그린 칸의 선이 먼저 그린 칠한 칸을 덮어, 칠한 칸이 왼쪽·위로 조금 밀려 보인다
+  PZ.cellLines = (svg, rows, cols, S, X, Y = X, kind = (/** @type {number} */ _a, /** @type {number} */ _b) => /** @type {boolean | string} */ (false)) => {
+    const seg = (a, b, attrs) => {
+      const t = kind(a, b);
+      if (t !== true) PZ.el('line', { ...attrs, class: 'gline' + (t ? ' ' + t : '') }, svg);
+    };
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const x = X + c * S, y = Y + r * S, k = r * cols + c;
+        if (c < cols - 1) seg(k, k + 1, { x1: x + S, y1: y, x2: x + S, y2: y + S });
+        if (r < rows - 1) seg(k, k + cols, { x1: x, y1: y + S, x2: x + S, y2: y + S });
+      }
+  };
+
   // 구역 경계를 굵은 선으로 (조각 스도쿠·왕관 놓기)
   PZ.regionWalls = (svg, region, S, M) => {
     const h = region.length, w = region[0].length;
@@ -593,7 +622,7 @@
   PZ.HUES = [15, 225, 135, 75, 285, 195, 345, 105, 45, 255, 165, 315];
   PZ.COLORS = PZ.HUES.map((h) => `oklch(var(--pal-l) var(--pal-c) ${h})`);
   // 색을 옅게 깔 때: 판 바탕 위에 그 색을 조금만 섞는다
-  PZ.tint = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+  PZ.tint = (color) => `color-mix(in srgb, ${color} var(--mix-tint), transparent)`; // 칸을 옅게 칠하는 비율은 style.css의 --mix-tint
 
   // 숫자판 (빌딩/부등호/1부터 N까지). name: 기호(↑ 등)만 보이는 단추의 이름
   PZ.keypad = (container, keys, onKey) => {

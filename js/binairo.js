@@ -146,7 +146,9 @@
         for (let c = 0; c < n; c++) {
           const v = g[r][c];
           const x = M + c * S, y = M + r * S;
-          PZ.el('rect', { x: x + 0.5, y: y + 0.5, width: S - 1, height: S - 1, rx: 1.6, class: 'bin v' + v + (ev.bad[r][c] ? ' err' : '') }, svg);
+          PZ.el('rect', { x: x + 0.5, y: y + 0.5, width: S - 1, height: S - 1, rx: 1.6, class: 'bin v' + v }, svg);
+          // 틀린 칸: 칸 안쪽에 들여 그린 점 테두리 (칸 색마다 대비되는 빨강)
+          if (ev.bad[r][c]) PZ.el('rect', { x: x + 1.5, y: y + 1.5, width: S - 3, height: S - 3, rx: 1.1, class: 'errbox ' + ['on-card', 'on-light', 'on-mid'][v] }, svg);
           if (p.givens[r][c]) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.9, class: 'pin' + (v === 2 ? ' light' : '') }, svg); // 남색 칸에는 밝은 점
         }
     }

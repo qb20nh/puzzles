@@ -201,10 +201,13 @@
     function draw() {
       board.clear();
       const ev = evaluate(p, g);
+      for (let k = 0; k < n * n; k++) PZ.el('rect', { x: M + (k % n) * S, y: M + ((k / n) | 0) * S, width: S, height: S, class: 'tpcell' + (g[k] === 1 ? ' on' : '') }, svg);
+      PZ.cellLines(svg, n, n, S, M, M, (a, b) => g[a] === 1 && g[b] === 1); // 이어 칠한 칸은 한 덩어리로
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const k = r * n + c, x = M + c * S, y = M + r * S, v = g[k];
-          PZ.el('rect', { x, y, width: S, height: S, class: 'tpcell' + (v === 1 ? ' on' : '') + (ev.bad[k] && v === 1 ? ' err' : '') }, svg);
+          // 틀린 칠한 칸: 칸 선에 닿지 않게 안쪽에 들여 그린 점 테두리
+          if (ev.bad[k] && v === 1) PZ.el('rect', { x: x + 1.2, y: y + 1.2, width: S - 2.4, height: S - 2.4, rx: 1, class: 'errbox on-shade' }, svg);
           if (v === 2) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.7, class: 'tpdot' }, svg);
           const clue = p.clues[r][c];
           if (clue) {

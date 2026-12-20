@@ -125,7 +125,9 @@
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const v = g[r * n + c], x = M + c * S, y = M + r * S, k = p.cells[r][c];
-          PZ.el('rect', { x: x + 0.5, y: y + 0.5, width: S - 1, height: S - 1, rx: 1.6, class: 'seen v' + v + (ev.bad[r][c] ? ' err' : '') }, svg);
+          PZ.el('rect', { x: x + 0.5, y: y + 0.5, width: S - 1, height: S - 1, rx: 1.6, class: 'seen v' + v }, svg);
+          // 틀린 칸: 칸 안쪽에 들여 그린 점 테두리 (칸 색마다 대비되는 빨강). 숫자 칸은 숫자(빨강·밑줄)로 알린다
+          if (ev.bad[r][c] && !(k > 0)) PZ.el('rect', { x: x + 1.5, y: y + 1.5, width: S - 3, height: S - 3, rx: 1.1, class: 'errbox ' + ['on-card', 'on-shade', 'on-grey'][v] }, svg);
           if (k > 0) PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'num seennum' + (ev.bad[r][c] ? ' err' : '') }, svg, k);
           else if (k < 0) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.9, class: 'pin onaccent' }, svg);
         }

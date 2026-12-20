@@ -28,6 +28,31 @@ function apca(txt, bg) {
 const srgb = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
 const L = ([r, g, b]) => 0.2126 * srgb(r) + 0.7152 * srgb(g) + 0.0722 * srgb(b);
 const ratio = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+// ---------- 색약 (Machado 2009, 정도 1.0: 적색맹·녹색맹·청색맹) ----------
+// 선형 sRGB에 행렬을 곱한다. 모든 쌍을 보통 눈과 세 가지 색약으로 보고 가장 나쁜 값을 쓴다
+const CVD = {
+  '': null,
+  적색약: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+  녹색약: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+  청색약: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]],
+};
+const unsrgb = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+const sim = (c, m) => {
+  if (!m) return c;
+  const v = c.slice(0, 3).map(srgb);
+  return m.map((row) => unsrgb(Math.min(1, Math.max(0, row[0] * v[0] + row[1] * v[1] + row[2] * v[2]))));
+};
+// OKLab 거리 (ΔEok). 보통 눈이 나란히 놓고 겨우 가르는 차이(JND)가 약 0.02
+const oklab = (c) => {
+  const [r, g, b] = c.slice(0, 3).map(srgb);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+};
+const dE = (a, b) => { const x = oklab(a), y = oklab(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+// 그림(맞닿는 색)의 ΔEok 하한: JND의 몇 배. 글자는 밝기 대비(Lc)만 본다
+const DE_MIN = { fine: 0.15, solid: 0.1, decor: 0.05 };
 
 // ---------- 색 읽기 ----------
 // style.css가 쓰는 꼴을 읽는다: #hex, rgb()/rgba(), transparent, oklch(L C H), color-mix(in srgb, A p%, B),
@@ -211,7 +236,7 @@ function pairs(C, at, chromeOnly = false) {
   add('틀린 수 / 고른 칸', v('--bad'), sel, 'text', 22.8, 700);
   add('판 테두리 (.frame) / 칸', ink, css('.cell', 'fill'), 'fine');
   add('칸 격자 (.cell 선) / 칸', css('.cell', 'stroke'), css('.cell', 'fill'), 'decor');
-  add('키보드 커서 / 칸', v('--accent'), W, 'fine');
+  add('키보드 커서 / 칸', css('.kcur', 'stroke'), W, 'fine');
   add('오류 점선 (빨강) / 칸', v('--bad'), W, 'fine');
   // 빌딩 세우기·부등호
   add('빌딩 단서 / 바탕', ink, paper, 'text', 24, 800);
@@ -231,12 +256,13 @@ function pairs(C, at, chromeOnly = false) {
     add(`왕관 구역색 ${i + 1}: 손으로 놓은 ×`, css('.qx', 'stroke'), t, 'fine');
     add(`왕관 구역색 ${i + 1}: 저절로 생긴 ×`, css('.qx.auto', 'stroke'), t, 'fine');
     add(`왕관 구역색 ${i + 1}: 왕관`, ink, t, 'fine');
-    add(`왕관 구역색 ${i + 1}: 틀린 왕관`, v('--bad'), t, 'fine');
+    add(`왕관 구역색 ${i + 1}: 틀린 왕관 (속 빈 테두리)`, css('.crown.err', 'stroke'), t, 'fine');
   }
   // 같은 숫자 잇기
   const pal = palette.map((c) => col(c)), alpha = (t, a) => [...t.slice(0, 3), a];
+  const tintA = parseFloat(C.raw(':root', '--mix-tint') || '13') / 100; // 길이 지나는 칸을 옅게 칠하는 비율 (PZ.tint)
   for (const [i, t] of pal.entries()) {
-    add(`선 색 ${i + 1}: 선 / 칸`, t, over(alpha(t, 0x22 / 255), W), 'solid');
+    add(`선 색 ${i + 1}: 선 / 칸`, t, over(alpha(t, tintA), W), 'solid');
     add(`선 색 ${i + 1}: 끝 동그라미 테두리 / 칸`, t, W, 'fine');
   }
   add('같은 숫자 잇기 끝 숫자 / 끝 동그라미', ink, css('.end', 'fill'), 'text', 22.8, 700);
@@ -244,8 +270,8 @@ function pairs(C, at, chromeOnly = false) {
   add('칸 나누기 맞은 조각의 수', ink, over(css('.piece.good', 'fill'), W), 'text', 23.4, 800);
   add('칸 나누기 틀린 조각의 수', ink, over(css('.piece.bad', 'fill'), W), 'text', 23.4, 800);
   add('칸 나누기 맞은 조각 테두리', v('--good'), over(css('.piece.good', 'fill'), W), 'fine');
-  add('칸 나누기 틀린 조각 테두리', v('--bad'), over(css('.piece.bad', 'fill'), W), 'fine');
-  add('칸 나누기 끄는 중 크기 글자', css('.dragsize', 'fill'), over(css('.piece.drag', 'fill'), W), 'text', 15.6, 800);
+  add('칸 나누기 틀린 조각 안쪽 점 테두리', css('.errbox.on-card', 'stroke'), over(css('.piece.bad', 'fill'), W), 'fine');
+  add('칸 나누기 끄는 중 크기 글자', css('.dragsize', 'fill'), over(css('.piece.drag', 'fill'), W), 'text', +(C.unit('.dragsize', 4) * 3.9).toFixed(1), 800);
   add('칸 나누기 끄는 중 테두리', css('.piece.drag', 'stroke'), over(css('.piece.drag', 'fill'), W), 'fine');
   add('칸 나누기 검은 칸 / 칸', css('.sblock', 'fill'), W, 'solid');
   // 섬 잇기
@@ -254,8 +280,9 @@ function pairs(C, at, chromeOnly = false) {
   add('섬 숫자 / 다 이은 섬', ink, css('.island.ok', 'fill'), 'text', 18.7, 700);
   add('섬 숫자 / 넘친 섬', ink, css('.island.err', 'fill'), 'text', 18.7, 700);
   add('다 이은 섬 테두리', v('--good'), css('.island.ok', 'fill'), 'fine');
-  add('다리 / 바탕', ink, W, 'fine');
-  add('격자 점 (.dot) / 바탕', css('.dot', 'fill'), W, 'decor');
+  // 섬 잇기 판은 칸 없이 화면 바탕(--paper) 위에 그린다.
+  add('다리 / 바탕', ink, paper, 'fine');
+  add('격자 점 (.dot) / 바탕', css('.dot', 'fill'), paper, 'decor');
   // 두 색 채우기
   const b0 = css('.bin.v0', 'fill'), b1 = css('.bin.v1', 'fill'), b2 = css('.bin.v2', 'fill');
   add('두 색: 노랑 / 빈칸', b1, b0, 'solid');
@@ -267,7 +294,7 @@ function pairs(C, at, chromeOnly = false) {
   // 보이는 칸 세기
   const s0 = css('.seen.v0', 'fill'), s1 = css('.seen.v1', 'fill'), s2 = css('.seen.v2', 'fill');
   add('보이는 칸: 숫자 / 파랑', css('.seennum', 'fill'), s1, 'text', 19.5, 700);
-  add('보이는 칸: 틀린 숫자 / 파랑', css('.seennum.err', 'fill'), s1, 'text', 21.8, 700);
+  add('보이는 칸: 틀린 숫자 / 파랑', css('.seennum.err', 'fill'), s1, 'text', 19.5, 700);
   add('보이는 칸: 파랑 / 빈칸', s1, s0, 'solid');
   add('보이는 칸: 벽 / 빈칸', s2, s0, 'solid');
   add('보이는 칸: 파랑 / 벽', s1, s2, 'solid');
@@ -289,8 +316,7 @@ function pairs(C, at, chromeOnly = false) {
   // 겹친 숫자 지우기
   add('겹친 숫자: 숫자 / 칸', css('.hnum', 'fill'), css('.hcell', 'fill'), 'text', 24.4, 700);
   add('겹친 숫자: 지운 칸 숫자 / 지운 칸', css('.hnum.off', 'fill'), css('.hcell.off', 'fill'), 'text', 24.4, 700);
-  add('겹친 숫자: 숫자 / 틀린 칸', css('.hnum', 'fill'), css('.hcell.err', 'fill'), 'text', 24.4, 700);
-  add('겹친 숫자: 지운 칸 숫자 / 틀린 지운 칸', css('.hnum.off', 'fill'), css('.hcell.off.err', 'fill'), 'text', 24.4, 700);
+  add('겹친 숫자: 지운 칸 숫자 / 틀린 지운 칸', css('.hnum.off', 'fill'), css('.hcell.off', 'fill'), 'text', 24.4, 700); // 틀린 지운 칸도 칠한 색은 그대로
   add('겹친 숫자: ○ / 칸', css('.hring', 'stroke'), css('.hcell', 'fill'), 'fine');
   add('겹친 숫자: 지운 칸 / 칸', css('.hcell.off', 'fill'), css('.hcell', 'fill'), 'solid');
   // 진주 고리
@@ -304,6 +330,8 @@ function pairs(C, at, chromeOnly = false) {
   const kbed = css('.kbed', 'fill');
   for (const [k, c] of Object.entries(jsv('klotski.js', 'COLORS'))) add(`블록 밀기 블록 ${k} / 판`, css('.kpiece rect', 'fill', null, { '--c': c }), kbed, 'solid');
   add('블록 밀기 출구 점선 / 판', css('.kgoal', 'stroke'), kbed, 'fine');
+  // 출구 점선은 칸 가장자리에 있어 그 위로 지나는 블록과 맞닿는다
+  for (const [k, c] of Object.entries(jsv('klotski.js', 'COLORS'))) add(`블록 밀기 출구 점선 / 블록 ${k}`, css('.kgoal', 'stroke'), css('.kpiece rect', 'fill', null, { '--c': c }), 'decor');
   add('블록 밀기 벽 / 바탕', css('.kwall', 'stroke'), paper, 'fine');
   // 블록 기울이기
   const tcell = css('.tcell', 'fill');
@@ -312,13 +340,15 @@ function pairs(C, at, chromeOnly = false) {
   for (const [i, c] of jsv('tilt.js', 'COLORS').entries()) {
     const t = css('.tblock rect', 'fill', null, { '--c': c });
     add(`블록 기울이기 블록 ${i + 1} / 칸`, t, tcell, 'solid');
-    add(`블록 기울이기 목표 테두리 ${i + 1} / 칸`, css('.ttarget', 'stroke', null, { '--c': c }), over(css('.ttarget', 'fill'), tcell), 'fine');
+    add(`블록 기울이기 목표 테두리 ${i + 1} / 칸`, css('.ttarget', 'stroke', null, { '--c': c }), tcell, 'fine');
     if (has('.tnum', 'font-size')) add(`블록 기울이기 블록 ${i + 1} 번호`, over(col(tnums[i]), t), t, 'text', C.unit('.tnum', 6) * 4.35, 800);
   }
   if (has('.ttnum', 'fill')) add('블록 기울이기 목표 칸 번호 / 칸', css('.ttnum', 'fill'), tcell, 'text', C.unit('.ttnum', 4) * 4.35, 800);
   // 배관 돌리기
   const pcell = css('.pcell', 'fill');
   add('배관: 물 안 닿은 관 / 칸', css('.pipe', 'stroke'), pcell, 'solid');
+  add('배관: 물 안 닿은 관 / 칸 선 (관이 칸 선을 가로지른다)', css('.pipe', 'stroke'), css('.pcell', 'stroke'), 'decor');
+  add('배관: 물 닿은 관 / 칸 선', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), css('.pcell', 'stroke'), 'decor');
   add('배관: 물 닿은 관 / 칸', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), pcell, 'solid');
   add('배관: 다 이은 관 / 칸', css('.ptile.done .pipe', 'stroke', null, { '--c': raw('.ptile.done', '--c') }), pcell, 'solid');
   add('배관: 수도꼭지 / 칸', css('.psrc', 'fill'), pcell, 'solid');
@@ -342,7 +372,7 @@ function pairs(C, at, chromeOnly = false) {
     add('체스: 벽 / 어두운 칸', css('.cwall', 'fill'), css('.ccell', 'fill'), 'solid');
     add('체스: 말 / 어두운 칸', css('.cpiece', 'fill'), css('.ccell', 'fill'), 'text', C.unit('.cpiece', 7.6) * 4.9, 400);
     add('체스: 말 / 밝힌 칸', css('.cpiece', 'fill'), css('.ccell.lit', 'fill'), 'text', C.unit('.cpiece', 7.6) * 4.9, 400);
-    add('체스: 키보드 커서 / 어두운 칸', v('--accent'), css('.ccell', 'fill'), 'fine');
+    add('체스: 키보드 커서 / 어두운 칸', css('.kcur', 'stroke'), css('.ccell', 'fill'), 'fine');
     add('체스: 고른 말 단추', v('--on-ink'), ink, 'text', 16.8, 700);
   }
   // 셈 길 찾기: 6×6 판이 375px 화면(판 폭 343px)에서 단위 하나가 5.5px. 숫자·기호는 반투명(80%) 길 선 위에도 놓인다
@@ -365,23 +395,103 @@ function pairs(C, at, chromeOnly = false) {
     add('셈 길: 목표 숫자 개수', ink, card, 'text', C.rem('.stargets small', 0.8125) * 16, 600);
     add('셈 길: 맞춘 목표 숫자 개수', v('--on-ink'), ink, 'text', C.rem('.stargets small', 0.8125) * 16, 600);
   }
+  if (!chromeOnly && has('.dragline', 'stroke')) overlays();
   return out;
+
+  // 겹쳐 그리는 것: 다른 표시 위에 올라가는 선·테두리와 틀린 상태. 바탕만 재면 놓치는 것들
+  function overlays() {
+    const bad = v('--bad');
+    // 섬 잇기: 끄는 선은 이미 놓인 다리 위를 지나간다
+    add('섬 잇기 끄는 선 / 바탕', css('.dragline', 'stroke'), paper, 'fine');
+    // 끄는 선 밑에는 판 바탕색 받침(.draghalo)을 깔아, 다리 위를 지나도 받침 위에 보인다
+    add('섬 잇기 끄는 선 / 받침', css('.dragline', 'stroke'), css('.draghalo', 'stroke'), 'fine');
+    add('섬 잇기 끄는 선 받침 / 다리', css('.draghalo', 'stroke'), css('.bridge', 'stroke'), 'fine');
+    add('섬 잇기 넘친 섬 테두리 / 넘친 섬', css('.island.err', 'stroke'), css('.island.err', 'fill'), 'fine');
+    add('섬 잇기 고른 섬 테두리 / 고른 섬', css('.island', 'stroke'), css('.island.sel', 'fill'), 'fine');
+    // 검은 테두리 섬에는 다리가 바로 닿고, 색 테두리 섬은 바탕색 틈(.islandgap)으로 다리와 떨어진다
+    for (const [n, s] of [['다 이은 섬', '.island.ok'], ['넘친 섬', '.island.err']]) add(`섬 잇기 ${n} 테두리 / 둘레 틈`, css(s, 'stroke'), css('.islandgap', 'fill'), 'fine');
+    // 칸 나누기: 끄는 조각은 맞은 조각 위에도 그려진다
+    const good = over(css('.piece.good', 'fill'), W), dragOnGood = over(css('.piece.drag', 'fill'), good);
+    add('칸 나누기 끄는 중 테두리 / 맞은 조각', css('.piece.drag', 'stroke'), dragOnGood, 'fine');
+    // 크기 글자는 바탕색 받침(stroke, paint-order) 위에 놓인다
+    add('칸 나누기 끄는 중 크기 글자 / 받침', css('.dragsize', 'fill'), css('.dragsize', 'stroke'), 'text', +(C.unit('.dragsize', 4) * 3.9).toFixed(1), 800);
+    // 틀린 칸: 틀린 색은 칠한 칸과 구분되어야 하고, 점 테두리는 틀린 칸 위에서 보여야 한다
+    add('겹친 숫자: 틀린 칸 점 테두리', css('.errbox.on-card', 'stroke'), css('.hcell', 'fill'), 'fine');
+    // 칠한 칸이 틀리면 칠한 색은 그대로 두고 점 테두리(빨강)로만 알린다: 테두리가 칠한 칸과 옆 빈칸 둘 다에서 보여야 한다
+    add('겹친 숫자: 틀린 지운 칸 점 테두리', css('.errbox.on-shade', 'stroke'), css('.hcell.off', 'fill'), 'fine');
+    add('겹친 숫자: 틀린 ○ / 칸', css('.hring.err', 'stroke'), css('.hcell', 'fill'), 'fine');
+    add('둘레 덩어리: 틀린 칸 점 테두리', css('.errbox.on-shade', 'stroke'), css('.tpcell.on', 'fill'), 'fine');
+    add('네 칸 조각: 틀린 칸 점 테두리', css('.errbox.on-mid', 'stroke'), css('.lcell.on', 'fill'), 'fine');
+    add('네 칸 조각: 틀린 빈칸 점 테두리', css('.errbox.on-card', 'stroke'), css('.lcell', 'fill'), 'fine');
+    // 틀린 칸 점 테두리(.errbox)는 칸 안쪽에 들여 그려 칸 색에만 닿는다
+    add('두 색: 틀린 칸 테두리 / 빈칸', css('.errbox.on-card', 'stroke'), css('.bin.v0', 'fill'), 'fine');
+    add('두 색: 틀린 칸 테두리 / 노랑', css('.errbox.on-light', 'stroke'), css('.bin.v1', 'fill'), 'fine');
+    add('두 색: 틀린 칸 테두리 / 남색', css('.errbox.on-mid', 'stroke'), css('.bin.v2', 'fill'), 'fine');
+    add('보이는 칸: 틀린 칸 테두리 / 빈칸', css('.errbox.on-card', 'stroke'), css('.seen.v0', 'fill'), 'fine');
+    add('보이는 칸: 틀린 칸 테두리 / 파랑', css('.errbox.on-shade', 'stroke'), css('.seen.v1', 'fill'), 'fine');
+    add('보이는 칸: 틀린 칸 테두리 / 벽', css('.errbox.on-grey', 'stroke'), css('.seen.v2', 'fill'), 'fine');
+    // 맞닿는 서로 다른 색은 적어도 경계가 보여야 한다 (구분선 기준 Lc 15): 칸 선과 옅게 칠한 칸, 옅게 칠한 칸과 빈칸
+    const line = css('.cell', 'stroke');
+    add('고른 칸 / 칸 선', v('--sel'), line, 'decor');
+    add('같은 수 칸 / 칸 선', css('.cell.same', 'fill'), line, 'decor');
+    add('칸 선 / 빈칸', line, W, 'decor');
+    add('부등호 / 바탕', css('.op', 'stroke'), paper, 'fine');
+    add('틀린 부등호 / 바탕', css('.op.err', 'stroke'), paper, 'fine');
+    add('네 칸 조각: 칸 선 / 칠한 칸', css('.gline', 'stroke'), css('.lcell.on', 'fill'), 'decor');
+    add('네모 로직: 칠한 칸 사이 선 / 칠한 칸', css('.gline.on', 'stroke'), ink, 'decor');
+    add('가쿠로: 검은 칸 사이 선 / 검은 칸', css('.gline.kb', 'stroke'), css('.kblack', 'fill'), 'decor');
+    add('체스: 칸 선 / 어두운 칸', css('.gline.c', 'stroke'), css('.ccell', 'fill'), 'decor');
+    add('체스: 칸 선 / 밝힌 칸', css('.gline.c', 'stroke'), css('.ccell.lit', 'fill'), 'decor');
+    for (const [i, c] of jsv('jigsaw.js', 'TINTS').entries()) add(`조각 스도쿠 구역색 ${i + 1}: 칸 선`, line, css('.cell.jig', 'fill', null, { '--c': c }), 'decor');
+    for (const [i, t] of pal.entries()) {
+      // 칠한 칸은 칸 안쪽에 들여 칠해 칸 선에 닿지 않고 빈칸 바탕에만 닿는다
+      const n13 = over(alpha(t, tintA), W);
+      add(`같은 숫자 잇기 선 색 ${i + 1}: 칠한 칸 / 빈칸`, n13, W, 'decor');
+    }
+    add('배관·기울이기: 칸 선 / 바닥', css('.pcell', 'stroke'), css('.pcell', 'fill'), 'decor');
+    add('블록 밀기: 칸 선 / 바닥', css('.kgrid', 'stroke'), css('.kbed', 'fill'), 'decor');
+    for (const [i, c] of jsv('queens.js', 'REGION_COLORS').entries()) { const t = css('.qcell', 'fill', null, { '--c': c }); add(`왕관 구역색 ${i + 1}: 칸 선`, over(css('.qgrid', 'stroke'), t), t, 'decor'); }
+    add('칸 나누기 맞은 조각 바탕 / 칸', over(css('.piece.good', 'fill'), W), W, 'decor');
+    add('칸 나누기 틀린 조각 바탕 / 칸', over(css('.piece.bad', 'fill'), W), W, 'decor');
+    add('칸 나누기 끄는 조각 바탕 / 칸', over(css('.piece.drag', 'fill'), W), W, 'decor');
+
+    add('진주 고리: 틀린 진주 테두리 / 칸', css('.pearl.err', 'stroke'), W, 'fine');
+    add('진주 고리: 틀린 흰 진주 테두리 / 속', css('.pearl.err', 'stroke'), css('.pearl.white.err', 'fill', css('.pearl.white', 'fill')), 'fine');
+    // 흰 진주를 밝게 칠하는 화면(어두운 화면)에서는 선 받침이 흰 진주 위의 선을 감싼다
+    const halo = css('.mhalo', 'stroke'), pw = css('.pearl.white', 'fill');
+    if (String(halo) !== String(pw)) add('진주 고리: 선 받침 / 흰 진주', halo, pw, 'decor');
+    add('진주 고리: 틀린 검은 진주 / 칸', css('.pearl.black.err', 'fill'), W, 'solid');
+    add('진주 고리: 끊긴 끝 / 칸', css('.mend', 'stroke'), W, 'fine');
+    add('진주 고리: 틀린 점 / 칸', css('.mdot.err', 'fill'), W, 'fine');
+    add('1부터 잇기: 이은 선 / 칸', css('.link', 'stroke'), W, 'decor');
+    // 블록 밀기: 고른 블록 테두리는 블록 위에 그려진다
+    for (const [k, c] of Object.entries(jsv('klotski.js', 'COLORS')))
+      add(`블록 밀기 고른 블록 ${k} 테두리`, css('.kpiece .ksel', 'stroke'), css('.kpiece rect', 'fill', null, { '--c': c }), 'fine');
+    void bad;
+  }
 }
 
 function run(at) {
   const dark = splitDark(read('style.css', at))[1] ? pairs(load(at, true), at).map((p) => ({ ...p, name: '어두운 화면: ' + p.name })) : [];
   return [...pairs(load(at), at), ...dark].map((p) => {
-    const lc = apca(p.fg, p.bg), cr = ratio(p.fg, p.bg), t = target(p.kind, p.px, p.w), wm = wcagMin(p.kind, p.px, p.w);
+    // 보통 눈과 세 가지 색약 가운데 가장 나쁜 값
+    let lc = Infinity, de = Infinity, worst = '';
+    for (const [name, m] of Object.entries(CVD)) {
+      const f = sim(p.fg, m), b = sim(p.bg, m), l = Math.abs(apca(f, b)), d = dE(f, b);
+      if (l < lc) { lc = l; worst = name; }
+      de = Math.min(de, d);
+    }
+    const cr = ratio(p.fg, p.bg), t = target(p.kind, p.px, p.w), wm = wcagMin(p.kind, p.px, p.w), dm = DE_MIN[p.kind] || 0;
     // 12px보다 작은 글자는 어떤 색으로도 권장값(목표 100)에 못 미친다: 실패다 (글자를 키워야 한다). size는 그 까닭을 적으려고 둔다
-    const okLc = Math.abs(lc) >= t - 0.05, okCr = cr >= wm - 0.005;
-    return { ...p, lc: Math.abs(lc), cr, t, wm, size: t === 100 && !okLc, ok: okLc && okCr };
+    const okLc = lc >= t - 0.05, okCr = cr >= wm - 0.005, okDe = de >= dm - 0.0005;
+    return { ...p, lc, cr, de, dm, worst, t, wm, size: t === 100 && !okLc, ok: okLc && okCr && okDe };
   });
 }
 const hexOf = (c) => '#' + c.slice(0, 3).map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
 const KIND = { body: '본문', text: '글자', fine: '가는 그림', solid: '꽉 찬 그림', decor: '구분선' };
 const size = (p) => (p.px ? `${p.px}px/${p.w}` : '');
 
-if (require.main !== module) { module.exports = { apca, ratio, parseColor, over, target }; return; }
+if (require.main !== module) { module.exports = { apca, ratio, parseColor, over, target, sim, CVD, dE }; return; }
 const diff = arg('--diff');
 if (diff) {
   const before = run(diff), after = run(null), bm = new Map(before.map((p) => [p.name, p]));
@@ -404,7 +514,7 @@ for (const p of res) {
   if (p.size) small++;
   if (!p.ok) fail++;
   if (!process.argv.includes('--quiet') || !p.ok)
-    console.log(`${p.ok ? '  ' : p.size ? '△ ' : '✗ '}${p.name.padEnd(34)} ${hexOf(p.fg)} / ${hexOf(p.bg)}  Lc ${p.lc.toFixed(1).padStart(5)} (목표 ${p.t})  ${p.cr.toFixed(2).padStart(5)}:1 (최소 ${p.wm})  ${KIND[p.kind]} ${size(p)}`);
+    console.log(`${p.ok ? '  ' : p.size ? '△ ' : '✗ '}${p.name.padEnd(34)} ${hexOf(p.fg)} / ${hexOf(p.bg)}  Lc ${p.lc.toFixed(1).padStart(5)} (목표 ${p.t}${p.worst ? ', ' + p.worst : ''})  ${p.cr.toFixed(2).padStart(5)}:1 (최소 ${p.wm})  ΔE ${p.de.toFixed(3)}${p.dm ? ` (최소 ${p.dm})` : ''}  ${KIND[p.kind]} ${size(p)}`);
 }
 if (small) console.log(`△ 그 가운데 ${small}쌍은 12px보다 작은 글자: 색이 아니라 글자 크기를 키워야 합니다`);
 console.log(fail ? `기준 미달 ${fail}쌍 / ${res.length}쌍` : `기준 통과 (${res.length}쌍)`);

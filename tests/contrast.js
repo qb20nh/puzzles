@@ -447,7 +447,7 @@ function pairs(C, at, chromeOnly = false) {
     add('부등호 / 바탕', css('.op', 'stroke'), paper, 'fine');
     add('틀린 부등호 / 바탕', css('.op.err', 'stroke'), paper, 'fine');
     add('네 칸 조각: 칸 선 / 칠한 칸', css('.gline', 'stroke'), css('.lcell.on', 'fill'), 'decor');
-    add('네모 로직: 칠한 칸 사이 선 / 칠한 칸', css('.gline.on', 'stroke'), ink, 'decor');
+    add('네모 로직: 칠한 칸 사이 선 / 칠한 칸', css('.gline.on', 'stroke'), css('.ncell.on', 'fill'), 'decor');
     add('가쿠로: 검은 칸 사이 선 / 검은 칸', css('.gline.kb', 'stroke'), css('.kblack', 'fill'), 'decor');
     add('체스: 칸 선 / 어두운 칸', css('.gline.c', 'stroke'), css('.ccell', 'fill'), 'decor');
     add('체스: 칸 선 / 밝힌 칸', css('.gline.c', 'stroke'), css('.ccell.lit', 'fill'), 'decor');

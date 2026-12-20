@@ -10,6 +10,7 @@
   --card: #fff;
   --on-ink: #fff;   /* 먹색(--ink) 바탕 위 글자·선 */
   --wall: var(--ink);
+  --bin-up: .18; --bin-down: .16; /* 두 색 채우기: 노랑·남색 밝기 (색상환 밝기에서 더하고 뺌) */
   --kwall: var(--wall); --kon: var(--on-ink); --kin: var(--card); /* 가쿠로 합계 칸, 그 위 글자, 써넣는 칸 */ /* 판의 검은 칸·벽: 먹색 그대로 (판 테두리·숫자와 맞닿아도 경계가 생기지 않게) */
   --pbed: color-mix(in srgb, var(--line) var(--mix-bed), var(--card)); /* 블록·배관 판 바닥 */
   /* ---- 판 색 ----
@@ -377,8 +378,8 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 /* 두 색 채우기 */
 .bin { stroke: transparent; stroke-width: .9; }
 .bin.v0, .seen.v0 { fill: var(--card); stroke: var(--line); stroke-width: .35; } /* 빈칸: 흰 상자 (색칠한 칸과 밝기로 구분) */
-.bin.v1 { fill: oklch(calc(var(--pal-l) + .18) var(--pal-c) 80); } /* 노랑 */
-.bin.v2 { fill: oklch(calc(var(--pal-l) - .16) var(--pal-c) 262); } /* 남색 */
+.bin.v1 { fill: oklch(calc(var(--pal-l) + var(--bin-up)) var(--pal-c) 80); } /* 노랑 */
+.bin.v2 { fill: oklch(calc(var(--pal-l) - var(--bin-down)) var(--pal-c) 262); } /* 남색 */
 /* 틀린 칸 표시: 칸 안쪽에 들여 그린 점 테두리. 칸 가장자리(틈·벽)에 닿지 않아 칸 색과만 대비되면 된다 */
 .errbox { fill: none; stroke-width: 1.1; stroke-dasharray: 0 1.6; stroke-linecap: round; pointer-events: none; }
 .errbox.on-card { stroke: var(--bad); }
@@ -413,8 +414,8 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .board.wide { width: min(100%, 640px, 76dvh); }
 .board.tall { width: min(100%, 440px, 52dvh); margin: 0 auto; }
 .ncell { fill: var(--card); }
-.ncell.on { fill: var(--ink); }
-.gline.on { stroke: color-mix(in srgb, var(--ink) 60%, var(--card)); } /* 칠한 칸 사이 칸 선 */
+.ncell.on { fill: var(--wall); }
+.gline.on { stroke: color-mix(in srgb, var(--wall) 60%, var(--card)); } /* 칠한 칸 사이 칸 선 */
 .nfive { stroke: var(--ink); stroke-width: .6; pointer-events: none; }
 .nclue { font-size: var(--nf, 4.4px); font-weight: 700; fill: var(--ink); }
 .nclue.ok { fill: var(--muted); }
@@ -435,7 +436,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .hring { fill: none; stroke: var(--accent); stroke-width: .7; pointer-events: none; }
 .hring.err { stroke: var(--bad); }
 .hnum { font-size: 5.6px; font-weight: 700; fill: var(--ink); }
-.hnum.off { fill: color-mix(in srgb, var(--on-ink) 72%, var(--wall)); }
+.hnum.off { fill: color-mix(in srgb, var(--on-ink) 85%, var(--wall)); }
 
 /* 진주 고리 */
 .mline { stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
@@ -569,6 +570,8 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
     --sel: #4b3d0c;
     --card: #242427;
     --on-ink: #18181a;
+    --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); /* 칠한 칸·벽: 판을 넓게 덮으므로 흰색 대신 중간 회색 */
+    --bin-up: .08; --bin-down: .16; /* 판이 노랑·남색으로 다 차므로 노랑을 덜 밝게 (남색과 대비를 지키는 만큼만) */
     --kwall: var(--paper); --kon: var(--ink); --kin: color-mix(in srgb, var(--ink) 20%, var(--card));
     --pal-l: .76;
     --pal-c: .12;

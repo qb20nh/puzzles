@@ -191,6 +191,12 @@
     });
     PZ.el('circle', { cx: M + p.src[1] * S + S / 2, cy: M + p.src[0] * S + S / 2, r: 2.4, class: 'psrc' }, svg);
     board.frame();
+    // 새는 곳: 물 찬 관 끝마다 바깥을 향한 물방울. 둥근 몸통(관보다 넓다)이 관 끝을 덮고, 뾰족한 끝은 칸 경계를 0.8 넘는다
+    // (판 가장자리에서도 판 테두리 위에 그려지고 판 밖 여백 1 안에 든다)
+    const leaks = PZ.el('g', { class: 'pleaks' }, svg);
+    const DL = 2, DR = 1.4, TIP = 0.8, ca = DR / DL, sa = Math.sqrt(1 - ca * ca);
+    const p1 = `${(-DL + DR * ca).toFixed(3)},${(DR * sa).toFixed(3)}`, p2 = `${(-DL + DR * ca).toFixed(3)},${(-DR * sa).toFixed(3)}`;
+    const DROP = `M0,0L${p1}A${DR},${DR} 0 1 1 ${p2}Z`; // 오른쪽(+x)을 향한 물방울, 뾰족한 끝이 (0,0)
     const draw = () => {
       const ev = evaluate(p, turns);
       tiles.forEach((g, c) => {
@@ -199,6 +205,13 @@
         g.classList.toggle('done', ev.done && !!ev.lit[c]); // 쓰지 않은 관은 다 풀어도 회색으로 남는다
       });
       p.houses.forEach(([r, c], i) => houses[i].classList.toggle('lit', !!ev.lit[r * n + c]));
+      leaks.replaceChildren();
+      for (let c = 0; c < N; c++)
+        for (let d = 0; d < 4; d++) {
+          if (!(ev.leak[c] & (1 << d))) continue;
+          const [dr, dc] = PZ.DIRS[d], x = M + (c % n) * S + S / 2 + dc * (S / 2 + TIP), y = M + Math.floor(c / n) * S + S / 2 + dr * (S / 2 + TIP);
+          PZ.el('path', { d: DROP, transform: `translate(${x} ${y}) rotate(${Math.atan2(dr, dc) * 180 / Math.PI})`, class: 'pleak' }, leaks);
+        }
     };
     draw();
     const turn = ([r, c]) => {
@@ -246,6 +259,7 @@
     howto: [
       '누를 때마다 시계 방향으로 90° 돕니다.',
       '물이 닿은 관과 집은 파랗게 보입니다.',
+      '물이 새는 관 끝에는 빨간 물방울이 보입니다.',
     ],
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,

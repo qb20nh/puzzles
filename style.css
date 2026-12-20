@@ -487,7 +487,11 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .ptile.done .pjoint:not(.end) { fill: var(--c); stroke: var(--c); }
 .phouse { fill: oklch(var(--pal-l) var(--pal-c) 45); stroke: var(--pbed); stroke-width: .3; pointer-events: none; } /* 얇은 바닥색 테: 관과 맞닿는 자리를 또렷이 */
 .phouse.lit { fill: oklch(var(--pal-l) var(--pal-c) 225); }
-.psrc { fill: oklch(var(--pal-l) var(--pal-c) 225); pointer-events: none; } /* 물 나오는 곳: 물 찬 관과 같은 색이라 이어져 보인다 */
+.psrc { fill: oklch(var(--pal-l) var(--pal-c) 225); pointer-events: none; }
+.pleaks { pointer-events: none; }
+.pleak { fill: var(--bad); stroke: var(--card); stroke-width: .5; stroke-linejoin: round; paint-order: stroke; } /* 새는 곳 물방울: 바탕색 테로 관과 떼어 놓는다 */
+@media (prefers-reduced-motion: no-preference) { .pleak { animation: pleak .2s ease-out .12s backwards; } } /* 관이 다 돈 뒤에 나타난다 */
+@keyframes pleak { from { opacity: 0; } } /* 물 나오는 곳: 물 찬 관과 같은 색이라 이어져 보인다 */
 
 /* 둘레 덩어리 세기 */
 .tpcell { fill: var(--card); }

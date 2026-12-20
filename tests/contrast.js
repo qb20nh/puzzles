@@ -347,6 +347,9 @@ function pairs(C, at, chromeOnly = false) {
   // 배관 돌리기
   const pcell = css('.pcell', 'fill');
   add('배관: 물 안 닿은 관 / 칸', css('.pipe', 'stroke'), pcell, 'solid');
+  add('배관: 새는 곳 물방울 / 칸', css('.pleak', 'fill'), pcell, 'solid');
+  add('배관: 새는 곳 물방울 / 둘레 테', css('.pleak', 'fill'), css('.pleak', 'stroke'), 'solid');
+  add('배관: 새는 곳 물방울 테 / 물 닿은 관', css('.pleak', 'stroke'), css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), 'decor');
   add('배관: 물 안 닿은 관 / 칸 선 (관이 칸 선을 가로지른다)', css('.pipe', 'stroke'), css('.pcell', 'stroke'), 'decor');
   add('배관: 물 닿은 관 / 칸 선', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), css('.pcell', 'stroke'), 'decor');
   add('배관: 물 닿은 관 / 칸', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), pcell, 'solid');

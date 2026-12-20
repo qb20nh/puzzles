@@ -366,10 +366,10 @@
     const { h, w } = p, S = 10, M = 1, ed = edges(h, w);
     const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
     let on = new Uint8Array(ed.E);
-    let prev = null;
+    let prev = null, mode = -1;
     PZ.dragCells(board, {
-      down: (c) => { prev = c; },
-      // 한 칸 옮길 때마다: 이미 선이 있으면 지우고(되짚어 가기), 없으면 긋는다
+      down: (c) => { prev = c; mode = -1; },
+      // 한 번 끄는 동안은 처음 지난 칸 사이에서 한 일을 이어 간다: 처음에 그었으면 긋기만, 지웠으면 지우기만
       over: (c) => {
         const dr = c[0] - prev[0], dc = c[1] - prev[1];
         const d = PZ.DIRS.findIndex(([y, x]) => y === dr && x === dc);
@@ -377,7 +377,9 @@
           const id = ed.at(prev[0], prev[1], d);
           // 선은 갈래를 치지 않는다: 새로 그으면 어느 끝이든 선이 셋이 되는 곳이면 긋지 않는다 (지우기는 언제나 된다)
           const deg = ([r, c]) => [0, 1, 2, 3].filter((k) => { const e = ed.at(r, c, k); return e >= 0 && on[e]; }).length;
-          if (on[id] || (deg(prev) < 2 && deg(c) < 2)) { on[id] ^= 1; draw(); }
+          if (mode < 0) mode = on[id] ? 0 : 1;
+          if (mode === 0 && on[id]) { on[id] = 0; draw(); }
+          else if (mode === 1 && !on[id] && deg(prev) < 2 && deg(c) < 2) { on[id] = 1; draw(); }
         }
         prev = c;
       },
@@ -422,7 +424,7 @@
       // 진주 위의 끊긴 끝 고리도 받침을 둘러, 밝게 칠한 흰 진주(어두운 화면) 위에서 고리가 묻히지 않게 한다
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++)
-          if (ev.deg[r][c] === 1 && p.pearls[r][c]) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.2 + 0.4 + 0.5, class: 'mendhalo' }, svg);
+          if (ev.deg[r][c] === 1 && p.pearls[r][c]) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.13 + 0.4 + 0.4, class: 'mendhalo' }, svg);
       // 선은 한 path로 그린다: 칸마다 따로 그리면 둥근 끝이 겹치는 칸 가운데마다 가장자리가 살짝 볼록하게 보인다
       let line = '';
       for (let id = 0; id < ed.E; id++) {
@@ -437,7 +439,8 @@
           if (p.pearls[r][c] && ev.bad[r][c]) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.3 - 0.2, class: 'perr' }, svg);
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {
-          if (ev.deg[r][c] === 1) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.2, class: 'mend' }, svg);
+          // 진주 위의 끊긴 끝은 작게 그려, 둘레에 진주 색(흰·검은)이 보이게
+          if (ev.deg[r][c] === 1) PZ.el('circle', { cx: cx(c), cy: cy(r), r: p.pearls[r][c] ? S * 0.13 : S * 0.2, class: 'mend' }, svg);
           else if (ev.deg[r][c] > 2) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.14, class: 'mdot err' }, svg);
         }
       board.frame();

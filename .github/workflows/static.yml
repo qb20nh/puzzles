@@ -40,26 +40,47 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
 
-  deploy:
+  # 올리기와 배포를 다른 job으로 나눈다. 같은 job에서 올린 직후에 배포하면 아티팩트 목록이 아직
+  # 비어 있어 실패하는 일이 있다 (actions/deploy-pages#451)
+  upload:
     needs: check
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
       - name: Setup Pages
         uses: actions/configure-pages@v6
+      # 시도마다 다른 이름: 다시 실행해도 이전 시도의 아티팩트와 겹치지 않는다
+      - id: name
+        run: echo "artifact=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
           # Upload entire repository
           path: '.'
-          # 시도마다 다른 이름: 다시 실행해도 이전 시도의 아티팩트와 겹치지 않는다
-          name: github-pages-${{ github.run_attempt }}
+          name: ${{ steps.name.outputs.artifact }}
+
+  deploy:
+    needs: upload
+    environment:
+      name: github-pages
+      url: ${{ steps.first.outputs.page_url || steps.retry.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
-        id: deployment
+        id: first
+        continue-on-error: true
         uses: actions/deploy-pages@v5
         with:
-          artifact_name: github-pages-${{ github.run_attempt }}
+          artifact_name: ${{ needs.upload.outputs.artifact }}
+      # 아티팩트 목록이 늦게 보이는 경우에 대비해 잠시 뒤 한 번 더
+      - if: steps.first.outcome == 'failure'
+        run: sleep 20
+      - name: Deploy to GitHub Pages (retry)
+        id: retry
+        if: steps.first.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.upload.outputs.artifact }}

@@ -198,7 +198,7 @@
     // 물방울 원 셋: [입구에서 중심까지 거리, 바깥 방향에서 벌어진 각도(도), 반지름]
     // 가운데 원과 옆 원의 중심 거리 1.63 > 반지름 합 1.2 + 테 0.4 라서 테까지 겹치지 않고, 옆 원은 칸 경계에서 0.5 넘게 떨어진다
     const SPRAY = [[2.1, 0, 0.7], [1.6, -50, 0.5], [1.6, 50, 0.5]];
-    const DRIP = 0.25; // 물방울이 제 방향으로 살짝 나갔다 돌아오는 거리 (옆 원도 칸 경계와 0.3 넘게 떨어진다)
+    const DRIP = 0.6; // 물방울이 제 방향으로 흘러 나가며 사라지는 거리 (옆 원이 칸 경계에 닿을 즈음엔 거의 투명하다)
     const shown = new Map(); // 지금 그린 새는 곳 (칸×4+방향 → 물방울 묶음): 계속 새는 곳은 다시 그리지 않아 나타나는 효과가 되풀이되지 않는다
     const draw = () => {
       const ev = evaluate(p, turns);
@@ -223,7 +223,7 @@
             const drop = PZ.el('circle', { cx: +(ex + Math.cos(t) * far).toFixed(3), cy: +(ey + Math.sin(t) * far).toFixed(3), r: rad, class: 'pleak' }, set);
             drop.style.setProperty('--dx', `${(Math.cos(t) * DRIP).toFixed(3)}px`);
             drop.style.setProperty('--dy', `${(Math.sin(t) * DRIP).toFixed(3)}px`);
-            drop.style.setProperty('--dl', `${i * 0.1}s`); // 가운데부터 차례로
+            drop.style.setProperty('--dl', `${-i / 3}s`); // 셋이 한 주기를 나눠 번갈아 흘러, 한꺼번에 사라지지 않는다
           });
         }
       for (const [k, set] of shown) if (!now.has(k)) { set.remove(); shown.delete(k); }

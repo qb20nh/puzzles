@@ -587,7 +587,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
     --mix-region: 24%;
     --mix-shape: 100%;
     --mix-quiet: 46%;
-    --mix-shade: 55%;
+    --mix-shade: 56%;
     --lit-to: var(--ink);
     --mix-lit: 42%;
     --mix-unlit: 10%;
@@ -596,12 +596,12 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
     --mix-kgrid: 30%;
     --mix-piece: 44%;
     --mix-tint: 46%;
-    --mix-pipe: 50%; --pipe-dl: -.1;
+    --mix-pipe: 51%; --pipe-dl: -.1;
     --cline: color-mix(in srgb, var(--card) 21%, var(--line));
     --mix-bed: 18%;
     --bad-on-grey: var(--bad-on-mid);
     --bad-on-light: color-mix(in srgb, var(--bad) 40%, var(--on-ink));
-    --bad-on-mid: color-mix(in srgb, var(--bad) 20%, var(--ink));
+    --bad-on-mid: color-mix(in srgb, var(--bad) 12%, var(--ink));
   }
   /* 진주는 이름대로: 흰 진주는 밝게, 검은 진주는 판보다 어둡게 (밝은 테두리로 판과 구분) */
   .pearl.white { fill: var(--ink); }

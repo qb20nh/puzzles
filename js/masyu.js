@@ -398,7 +398,8 @@
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {
           const k = p.pearls[r][c];
-          if (k) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.3, class: 'pearl ' + (k === 2 ? 'black' : 'white') + (ev.bad[r][c] ? ' err' : '') }, svg);
+          // 틀린 진주는 테두리가 굵어지는(.7 → 1.1) 만큼 반지름을 줄여 바깥 둘레가 그대로
+          if (k) PZ.el('circle', { cx: cx(c), cy: cy(r), r: S * 0.3 - (ev.bad[r][c] ? 0.2 : 0), class: 'pearl ' + (k === 2 ? 'black' : 'white') + (ev.bad[r][c] ? ' err' : '') }, svg);
         }
       // 진주 안을 지나는 선 밑에만 판 바탕색 받침(.mhalo)을 깔아, 선이 진주 테두리·검은 진주와 맞닿지 않게 한다
       // (진주 밖까지 깔면 칸 선이 끊겨 보인다)

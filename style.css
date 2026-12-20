@@ -376,10 +376,10 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 }
 
 /* 두 색 채우기 */
-.bin { stroke: transparent; stroke-width: .9; }
-.bin.v0, .seen.v0 { fill: var(--card); stroke: var(--line); stroke-width: .35; } /* 빈칸: 흰 상자 (색칠한 칸과 밝기로 구분) */
-.bin.v1 { fill: oklch(calc(var(--pal-l) + var(--bin-up)) var(--pal-c) 80); } /* 노랑 */
-.bin.v2 { fill: oklch(calc(var(--pal-l) - var(--bin-down)) var(--pal-c) 262); } /* 남색 */
+.bin, .seen { fill: var(--f); stroke: var(--f); stroke-width: .35; } /* 칠한 칸도 빈칸 테두리와 같은 굵기로 제 색 테를 둘러, 칠해도 칸 크기가 그대로 */
+.bin.v0, .seen.v0 { --f: var(--card); stroke: var(--line); } /* 빈칸: 흰 상자 (색칠한 칸과 밝기로 구분) */
+.bin.v1 { --f: oklch(calc(var(--pal-l) + var(--bin-up)) var(--pal-c) 80); } /* 노랑 */
+.bin.v2 { --f: oklch(calc(var(--pal-l) - var(--bin-down)) var(--pal-c) 262); } /* 남색 */
 /* 틀린 칸 표시: 칸 안쪽에 들여 그린 점 테두리. 칸 가장자리(틈·벽)에 닿지 않아 칸 색과만 대비되면 된다 */
 .errbox { fill: none; stroke-width: 1.1; stroke-dasharray: 0 1.6; stroke-linecap: round; pointer-events: none; }
 .errbox.on-card { stroke: var(--bad); }
@@ -392,8 +392,8 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .pin.onaccent { fill: color-mix(in srgb, var(--on-ink) 85%, transparent); } /* 파랑(--accent) 칸 위 */
 
 /* 보이는 칸 세기 */
-.seen.v1 { fill: var(--accent); }
-.seen.v2 { fill: color-mix(in srgb, var(--ink) var(--mix-quiet), var(--card)); } /* 벽: 밝은 회색. 파랑(어두움)·빈칸(흰색)과 밝기로 구분 */
+.seen.v1 { --f: var(--accent); }
+.seen.v2 { --f: color-mix(in srgb, var(--ink) var(--mix-quiet), var(--card)); } /* 벽: 밝은 회색. 파랑(어두움)·빈칸(흰색)과 밝기로 구분 */
 .seennum { fill: var(--on-ink); font-size: 5px; }
 .seennum.err { fill: var(--bad-on-shade); } /* 틀린 칸 점 테두리와 같은 빨강 */
 

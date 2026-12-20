@@ -140,6 +140,7 @@ function load(at, dark = false) {
   const col = (str, ctx = {}) => parseColor(str, (k) => ctx[k] ?? vars[k]);
   const cssv = (sel, prop, inherit, ctx) => {
     const r = rules.get(sel);
+    if (r && !r[prop] && r['--f'] && (prop === 'fill' || prop === 'stroke')) return col(r['--f'], ctx); // 칸 색을 --f로 정하고 fill·stroke가 함께 쓰는 규칙
     if ((!r || !r[prop]) && inherit) return inherit;
     if (!r || !r[prop]) throw new Error(`style.css에 ${sel} { ${prop} } 없음`);
     return col(r[prop].replace(/\s*!important/, ''), ctx);

@@ -301,7 +301,8 @@
       p.pairs.forEach(([a, b, c, d], k) => {
         for (const cell of [a * w + b, c * w + d]) {
           const [x, y] = center(cell);
-          PZ.el('circle', { cx: x, cy: y, r: 3.6, class: 'end' + (complete(k) ? ' ok' : ''), style: `stroke:${PZ.COLORS[k % PZ.COLORS.length]}` }, svg);
+          // 다 이은 끝점은 테두리가 굵어지는(1 → 1.6) 만큼 반지름을 줄여 바깥 둘레가 그대로
+          PZ.el('circle', { cx: x, cy: y, r: complete(k) ? 3.3 : 3.6, class: 'end' + (complete(k) ? ' ok' : ''), style: `stroke:${PZ.COLORS[k % PZ.COLORS.length]}` }, svg);
           PZ.el('text', { x, y, class: 'num endnum' + (k + 1 >= 10 ? ' two' : '') }, svg, k + 1); // 두 자리 수는 조금 작게 (고리 안쪽에 닿지 않게)
         }
       });

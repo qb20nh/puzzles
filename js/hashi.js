@@ -283,7 +283,8 @@
         const cls = 'island' + (i === sel ? ' sel' : '') + (ev.over[i] ? ' err' : ev.sum[i] === d ? ' ok' : '');
         // 색 테두리(다 이음·넘침)는 다리 끝과 맞닿으면 색만 다른 두 선이 붙어 보이므로, 바탕색 틈을 둘러 떼어 놓는다
         if (ev.over[i] || ev.sum[i] === d) PZ.el('circle', { cx: cx(c), cy: cy(r), r: 3.9 + 0.35 + 0.5, class: 'islandgap' }, svg);
-        PZ.el('circle', { cx: cx(c), cy: cy(r), r: 3.9, class: cls }, svg);
+        // 고른 섬은 테두리가 굵어지는(.7 → 1.1) 만큼 반지름을 줄여 바깥 둘레가 그대로
+        PZ.el('circle', { cx: cx(c), cy: cy(r), r: i === sel ? 3.7 : 3.9, class: cls }, svg);
         PZ.el('text', { x: cx(c), y: cy(r), class: 'num islandnum' }, svg, d);
       });
     }

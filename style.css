@@ -480,14 +480,12 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .pipe { stroke: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke-width: 1.2; stroke-linecap: butt; fill: none; }
 /* 관이 꺾이는 가운데를 메우는 마디: 반지름 .3 원에 테를 둘러, 지름이 언제나 관 굵기와 같다 (마디가 관보다 불룩해 보이지 않게) */
 .pjoint { fill: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke-width: .6; }
-.pjoint.end { fill: var(--pbed); stroke: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke-width: .8; }
 .ptile.lit { --c: oklch(var(--pal-l) var(--pal-c) 225); }
 .ptile.done { --c: oklch(var(--pal-l) var(--pal-c) 135); }
 .ptile.lit .pipe { stroke: var(--c); stroke-width: 2.2; } /* 물이 닿은 관은 색과 함께 굵기로도 */
-.ptile.lit .pjoint:not(.end) { fill: var(--c); stroke: var(--c); stroke-width: 1.6; }
-.ptile.lit .pjoint.end { stroke: var(--c); fill: color-mix(in srgb, var(--c) var(--mix-soft), var(--card)); }
+.ptile.lit .pjoint { fill: var(--c); stroke: var(--c); stroke-width: 1.6; }
 .ptile.done .pipe { stroke: var(--c); }
-.ptile.done .pjoint:not(.end) { fill: var(--c); stroke: var(--c); }
+.ptile.done .pjoint { fill: var(--c); stroke: var(--c); }
 .phouse { fill: oklch(var(--pal-l) var(--pal-c) 45); stroke: var(--pbed); stroke-width: .3; pointer-events: none; } /* 얇은 바닥색 테: 관과 맞닿는 자리를 또렷이 */
 .phouse.lit { fill: oklch(var(--pal-l) var(--pal-c) 225); }
 .psrc { fill: oklch(var(--pal-l) var(--pal-c) 225); pointer-events: none; }

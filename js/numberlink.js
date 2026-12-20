@@ -90,6 +90,7 @@
       if (oi === K) {
         for (let c = 0; c < N; c++) if (own[c] === -1) return false;
         count++;
+        if (stat) (stat.sols ||= []).push(own.slice()); // 찾은 답들 (두 답에서 어느 선이 다르게 가는지 보려고)
         return count >= limit;
       }
       const k = order[oi];
@@ -121,10 +122,10 @@
   const DIFF = {
     // pick: 판을 몇 개 만들어 그중 가장 어려운 것(음수면 가장 쉬운 것)을 낸다
     easy: { h: 5, w: 5, minLen: 3, maxLen: 8, pick: -3 },
-    normal: { h: 7, w: 7, minLen: 3, maxLen: 14, pick: 3 },
+    normal: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 3 },
     // 어려움은 판을 키우지 않고 선을 길게 한다: 숫자 쌍이 많다고 어렵지 않고, 선이 길고 돌아갈수록 어렵다.
     // (8×8에서 선을 길게 하면 답이 하나인 판을 찾는 데 몇 초씩 걸린다)
-    hard: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 8 },
+    hard: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 8 }, // 보통과 같은 판을 여덟 개 만들어 가장 어려운 것
   };
 
   // 어려운 정도: 선 하나의 평균 길이 + 선이 두 끝 사이 지름길보다 돌아가는 정도(돌아간 칸 비율 × 10)
@@ -165,14 +166,19 @@
         const a = s[0], b = s[s.length - 1];
         return [(a / w) | 0, a % w, (b / w) | 0, b % w];
       });
-      // 답이 여럿이면 가장 긴 토막을 둘로 나눠 다시 센다 (긴 토막이 다른 길을 많이 낸다). 오래 걸리는 판은 버린다
+      // 답이 여럿이면 토막 하나를 둘로 나눠 다시 센다. 오래 걸리는 판은 버린다
       for (let split = 0; split < 8; split++) {
         const q = { h, w, pairs: PZ.shuffle(r, toPairs()) };
-        const cnt = solveCount(q, 2, 6e4);
+        const stat = {};
+        const cnt = solveCount(q, 2, 6e4, stat);
         if (cnt === 1) return q;
         if (cnt < 0) break;
-        let k = 0;
-        segs.forEach((sg, i) => { if (sg.length > segs[k].length) k = i; });
+        let k;
+        // 두 번째 답에서 다르게 지나간 선 가운데 가장 긴 것을 자른다 (다른 긴 선은 그대로 두어 선이 길게 남게)
+        const [s1, s2] = stat.sols || [], differs = (sg) => !s2 || sg.some((c) => s1[c] !== s2[c]);
+        k = -1;
+        segs.forEach((sg, i) => { if (differs(sg) && (k < 0 || sg.length > segs[k].length)) k = i; });
+        if (k < 0) break;
         if (segs[k].length < 2 * minLen) break;
         const cut = minLen + PZ.randInt(r, segs[k].length - 2 * minLen + 1);
         segs.splice(k, 1, segs[k].slice(0, cut), segs[k].slice(cut));

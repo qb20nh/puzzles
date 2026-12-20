@@ -218,12 +218,13 @@
           shown.set(c * 4 + d, set);
           const [dr, dc] = PZ.DIRS[d], ex = M + (c % n) * S + S / 2 + dc * S / 2, ey = M + Math.floor(c / n) * S + S / 2 + dr * S / 2;
           const base = Math.atan2(dr, dc) * 180 / Math.PI;
+          const phase = ((c * 4 + d) * 0.618034) % 1; // 새는 곳마다 박자를 조금씩 엇갈리게 (자리로 정해 늘 같다)
           SPRAY.forEach(([far, a, rad], i) => {
             const t = (base + a) * Math.PI / 180;
             const drop = PZ.el('circle', { cx: +(ex + Math.cos(t) * far).toFixed(3), cy: +(ey + Math.sin(t) * far).toFixed(3), r: rad, class: 'pleak' }, set);
             drop.style.setProperty('--dx', `${(Math.cos(t) * DRIP).toFixed(3)}px`);
             drop.style.setProperty('--dy', `${(Math.sin(t) * DRIP).toFixed(3)}px`);
-            drop.style.setProperty('--dl', `${-i / 3}s`); // 셋이 한 주기를 나눠 번갈아 흘러, 한꺼번에 사라지지 않는다
+            drop.style.setProperty('--dl', `${-(i / 3 + phase).toFixed(3)}s`); // 셋이 한 주기를 나눠 번갈아 흘러, 한꺼번에 사라지지 않는다
           });
         }
       for (const [k, set] of shown) if (!now.has(k)) { set.remove(); shown.delete(k); }

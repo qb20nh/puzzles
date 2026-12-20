@@ -240,7 +240,7 @@
     const left = {};
     for (const t of p.pieces) left[t] = (left[t] || 0) + 1;
     // 눈대중: 24번 해 보고 성공 비율로 처음 성공까지의 시도 수를 어림한다
-    const rnd = PZ.rng(n * 7919 + K), sorted = p.pieces.slice().sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+    const rnd = PZ.rng(n * 7919 + K), sorted = p.pieces.toSorted((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
     let ok = 0;
     for (let a = 0; a < 24; a++) {
       const cs = emptyCells(p);
@@ -287,7 +287,7 @@
       if (bound < dark) return false;
       let best = null;
       for (const o of opts.values()) { if (!o.length) return false; if (!best || o.length < best.length) best = o; }
-      for (const [t, c] of best.slice().sort((a, b) => b[2] - a[2])) {
+      for (const [t, c] of best.toSorted((a, b) => b[2] - a[2])) {
         cells[c] = t; left[t]--; placed++;
         if (rec(togo - 1)) { cells[c] = ''; left[t]++; return true; }
         cells[c] = ''; left[t]++;

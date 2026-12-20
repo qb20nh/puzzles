@@ -258,7 +258,6 @@ body:has(#play:not([hidden])) .foot { display: none; }
 .dragline { stroke: var(--accent); stroke-width: .7; stroke-dasharray: 1.2 .8; }
 .draghalo { stroke: var(--paper); stroke-width: 1.7; stroke-linecap: round; } /* 끄는 선 밑 받침: 다리(먹색) 위에서도 보이게 */
 .island { fill: var(--card); stroke: var(--ink); stroke-width: .7; cursor: pointer; }
-.islandgap { fill: var(--paper); pointer-events: none; } /* 색 테두리 섬 둘레 틈 */
 .island.sel { fill: var(--sel); stroke-width: 1.1; }
 .island.ok { fill: color-mix(in srgb, var(--good) var(--mix-soft), var(--card)); stroke: var(--good); }
 .island.err { fill: color-mix(in srgb, var(--bad) var(--mix-soft), var(--card)); stroke: var(--bad); }

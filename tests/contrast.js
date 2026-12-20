@@ -418,8 +418,8 @@ function pairs(C, at, chromeOnly = false) {
     add('섬 잇기 끄는 선 받침 / 다리', css('.draghalo', 'stroke'), css('.bridge', 'stroke'), 'fine');
     add('섬 잇기 넘친 섬 테두리 / 넘친 섬', css('.island.err', 'stroke'), css('.island.err', 'fill'), 'fine');
     add('섬 잇기 고른 섬 테두리 / 고른 섬', css('.island', 'stroke'), css('.island.sel', 'fill'), 'fine');
-    // 검은 테두리 섬에는 다리가 바로 닿고, 색 테두리 섬은 바탕색 틈(.islandgap)으로 다리와 떨어진다
-    for (const [n, s] of [['다 이은 섬', '.island.ok'], ['넘친 섬', '.island.err']]) add(`섬 잇기 ${n} 테두리 / 둘레 틈`, css(s, 'stroke'), css('.islandgap', 'fill'), 'fine');
+    // 다리는 어느 섬이든 테두리에 바로 닿아 이어져 보인다(검은 테두리 섬은 다리와 같은 색). 색 테두리는 바탕 위에서 보이면 된다
+    for (const [n, s] of [['다 이은 섬', '.island.ok'], ['넘친 섬', '.island.err']]) add(`섬 잇기 ${n} 테두리 / 바탕`, css(s, 'stroke'), paper, 'fine');
     // 칸 나누기: 끄는 조각은 맞은 조각 위에도 그려진다
     const good = over(css('.piece.good', 'fill'), W), dragOnGood = over(css('.piece.drag', 'fill'), good);
     add('칸 나누기 끄는 중 테두리 / 맞은 조각', css('.piece.drag', 'stroke'), dragOnGood, 'fine');

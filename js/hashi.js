@@ -265,8 +265,10 @@
         }
       });
       if (drag && drag.mx !== undefined) {
+        // 놓을 때처럼 더 많이 움직인 쪽(가로·세로)으로만 곧게 그린다
         const [r, c] = p.islands[drag.i];
-        PZ.el('line', { x1: cx(c), y1: cy(r), x2: drag.mx, y2: drag.my, class: 'dragline' }, svg);
+        const hor = Math.abs(drag.mx - cx(c)) > Math.abs(drag.my - cy(r));
+        PZ.el('line', { x1: cx(c), y1: cy(r), x2: hor ? drag.mx : cx(c), y2: hor ? cy(r) : drag.my, class: 'dragline' }, svg);
       }
       p.islands.forEach(([r, c, d], i) => {
         const cls = 'island' + (i === sel ? ' sel' : '') + (ev.over[i] ? ' err' : ev.sum[i] === d ? ' ok' : '');

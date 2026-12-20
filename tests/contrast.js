@@ -313,6 +313,12 @@ function pairs(C, at, chromeOnly = false) {
   add('가쿠로 합계 / 검은 칸', css('.kclue', 'fill'), css('.kblack', 'fill'), 'text', +kpx.toFixed(1), 700);
   add('가쿠로 틀린 합계 / 검은 칸', css('.kclue.err', 'fill'), css('.kblack', 'fill'), 'text', +kpx.toFixed(1), 700);
   add('가쿠로 대각선 / 검은 칸', css('.kdiag', 'stroke'), css('.kblack', 'fill'), 'fine');
+  const kin = css('.cell.kin:not(.sel)', 'fill');
+  // 써넣는 칸과 합계 칸 사이에는 늘 경계선(.gline.kw)이 있어 두 칸 색은 서로 닿지 않는다. 경계선과 각 칸을 잰다
+  add('가쿠로 칸 경계선 / 써넣는 칸', css('.gline.kw', 'stroke'), kin, 'fine');
+  if (String(css('.gline.kw', 'stroke')) !== String(css('.kblack', 'fill'))) add('가쿠로 칸 경계선 / 합계 칸', css('.gline.kw', 'stroke'), css('.kblack', 'fill'), 'fine'); // 밝은 화면에서는 같은 색이라 이어진다
+  add('가쿠로 써넣은 수 / 써넣는 칸', css('.num.user', 'fill'), kin, 'text', 22.8, 500);
+  add('가쿠로 틀린 수 / 써넣는 칸', css('.num.user.err', 'fill', css('.num.err', 'fill')), kin, 'text', 22.8, 500);
   // 겹친 숫자 지우기
   add('겹친 숫자: 숫자 / 칸', css('.hnum', 'fill'), css('.hcell', 'fill'), 'text', 24.4, 700);
   add('겹친 숫자: 지운 칸 숫자 / 지운 칸', css('.hnum.off', 'fill'), css('.hcell.off', 'fill'), 'text', 24.4, 700);

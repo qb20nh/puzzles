@@ -9,7 +9,8 @@
   --sel: #ffe9a8;
   --card: #fff;
   --on-ink: #fff;   /* 먹색(--ink) 바탕 위 글자·선 */
-  --wall: var(--ink); /* 판의 검은 칸·벽: 먹색 그대로 (판 테두리·숫자와 맞닿아도 경계가 생기지 않게) */
+  --wall: var(--ink);
+  --kwall: var(--wall); --kon: var(--on-ink); --kin: var(--card); /* 가쿠로 합계 칸, 그 위 글자, 써넣는 칸 */ /* 판의 검은 칸·벽: 먹색 그대로 (판 테두리·숫자와 맞닿아도 경계가 생기지 않게) */
   --pbed: color-mix(in srgb, var(--line) var(--mix-bed), var(--card)); /* 블록·배관 판 바닥 */
   /* ---- 판 색 ----
      판에는 위의 열 가지 색만 쓴다. 판의 다른 색은 모두 이 색들을 섞어(color-mix) 만들고,
@@ -420,11 +421,13 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .nclue.err { fill: color-mix(in srgb, var(--bad) 85%, var(--ink)); }
 
 /* 가쿠로 */
-.kblack { fill: var(--wall); }
-.kdiag, .gline.kb { stroke: color-mix(in srgb, var(--on-ink) 55%, var(--wall)); stroke-width: .35; pointer-events: none; }
+/* 가쿠로: 합계 칸이 판의 절반 가까이라, 어두운 화면에서는 합계 칸을 어둡게(바탕색), 써넣는 칸을 조금 밝게 둔다 */
+.kblack { fill: var(--kwall); }
+.cell.kin:not(.sel) { fill: var(--kin); }
+.kdiag, .gline.kb { stroke: color-mix(in srgb, var(--kon) 62%, var(--kwall)); stroke-width: .35; pointer-events: none; }
 .gline.kw { stroke: var(--ink); stroke-width: .5; }
-.kclue { font-size: 4px; font-weight: 700; fill: var(--on-ink); }
-.kclue.err { fill: color-mix(in srgb, var(--bad) 10%, var(--on-ink)); }
+.kclue { font-size: 4px; font-weight: 700; fill: var(--kon); }
+.kclue.err { fill: color-mix(in srgb, var(--bad) 10%, var(--kon)); }
 
 /* 겹친 숫자 지우기 */
 .hcell { fill: var(--card); }
@@ -568,6 +571,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
     --sel: #4b3d0c;
     --card: #242427;
     --on-ink: #18181a;
+    --kwall: var(--paper); --kon: var(--ink); --kin: color-mix(in srgb, var(--ink) 20%, var(--card));
     --pal-l: .76;
     --pal-c: .12;
     --mix-soft: 16%;

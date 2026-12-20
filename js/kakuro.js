@@ -226,7 +226,7 @@
       const white = (k) => p.white[(k / w) | 0][k % w];
       for (let k = 0; k < w * h; k++) {
         const sel = entry.sel && entry.sel[0] === ((k / w) | 0) && entry.sel[1] === k % w;
-        PZ.el('rect', { x: M + (k % w) * S, y: M + ((k / w) | 0) * S, width: S, height: S, class: white(k) ? 'cell bare' + (sel ? ' sel' : '') : 'kblack' }, svg);
+        PZ.el('rect', { x: M + (k % w) * S, y: M + ((k / w) | 0) * S, width: S, height: S, class: white(k) ? 'cell bare kin' + (sel ? ' sel' : '') : 'kblack' }, svg);
       }
       // 칸 선: 흰 칸 둘레는 굵은 검은 선, 검은 칸끼리는 대각선과 같은 흐린 선 (단서가 어느 칸 것인지 보이게)
       PZ.cellLines(svg, h, w, S, M, M, (a, b) => (white(a) || white(b) ? 'kw' : 'kb'));

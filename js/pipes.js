@@ -194,13 +194,9 @@
     // 새는 곳: 물 찬 관 입구에서 바깥으로 물방울 셋이 부채꼴로 튄다. 관은 가리지 않는다(입구와 틈을 둔다).
     // 입구 앞은 늘 비어 있다: 옆 칸이 이쪽을 향한 관을 가졌다면 이어져 새지 않았을 것이므로
     const leaks = PZ.el('g', { class: 'pleaks' }, svg);
-    // 오른쪽(+x)을 향한 물방울: 뾰족한 끝이 (0,0), 둥근 몸통 중심이 (-l,0), 반지름 rad
-    const drop = (l, rad) => {
-      const ca = rad / l, sa = Math.sqrt(1 - ca * ca), bx = (-l + rad * ca).toFixed(3), by = (rad * sa).toFixed(3);
-      return `M0,0L${bx},${by}A${rad},${rad} 0 1 1 ${bx},${-by}Z`;
-    };
-    // [입구에서 띄운 거리, 바깥 방향에서 벌어진 각도(도), 몸통 중심까지 길이, 반지름]
-    const SPRAY = [[0.6, 0, 1.6, 0.85], [0.9, -40, 1.2, 0.62], [0.9, 40, 1.2, 0.62]].map(([gap, a, l, rad]) => ({ gap, a, l, rad, d: drop(l, rad) }));
+    // 물방울 원 셋: [입구에서 중심까지 거리, 바깥 방향에서 벌어진 각도(도), 반지름]
+    // 가운데 원과 옆 원의 중심 거리 1.63 > 반지름 합 1.2 + 테 0.4 라서 테까지 겹치지 않고, 옆 원은 칸 경계에서 0.5 넘게 떨어진다
+    const SPRAY = [[2.1, 0, 0.7], [1.6, -50, 0.5], [1.6, 50, 0.5]];
     const draw = () => {
       const ev = evaluate(p, turns);
       tiles.forEach((g, c) => {
@@ -215,10 +211,9 @@
           if (!(ev.leak[c] & (1 << d))) continue;
           const [dr, dc] = PZ.DIRS[d], ex = M + (c % n) * S + S / 2 + dc * S / 2, ey = M + Math.floor(c / n) * S + S / 2 + dr * S / 2;
           const base = Math.atan2(dr, dc) * 180 / Math.PI;
-          for (const s of SPRAY) {
-            const t = (base + s.a) * Math.PI / 180, far = s.gap + s.l + s.rad; // 몸통 뒤끝이 입구에서 gap만큼 떨어지게
-            const x = ex + Math.cos(t) * far, y = ey + Math.sin(t) * far;
-            PZ.el('path', { d: s.d, transform: `translate(${x.toFixed(3)} ${y.toFixed(3)}) rotate(${base + s.a})`, class: 'pleak' }, leaks);
+          for (const [far, a, rad] of SPRAY) {
+            const t = (base + a) * Math.PI / 180;
+            PZ.el('circle', { cx: +(ex + Math.cos(t) * far).toFixed(3), cy: +(ey + Math.sin(t) * far).toFixed(3), r: rad, class: 'pleak' }, leaks);
           }
         }
     };

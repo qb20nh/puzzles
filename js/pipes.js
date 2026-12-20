@@ -198,6 +198,8 @@
     // 물방울 원 셋: [입구에서 중심까지 거리, 바깥 방향에서 벌어진 각도(도), 반지름]
     // 가운데 원과 옆 원의 중심 거리 1.63 > 반지름 합 1.2 + 테 0.4 라서 테까지 겹치지 않고, 옆 원은 칸 경계에서 0.5 넘게 떨어진다
     const SPRAY = [[2.1, 0, 0.7], [1.6, -50, 0.5], [1.6, 50, 0.5]];
+    const DRIP = 0.25; // 물방울이 제 방향으로 살짝 나갔다 돌아오는 거리 (옆 원도 칸 경계와 0.3 넘게 떨어진다)
+    const shown = new Map(); // 지금 그린 새는 곳 (칸×4+방향 → 물방울 묶음): 계속 새는 곳은 다시 그리지 않아 나타나는 효과가 되풀이되지 않는다
     const draw = () => {
       const ev = evaluate(p, turns);
       tiles.forEach((g, c) => {
@@ -206,17 +208,25 @@
         g.classList.toggle('done', ev.done && !!ev.lit[c]); // 쓰지 않은 관은 다 풀어도 회색으로 남는다
       });
       p.houses.forEach(([r, c], i) => houses[i].classList.toggle('lit', !!ev.lit[r * n + c]));
-      leaks.replaceChildren();
+      const now = new Set();
       for (let c = 0; c < N; c++)
         for (let d = 0; d < 4; d++) {
           if (!(ev.leak[c] & (1 << d))) continue;
+          now.add(c * 4 + d);
+          if (shown.has(c * 4 + d)) continue;
+          const set = PZ.el('g', { class: 'pleakset' }, leaks);
+          shown.set(c * 4 + d, set);
           const [dr, dc] = PZ.DIRS[d], ex = M + (c % n) * S + S / 2 + dc * S / 2, ey = M + Math.floor(c / n) * S + S / 2 + dr * S / 2;
           const base = Math.atan2(dr, dc) * 180 / Math.PI;
-          for (const [far, a, rad] of SPRAY) {
+          SPRAY.forEach(([far, a, rad], i) => {
             const t = (base + a) * Math.PI / 180;
-            PZ.el('circle', { cx: +(ex + Math.cos(t) * far).toFixed(3), cy: +(ey + Math.sin(t) * far).toFixed(3), r: rad, class: 'pleak' }, leaks);
-          }
+            const drop = PZ.el('circle', { cx: +(ex + Math.cos(t) * far).toFixed(3), cy: +(ey + Math.sin(t) * far).toFixed(3), r: rad, class: 'pleak' }, set);
+            drop.style.setProperty('--dx', `${(Math.cos(t) * DRIP).toFixed(3)}px`);
+            drop.style.setProperty('--dy', `${(Math.sin(t) * DRIP).toFixed(3)}px`);
+            drop.style.setProperty('--dl', `${i * 0.15}s`); // 가운데부터 차례로
+          });
         }
+      for (const [k, set] of shown) if (!now.has(k)) { set.remove(); shown.delete(k); }
     };
     draw();
     const turn = ([r, c]) => {

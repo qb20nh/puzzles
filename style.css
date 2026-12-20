@@ -491,8 +491,12 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .psrc { fill: oklch(var(--pal-l) var(--pal-c) 225); pointer-events: none; }
 .pleaks { pointer-events: none; }
 .pleak { fill: oklch(var(--pal-l) var(--pal-c) 225); stroke: var(--card); stroke-width: .4; paint-order: stroke; } /* 새는 곳 물방울: 물 찬 관과 같은 물 색, 바탕색 테로 칸 선·판 테두리와 떼어 놓는다 */
-@media (prefers-reduced-motion: no-preference) { .pleak { animation: pleak .2s ease-out .12s backwards; } } /* 관이 다 돈 뒤에 나타난다 */
-@keyframes pleak { from { opacity: 0; } } /* 물 나오는 곳: 물 찬 관과 같은 색이라 이어져 보인다 */
+@media (prefers-reduced-motion: no-preference) {
+  .pleakset { animation: pleak .2s ease-out .12s backwards; } /* 새로 생긴 새는 곳만: 관이 다 돈 뒤에 나타난다 */
+  .pleak { animation: pdrip 1.6s ease-in-out var(--dl) infinite; } /* 물방울이 제 방향으로 살짝 튀었다 돌아온다 */
+}
+@keyframes pleak { from { opacity: 0; } }
+@keyframes pdrip { 50% { transform: translate(var(--dx), var(--dy)); } } /* 물 나오는 곳: 물 찬 관과 같은 색이라 이어져 보인다 */
 
 /* 둘레 덩어리 세기 */
 .tpcell { fill: var(--card); }

@@ -238,7 +238,7 @@ body:has(#play:not([hidden])) .foot { display: none; }
 .link { fill: none; stroke: color-mix(in srgb, var(--accent) var(--mix-link), transparent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 같은 숫자 잇기 */
-.path { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .end { fill: var(--card); stroke-width: 1; }
 .end.ok { stroke-width: 1.6; }
 .endnum { font-size: 4.6px; }

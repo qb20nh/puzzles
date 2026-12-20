@@ -287,11 +287,8 @@
       const ends = new Set(p.pairs.flatMap(([a, b, c, d]) => [a * w + b, c * w + d]));
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++) {
-          // 숫자 칸은 둥근 테 하나로 색을 보이고 칠하지 않는다 (칠한 네모 모서리가 테 둘레로 비죽이 보이지 않게)
-          const k = ends.has(r * w + c) ? -1 : ownerOf(r * w + c);
+          // 길이 지나는 칸은 칠하지 않는다: 선 색만으로 어느 길인지 보인다
           PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' }, svg);
-          // 길이 지나는 칸: 칸 선에 닿지 않게 안쪽에 들여 옅게 칠한다 (칠한 칸과 칸 선이 맞닿으면 구분되지 않는다)
-          if (k >= 0) PZ.el('rect', { x: M + c * S + 1.2, y: M + r * S + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'stint', style: `fill:${PZ.tint(PZ.COLORS[k % PZ.COLORS.length])}` }, svg);
         }
       board.frame();
       paths.forEach((pt, k) => {

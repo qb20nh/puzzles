@@ -261,9 +261,8 @@ function pairs(C, at, chromeOnly = false) {
   }
   // 같은 숫자 잇기
   const pal = palette.map((c) => col(c)), alpha = (t, a) => [...t.slice(0, 3), a];
-  const tintA = parseFloat(C.raw(':root', '--mix-tint') || '13') / 100; // 길이 지나는 칸을 옅게 칠하는 비율 (PZ.tint)
   for (const [i, t] of pal.entries()) {
-    add(`선 색 ${i + 1}: 선 / 칸`, t, over(alpha(t, tintA), W), 'solid');
+    add(`선 색 ${i + 1}: 선 / 칸`, t, W, 'solid');
     add(`선 색 ${i + 1}: 끝 동그라미 테두리 / 칸`, t, W, 'fine');
   }
   add('같은 숫자 잇기 끝 숫자 / 끝 동그라미', ink, css('.end', 'fill'), 'text', 22.8, 700);
@@ -455,11 +454,6 @@ function pairs(C, at, chromeOnly = false) {
     add('체스: 칸 선 / 어두운 칸', css('.gline.c', 'stroke'), css('.ccell', 'fill'), 'decor');
     add('체스: 칸 선 / 밝힌 칸', css('.gline.c', 'stroke'), css('.ccell.lit', 'fill'), 'decor');
     for (const [i, c] of jsv('jigsaw.js', 'TINTS').entries()) add(`조각 스도쿠 구역색 ${i + 1}: 칸 선`, line, css('.cell.jig', 'fill', null, { '--c': c }), 'decor');
-    for (const [i, t] of pal.entries()) {
-      // 칠한 칸은 칸 안쪽에 들여 칠해 칸 선에 닿지 않고 빈칸 바탕에만 닿는다
-      const n13 = over(alpha(t, tintA), W);
-      add(`같은 숫자 잇기 선 색 ${i + 1}: 칠한 칸 / 빈칸`, n13, W, 'decor');
-    }
     add('배관·기울이기: 칸 선 / 바닥', css('.pcell', 'stroke'), css('.pcell', 'fill'), 'decor');
     add('블록 밀기: 칸 선 / 바닥', css('.kgrid', 'stroke'), css('.kbed', 'fill'), 'decor');
     for (const [i, c] of jsv('queens.js', 'REGION_COLORS').entries()) { const t = css('.qcell', 'fill', null, { '--c': c }); add(`왕관 구역색 ${i + 1}: 칸 선`, over(css('.qgrid', 'stroke'), t), t, 'decor'); }

@@ -8,6 +8,9 @@ let hideTimer = 0;
 export function toast(text) {
   if (/** @type {HTMLDialogElement} */ ($('done')).open) return; // 완료 창이 열려 있으면 띄우지 않는다
   $('toasttext').textContent = text;
+  // 퍼즐 화면이면 단추 줄 바로 위 높이를 넘겨 둔다 (세로 화면에서 알림이 단추를 가리지 않게)
+  const bar = document.querySelector('#play:not([hidden]) .actions');
+  if (bar) box.style.setProperty('--toast-above', `${Math.max(24, innerHeight - bar.getBoundingClientRect().top + 8)}px`);
   if (!box.matches(':popover-open')) box.showPopover();
   if (document.ariaNotify) document.ariaNotify(text);
   else { const a = $('announce'); a.textContent = ''; requestAnimationFrame(() => (a.textContent = text)); }

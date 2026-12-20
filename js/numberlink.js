@@ -222,19 +222,16 @@
       if (!drag) return;
       const c = cellAt(ev);
       if (c < 0) return;
-      const k = drag.k, pt = paths[k];
-      const head = pt[pt.length - 1];
-      if (c === head) return;
-      // 빨리 끌어서 칸을 건너뛰었으면 한 칸씩 따라간다
-      let steps = [c];
-      if (!adj(head, c)) {
-        const hy = (head / w) | 0, hx = head % w, cy = (c / w) | 0, cx = c % w;
-        if (hy !== cy && hx !== cx) return;
-        steps = [];
-        const dy = Math.sign(cy - hy), dx = Math.sign(cx - hx);
-        for (let y = hy + dy, x = hx + dx; ; y += dy, x += dx) { steps.push(y * w + x); if (y === cy && x === cx) break; }
+      const k = drag.k;
+      // 선 끝을 손가락 쪽으로 한 칸씩 미끄러뜨린다: 빨리 끌어 칸을 건너뛰거나 대각선으로 가도 따라가고,
+      // 더 멀리 떨어진 방향부터 가 보고 막히면 다른 방향으로 돈다. 두 방향 다 막히면 거기서 멈춘다
+      for (let n = 0; n < w * h; n++) {
+        const pt = paths[k], head = pt[pt.length - 1];
+        if (head === c) break;
+        const hy = (head / w) | 0, hx = head % w, dy = ((c / w) | 0) - hy, dx = (c % w) - hx;
+        const tries = Math.abs(dy) >= Math.abs(dx) ? [[Math.sign(dy), 0], [0, Math.sign(dx)]] : [[0, Math.sign(dx)], [Math.sign(dy), 0]];
+        if (!tries.some(([ey, ex]) => (ey || ex) && stepTo(k, (hy + ey) * w + hx + ex))) break;
       }
-      for (const s of steps) if (!stepTo(k, s)) break;
       frame.later();
     });
     const stepTo = (k, c) => {

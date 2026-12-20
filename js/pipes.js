@@ -167,7 +167,7 @@
 
   // ---------- 화면 ----------
   function mount(root, p, api) {
-    const n = p.n, N = n * n, S = 10, M = 1;
+    const n = p.n, N = n * n, S = 10, M = 3.5; // 여백 3.5: 판 가장자리에서 새는 물방울이 판 밖으로 튈 자리
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let turns = new Array(N).fill(0);
     const tiles = [];
@@ -191,12 +191,16 @@
     });
     PZ.el('circle', { cx: M + p.src[1] * S + S / 2, cy: M + p.src[0] * S + S / 2, r: 2.4, class: 'psrc' }, svg);
     board.frame();
-    // 새는 곳: 물 찬 관 끝마다 바깥을 향한 물방울. 둥근 몸통(관보다 넓다)이 관 끝을 덮고, 뾰족한 끝은 칸 경계를 0.8 넘는다
-    // (판 가장자리에서도 판 테두리 위에 그려지고 판 밖 여백 1 안에 든다)
+    // 새는 곳: 물 찬 관 입구에서 바깥으로 물방울 셋이 부채꼴로 튄다. 관은 가리지 않는다(입구와 틈을 둔다).
+    // 입구 앞은 늘 비어 있다: 옆 칸이 이쪽을 향한 관을 가졌다면 이어져 새지 않았을 것이므로
     const leaks = PZ.el('g', { class: 'pleaks' }, svg);
-    const DL = 2, DR = 1.4, TIP = 0.8, ca = DR / DL, sa = Math.sqrt(1 - ca * ca);
-    const p1 = `${(-DL + DR * ca).toFixed(3)},${(DR * sa).toFixed(3)}`, p2 = `${(-DL + DR * ca).toFixed(3)},${(-DR * sa).toFixed(3)}`;
-    const DROP = `M0,0L${p1}A${DR},${DR} 0 1 1 ${p2}Z`; // 오른쪽(+x)을 향한 물방울, 뾰족한 끝이 (0,0)
+    // 오른쪽(+x)을 향한 물방울: 뾰족한 끝이 (0,0), 둥근 몸통 중심이 (-l,0), 반지름 rad
+    const drop = (l, rad) => {
+      const ca = rad / l, sa = Math.sqrt(1 - ca * ca), bx = (-l + rad * ca).toFixed(3), by = (rad * sa).toFixed(3);
+      return `M0,0L${bx},${by}A${rad},${rad} 0 1 1 ${bx},${-by}Z`;
+    };
+    // [입구에서 띄운 거리, 바깥 방향에서 벌어진 각도(도), 몸통 중심까지 길이, 반지름]
+    const SPRAY = [[0.6, 0, 1.6, 0.85], [0.9, -40, 1.2, 0.62], [0.9, 40, 1.2, 0.62]].map(([gap, a, l, rad]) => ({ gap, a, l, rad, d: drop(l, rad) }));
     const draw = () => {
       const ev = evaluate(p, turns);
       tiles.forEach((g, c) => {
@@ -209,8 +213,13 @@
       for (let c = 0; c < N; c++)
         for (let d = 0; d < 4; d++) {
           if (!(ev.leak[c] & (1 << d))) continue;
-          const [dr, dc] = PZ.DIRS[d], x = M + (c % n) * S + S / 2 + dc * (S / 2 + TIP), y = M + Math.floor(c / n) * S + S / 2 + dr * (S / 2 + TIP);
-          PZ.el('path', { d: DROP, transform: `translate(${x} ${y}) rotate(${Math.atan2(dr, dc) * 180 / Math.PI})`, class: 'pleak' }, leaks);
+          const [dr, dc] = PZ.DIRS[d], ex = M + (c % n) * S + S / 2 + dc * S / 2, ey = M + Math.floor(c / n) * S + S / 2 + dr * S / 2;
+          const base = Math.atan2(dr, dc) * 180 / Math.PI;
+          for (const s of SPRAY) {
+            const t = (base + s.a) * Math.PI / 180, far = s.gap + s.l + s.rad; // 몸통 뒤끝이 입구에서 gap만큼 떨어지게
+            const x = ex + Math.cos(t) * far, y = ey + Math.sin(t) * far;
+            PZ.el('path', { d: s.d, transform: `translate(${x.toFixed(3)} ${y.toFixed(3)}) rotate(${base + s.a})`, class: 'pleak' }, leaks);
+          }
         }
     };
     draw();
@@ -259,7 +268,7 @@
     howto: [
       '누를 때마다 시계 방향으로 90° 돕니다.',
       '물이 닿은 관과 집은 파랗게 보입니다.',
-      '물이 새는 관 끝에는 빨간 물방울이 보입니다.',
+      '물이 새는 관 끝에서는 물방울이 튑니다.',
     ],
     diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
     generate, solveCount, evaluate, mount,

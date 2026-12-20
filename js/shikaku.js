@@ -160,9 +160,25 @@
     const rectOf = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]) + 1, Math.abs(a[1] - b[1]) + 1];
     const hit = ([y, x]) => rects.findIndex(([t, l, rh, rw]) => y >= t && y < t + rh && x >= l && x < l + rw);
     const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+    const inside = ([y, x], [t, l, rh, rw]) => y >= t && y < t + rh && x >= l && x < l + rw;
+    const clueOf = (q) => p.clues.find((c) => inside(c, q));
+    // 맞은(초록) 조각은 새 조각이 침범하지 못한다. 다만 새 조각이 그 조각의 숫자를 품거나,
+    // 새 조각 자체가 맞는 조각이 되거나, 그 조각 안에서 시작했으면 덮어쓴다
+    const allowed = (nr, from) => {
+      if (!evaluate(p, [nr]).bad[0]) return true;
+      const ev = evaluate(p, rects);
+      return rects.every((q, i) => ev.bad[i] || !overlaps(q, nr) || inside(from, q) || inside(clueOf(q), nr));
+    };
+    // 끌어서 새 조각을 만들면 틀린(빨간) 조각은 바로 지운다
+    const dropBad = () => { const ev = evaluate(p, rects); rects = rects.filter((_, i) => !ev.bad[i]); };
 
     const start = (c) => { drag = { a: c, b: c, moved: false }; draw(); };
-    const stretch = (c) => { if (drag && (c[0] !== drag.b[0] || c[1] !== drag.b[1])) { drag.b = c; drag.moved = true; draw(); } };
+    const stretch = (c) => {
+      if (!drag || (c[0] === drag.b[0] && c[1] === drag.b[1])) return;
+      if (c[0] !== drag.a[0] || c[1] !== drag.a[1]) drag.moved = true;
+      if (allowed(rectOf(drag.a, c), drag.a)) drag.b = c; // 막힌 칸으로 가면 마지막으로 놓을 수 있던 크기에 머문다
+      draw();
+    };
     svg.addEventListener('pointerdown', (ev) => {
       const c = board.cellAt(ev);
       if (!c) return;
@@ -181,7 +197,7 @@
       const ai = anchor ? hit(anchor) : -1;
       // 그 한 칸 조각이 없어졌거나, 그대로 맞는 조각(숫자 1)이면 넓히지 않는다
       if (ai < 0 || rects[ai][2] * rects[ai][3] !== 1 || !evaluate(p, rects).bad[ai]) anchor = null;
-      if (!moved && anchor && (anchor[0] !== a[0] || anchor[1] !== a[1])) {
+      if (!moved && anchor && (anchor[0] !== a[0] || anchor[1] !== a[1]) && allowed(rectOf(anchor, a), anchor)) {
         // 두 번째 누름: 먼저 누른 칸부터 이 칸까지를 조각으로
         const nr = rectOf(anchor, a);
         rects = rects.filter((x) => !overlaps(x, nr));
@@ -190,6 +206,7 @@
       } else if (!moved && i >= 0) { rects.splice(i, 1); anchor = null; } // 누르기만 하면 그 조각을 지움
       else {
         const nr = rectOf(a, b);
+        if (moved) dropBad();
         rects = rects.filter((x) => !overlaps(x, nr));
         rects.push(nr);
         anchor = moved ? null : a;
@@ -221,6 +238,7 @@
         for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'cell' }, svg);
       for (const [y, x] of p.blocks || []) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'sblock' }, svg);
       rects.forEach(([t, l, rh, rw], i) => {
+        if (drag && drag.moved && ev.bad[i]) return; // 끄는 동안 틀린 조각은 이미 지운 것처럼 보인다
         PZ.el('rect', { x: M + l * S + 0.6, y: M + t * S + 0.6, width: rw * S - 1.2, height: rh * S - 1.2, rx: 1.2, class: 'piece' + (ev.bad[i] ? ' bad' : ' good') }, svg);
       });
       if (drag) {
@@ -256,7 +274,8 @@
     ],
     howto: [
       '한 모서리에서 반대쪽 모서리까지 끌거나, 두 모서리를 차례로 누릅니다.',
-      '조각을 누르면 지워집니다.',
+      '조각을 누르면 지워집니다. 새 조각을 끌어 만들면 틀린 조각은 지워집니다.',
+      '맞은 조각은 덮지 못합니다. 그 조각의 숫자를 품거나, 새 조각도 맞거나, 그 조각 안에서 끌기 시작하면 덮어씁니다.',
       '맞는 조각은 초록 실선, 틀린 조각은 빨간 점선으로 보입니다.',
     ],
     keys: 'Shift+화살표로 넓히고 Shift를 떼면 조각이 생깁니다 (Esc는 취소).',

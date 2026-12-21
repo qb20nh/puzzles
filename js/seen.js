@@ -72,7 +72,7 @@
     return nodes > budget ? -1 : count;
   }
 
-  const DIFF = { easy: { n: 5, keep: 0.35, wall: 0.3 }, normal: { n: 7, keep: 0, wall: 0.3 }, hard: { n: 9, keep: 0, wall: 0.28 } };
+  const DIFF = { easy: { n: 6, keep: 0.35, wall: 0.3 }, normal: { n: 8, keep: 0.28, wall: 0.3 }, hard: { n: 9, keep: 0, wall: 0.28 } };
 
   function generate(diff, r) {
     const { n, keep, wall } = DIFF[diff];
@@ -158,7 +158,7 @@
       '누를 때마다 파랑 → 벽 → 빈칸으로 바뀝니다. 끌면 이어 칠합니다.',
       '숫자나 점이 있는 칸은 처음부터 주어진 칸입니다.',
     ],
-    diffs: { easy: '5×5', normal: '7×7', hard: '9×9' },
+    diffs: { easy: '6×6', normal: '8×8', hard: '9×9' },
     generate, solveCount, evaluate, mount,
   });
 })();

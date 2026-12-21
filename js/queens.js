@@ -5,18 +5,49 @@
   const PZ = G.PZ;
 
   function solveCount(p, limit = 2, budget = 2e6, sols) {
-    const n = p.n;
+    const n = p.n, full = (1 << n) - 1;
     let count = 0, nodes = 0, colU = 0, regU = 0;
     const cols = [];
+    // 칸마다 구역 비트, 앞 줄 왕관 열마다 이 줄에서 못 쓰는 열 (자기와 양옆)
+    const regBit = new Int32Array(n * n);
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) regBit[r * n + c] = 1 << p.region[r][c];
+    const near = new Int32Array(n);
+    for (let c = 0; c < n; c++) near[c] = (7 << c >> 1) & full;
+    // 남은 줄·열·구역 수가 같으므로 모두 하나씩 써야 한다. 남은 구역마다 남은 줄(r 아래)의 빈 열에 칸이 있고,
+    // 그런 칸들이 빈 열을 모두 덮는지 본다 (없으면 더 내려가지 않는다. 답을 찾는 차례는 그대로라 같은 답이 같은 차례로 나온다)
+    // suf[r*n+g]: r줄부터 끝 줄까지 구역 g가 있는 열
+    const suf = new Int32Array((n + 1) * n);
+    for (let r = n - 1; r >= 0; r--) for (let g = 0; g < n; g++) {
+      let m = suf[(r + 1) * n + g];
+      for (let c = 0; c < n; c++) if (p.region[r][c] === g) m |= 1 << c;
+      suf[r * n + g] = m;
+    }
+    const alive = (r) => {
+      const freeCols = full & ~colU, base = r * n;
+      let cs = 0;
+      for (let g = 0; g < n; g++) {
+        if (regU & (1 << g)) continue;
+        const m = suf[base + g] & freeCols;
+        if (!m) return false;
+        cs |= m;
+      }
+      return cs === freeCols;
+    };
+    // 열을 작은 것부터 본다
     const rec = (r, prev) => {
       if (++nodes > budget) return true;
       if (r === n) { count++; if (sols) sols.push(cols.slice()); return count >= limit; }
-      for (let c = 0; c < n; c++) {
-        const reg = p.region[r][c];
-        if (colU & (1 << c) || regU & (1 << reg) || (prev >= 0 && Math.abs(prev - c) <= 1)) continue;
-        colU |= 1 << c; regU |= 1 << reg; cols[r] = c;
+      if (!alive(r)) return false;
+      let free = full & ~colU & ~(prev >= 0 ? near[prev] : 0);
+      const base = r * n;
+      while (free) {
+        const bit = free & -free, c = 31 - Math.clz32(bit);
+        free ^= bit;
+        const rb = regBit[base + c];
+        if (regU & rb) continue;
+        colU |= bit; regU |= rb; cols[r] = c;
         const stop = rec(r + 1, c);
-        colU &= ~(1 << c); regU &= ~(1 << reg);
+        colU &= ~bit; regU &= ~rb;
         if (stop) return true;
       }
       return false;

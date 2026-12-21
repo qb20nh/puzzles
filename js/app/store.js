@@ -5,7 +5,7 @@ const json = (k) => { try { return JSON.parse(get(k)); } catch (e) { return null
 
 // ---------- 이어 풀기 ----------
 // 판 주소(퍼즐/난이도/번호)마다 상태와 걸린 시간을 적는다. 최근 SAVE_MAX판만 남긴다
-/** @typedef {{ s: string, t: number, done: boolean }} Save  s: 퍼즐 상태(JSON), t: 걸린 시간(ms) */
+/** @typedef {{ s: string, t: number, done: boolean, b?: string }} Save  s: 퍼즐 상태(JSON), t: 걸린 시간(ms), b: 판 지문 (같은 번호라도 생성기가 바뀌어 판이 달라졌으면 버린다) */
 const SAVE_MAX = 30, LIST = 'pz-saves';
 /** @returns {string[]} 최근에 푼 판 주소, 새것부터 */
 export const savedKeys = () => json(LIST) || [];

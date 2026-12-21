@@ -128,22 +128,30 @@
 
   // 답 세기. 아직 어두운 칸 하나를 골라 (밝힐 방법이 가장 적은 칸), 남은 말 가운데 하나가 언젠가 그 칸을 밝혀야 하므로
   // 그 칸을 밝힐 수 있는 (말 종류, 자리)만 차례로 놓아 본다. 나중에 놓는 말은 줄을 막을 뿐 새로 밝히지 않으므로 빠짐없다
+  const MOST = new Map();
   function solveCount(p, limit = 2, budget = 2e6) {
     const n = p.n, N = n * n, cells = emptyCells(p);
     const need = cells.filter((v) => v !== WALL).length;
     const left = {};
     for (const t of p.pieces) left[t] = (left[t] || 0) + 1;
-    // 빈 판에서 한 말이 밝힐 수 있는 칸 수의 최댓값 (가지치기용)
-    const most = {};
-    for (const t of ORDER) {
-      let m = 0;
-      for (let k = 0; k < N; k++) {
-        if (cells[k]) continue;
-        const one = cells.slice();
-        one[k] = t;
-        m = Math.max(m, lights(n, one).reduce((s, v) => s + v, 0));
+    // 빈 판에서 한 말이 밝힐 수 있는 칸 수의 최댓값 (가지치기용). 판 크기와 벽에만 달려 있어 한 번 구해 둔다
+    // (생성기는 같은 벽으로 답 세기를 여러 번 부른다)
+    const wk = n + ':' + p.walls.map(([r, c]) => r * n + c).join(',');
+    let most = MOST.get(wk);
+    if (!most) {
+      most = {};
+      for (const t of ORDER) {
+        let m = 0;
+        for (let k = 0; k < N; k++) {
+          if (cells[k]) continue;
+          const one = cells.slice();
+          one[k] = t;
+          m = Math.max(m, lights(n, one).reduce((s, v) => s + v, 0));
+        }
+        most[t] = m;
       }
-      most[t] = m;
+      if (MOST.size > 64) MOST.clear();
+      MOST.set(wk, most);
     }
     let count = 0, nodes = 0, remaining = p.pieces.length;
     const buf = new Int32Array(4 * n + 9);
@@ -151,8 +159,9 @@
     // 놓을 때: 그 칸을 지나던 미끄러지는 말의 줄이 그 칸에서 막히고(behind), 새 말이 밝히는 칸이 더해진다(own)
     const g = geo(n), lit = new Int32Array(N);
     let dark = need;
-    const up = (j) => { if (lit[j]++ === 0) dark--; }, down = (j) => { if (--lit[j] === 0) dark++; };
-    const behind = (s, f) => {
+    // 칸 j의 밝힘 수를 by(+1/-1)만큼 (0이 되거나 0에서 벗어나면 어두운 칸 수도)
+    const bump = (j, by) => { if (by > 0) { if (lit[j]++ === 0) dark--; } else if (--lit[j] === 0) dark++; };
+    const behind = (s, by) => {
       const rs = g.rays[s];
       for (let e = 0; e < 8; e++) {
         const a = rs[e];
@@ -160,20 +169,21 @@
         for (let i = 0; i < a.length; i++) { const v = cells[a[i]]; if (v) { if (v !== WALL) q = a[i]; break; } }
         if (q < 0 || !((MASK[cells[q]] >> OPP[e]) & 1)) continue;
         const b = rs[OPP[e]];
-        for (let i = 0; i < b.length; i++) { const j = b[i], v = cells[j]; if (v === WALL) break; f(j); if (v) break; }
+        for (let i = 0; i < b.length; i++) { const j = b[i], v = cells[j]; if (v === WALL) break; bump(j, by); if (v) break; }
       }
     };
-    const own = (s, t, f) => {
-      f(s);
+    const own = (s, t, by) => {
+      bump(s, by);
       const js = g.jumps[t];
-      if (js) { const a = js[s]; for (let i = 0; i < a.length; i++) if (cells[a[i]] !== WALL) f(a[i]); return; }
-      for (const d of DIRS[t]) {
-        const a = g.rays[s][d];
-        for (let i = 0; i < a.length; i++) { const j = a[i], v = cells[j]; if (v === WALL) break; f(j); if (v) break; }
+      if (js) { const a = js[s]; for (let i = 0; i < a.length; i++) if (cells[a[i]] !== WALL) bump(a[i], by); return; }
+      const ds = DIRS[t], rs = g.rays[s];
+      for (let k = 0; k < ds.length; k++) {
+        const a = rs[ds[k]];
+        for (let i = 0; i < a.length; i++) { const j = a[i], v = cells[j]; if (v === WALL) break; bump(j, by); if (v) break; }
       }
     };
-    const put = (s, t) => { behind(s, down); cells[s] = t; own(s, t, up); };
-    const take = (s, t) => { own(s, t, down); cells[s] = ''; behind(s, up); };
+    const put = (s, t) => { behind(s, -1); cells[s] = t; own(s, t, 1); };
+    const take = (s, t) => { own(s, t, -1); cells[s] = ''; behind(s, 1); };
     const rec = () => {
       if (++nodes > budget) return true;
       if (!remaining) {
@@ -303,7 +313,8 @@
   // 어려움 위끝: 따져 보기가 150번 놓기 상한에 닿은 판(어림이 2391초 근처에 몰림)은 실제로는 훨씬 어려워 뺀다
   const BAND = { easy: [0, 250], normal: [250, 600], hard: [800, 1400] };
   function generate(diff, r) {
-    return PZ.banded(10, () => make(diff, r), humanTime, BAND[diff]);
+    // 어려움은 판 하나 만드는 데 0.2초쯤 들어 열 번이면 2초를 넘겨 여덟 번까지
+    return PZ.banded(diff === 'hard' ? 8 : 10, () => make(diff, r), humanTime, BAND[diff]);
   }
 
   function make(diff, r) {

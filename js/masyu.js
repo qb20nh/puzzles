@@ -70,55 +70,62 @@
       });
     });
 
+    // 변 id를 v로: 0 그대로, 1 새로 정함, 2 모순 (판 밖 변(-1)은 늘 없음)
+    const put = (e, id, v) => (id < 0 ? (v === 1 ? 2 : 0) : e[id] === 0 ? ((e[id] = v), 1) : e[id] !== v ? 2 : 0);
+    // 규칙과 적용 차례는 예전 그대로. 모순이면 그 자리에서 false (그때 e는 버려지므로 남은 칸을 마저 볼 까닭이 없다)
     function propagate(e) {
-      let ok = true, changed = true;
-      const set = (id, v) => {
-        if (id < 0) { if (v === 1) ok = false; return; }
-        if (e[id] === 0) { e[id] = v; changed = true; } else if (e[id] !== v) ok = false;
-      };
-      const val = (id) => (id < 0 ? 2 : e[id]);
-      const fill = (o, v) => { for (let i = 0; i < 4; i++) if (val(ES[o + i]) === 0) set(ES[o + i], v); };
-      while (changed && ok) {
+      let changed = true, x = 0;
+      while (changed) {
         changed = false;
         for (let k = 0; k < K; k++) {
           const o = 4 * k;
           let on = 0, unk = 0;
-          for (let i = 0; i < 4; i++) { const v = val(ES[o + i]); if (v === 1) on++; else if (v === 0) unk++; }
+          for (let i = 0; i < 4; i++) { const id = ES[o + i], v = id < 0 ? 2 : e[id]; if (v === 1) on++; else if (v === 0) unk++; }
           const kind = KIND[k];
           if (on > 2 || (on === 1 && unk === 0)) return false;
-          if (on === 2) fill(o, 2);
-          else if (on === 1 && unk === 1) fill(o, 1);
+          let fv = 0;
+          if (on === 2) fv = 2;
+          else if (on === 1 && unk === 1) fv = 1;
           else if (on === 0) {
             if (kind && unk < 2) return false;
-            if (kind && unk === 2) fill(o, 1);
-            if (!kind && unk === 1) fill(o, 2);
+            if (kind && unk === 2) fv = 1;
+            if (!kind && unk === 1) fv = 2;
           }
+          if (fv) for (let i = 0; i < 4; i++) { const id = ES[o + i]; if (id >= 0 && e[id] === 0) { e[id] = fv; changed = true; } }
           if (kind === 2) {
             // 검은 진주: 여기서 꺾이고, 나가는 두 선은 한 칸 더 곧게 간다
             for (let d = 0; d < 4; d++) {
-              const leg = ES[o + d], cont = CONT[o + d];
-              if (cont < 0 || val(cont) === 2) set(leg, 2);
-              if (val(leg) === 1) { set(ES[o + ((d + 2) % 4)], 2); set(cont, 1); }
-              if (val(leg) === 2) set(ES[o + ((d + 2) % 4)], 1);
+              const leg = ES[o + d], cont = CONT[o + d], opp = ES[o + ((d + 2) % 4)];
+              if (cont < 0 || e[cont] === 2) { if ((x = put(e, leg, 2)) === 2) return false; if (x) changed = true; }
+              const lv = leg < 0 ? 2 : e[leg];
+              if (lv === 1) {
+                if ((x = put(e, opp, 2)) === 2) return false; if (x) changed = true;
+                if ((x = put(e, cont, 1)) === 2) return false; if (x) changed = true;
+              }
+              if ((leg < 0 ? 2 : e[leg]) === 2) { if ((x = put(e, opp, 1)) === 2) return false; if (x) changed = true; }
             }
           } else if (kind === 1) {
             // 흰 진주: 곧게 지나고, 양옆 칸 가운데 적어도 한 곳에서 꺾인다
             for (let d = 0; d < 4; d++) {
-              const v = val(ES[o + d]);
-              if (v === 1) { set(ES[o + ((d + 2) % 4)], 1); set(ES[o + ((d + 1) % 4)], 2); set(ES[o + ((d + 3) % 4)], 2); }
-              if (v === 2) set(ES[o + ((d + 2) % 4)], 2);
+              const id = ES[o + d], v = id < 0 ? 2 : e[id];
+              if (v === 1) {
+                if ((x = put(e, ES[o + ((d + 2) % 4)], 1)) === 2) return false; if (x) changed = true;
+                if ((x = put(e, ES[o + ((d + 1) % 4)], 2)) === 2) return false; if (x) changed = true;
+                if ((x = put(e, ES[o + ((d + 3) % 4)], 2)) === 2) return false; if (x) changed = true;
+              }
+              if (v === 2) { if ((x = put(e, ES[o + ((d + 2) % 4)], 2)) === 2) return false; if (x) changed = true; }
             }
             for (let i = 0; i < 2; i++) {
-              if (val(ES[o + (i ? 0 : 1)]) !== 1) continue;
+              const ax = ES[o + (i ? 0 : 1)];
+              if ((ax < 0 ? 2 : e[ax]) !== 1) continue;
               const far1 = FAR[o + 2 * i], far2 = FAR[o + 2 * i + 1];
-              if (val(far1) === 1) set(far2, 2);
-              if (val(far2) === 1) set(far1, 2);
+              if ((far1 < 0 ? 2 : e[far1]) === 1) { if ((x = put(e, far2, 2)) === 2) return false; if (x) changed = true; }
+              if ((far2 < 0 ? 2 : e[far2]) === 1) { if ((x = put(e, far1, 2)) === 2) return false; if (x) changed = true; }
             }
           }
-          if (!ok) return false;
         }
       }
-      return ok;
+      return true;
     }
 
     // 선 조각의 두 끝을 바로 잇는 변은, 그것으로 전부가 끝나는 게 아니면 놓을 수 없다 (작은 고리 금지)
@@ -161,18 +168,49 @@
       return changed;
     }
 
+    // loopInfo와 같은 셈을 칸 번호 배열로 (풀이기 마디마다 부르므로 2차원 배열·클로저를 만들지 않는다)
+    const DEG = new Int8Array(K);
+    const loopFast = (e) => {
+      for (let k = 0; k < K; k++) DEG[k] = 0; // (작은 배열의 fill은 엔진에 따라 고리보다 느리다)
+      let total = 0;
+      for (let k = 0; k < K; k++) {
+        const o = 4 * k;
+        // 오른쪽·아래 변만 세어 변마다 한 번씩
+        const rt = ES[o + 1], dn = ES[o + 2];
+        if (rt >= 0 && e[rt] === 1) { total++; DEG[k]++; DEG[k + 1]++; }
+        if (dn >= 0 && e[dn] === 1) { total++; DEG[k]++; DEG[k + w]++; }
+      }
+      let start = -1;
+      for (let k = 0; k < K; k++) if (DEG[k]) { start = k; break; }
+      let closed = false, length = 0;
+      if (start >= 0 && DEG[start] === 2) {
+        let k = start, from = -1;
+        for (;;) {
+          let d = 0;
+          while (d < 4 && !(d !== from && ES[4 * k + d] >= 0 && e[ES[4 * k + d]] === 1)) d++;
+          if (d === 4 || DEG[k] !== 2) break;
+          k += d === 0 ? -w : d === 1 ? 1 : d === 2 ? w : -1;
+          from = (d + 2) % 4;
+          length++;
+          if (k === start) { closed = true; break; }
+          if (length > total) break;
+        }
+      }
+      return { closed, single: closed && length === total };
+    };
+
     function count(limit, budget, sols) {
       let found = 0, nodes = 0;
       const rec = (e) => {
         if (++nodes > budget) return true;
         if (!propagate(e)) return false;
         while (noEarlyClose(e)) if (!propagate(e)) return false;
-        const info = loopInfo(h, w, ed, (id) => id >= 0 && e[id] === 1);
+        const info = loopFast(e);
         if (info.closed) {
           // 고리가 닫혔으면 다른 선이 없고 진주가 모두 고리 위에 있어야 한다
           if (!info.single) return false;
           let onPearls = 0;
-          for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (pearls[r][c] && info.deg[r][c] === 2) onPearls++;
+          for (let k = 0; k < K; k++) if (KIND[k] && DEG[k] === 2) onPearls++;
           if (onPearls !== pearlCount) return false;
           const f = e.map((v) => (v === 0 ? 2 : v));
           if (!propagate(f)) return false;
@@ -182,13 +220,11 @@
         }
         // 선 끝(차수 1)에 붙은 모르는 변부터, 없으면 진주 옆, 없으면 아무 변
         let pick = -1;
-        for (const [r, c, es] of cells) {
-          if (info.deg[r][c] !== 1) continue;
-          pick = es.find((id) => id >= 0 && e[id] === 0);
-          if (pick !== undefined && pick >= 0) break;
-          pick = -1;
+        for (let k = 0; k < K && pick < 0; k++) {
+          if (DEG[k] !== 1) continue;
+          for (let d = 0; d < 4; d++) { const id = ES[4 * k + d]; if (id >= 0 && e[id] === 0) { pick = id; break; } }
         }
-        if (pick < 0) for (const [r, c, es] of cells) if (pearls[r][c]) { const k = es.find((id) => id >= 0 && e[id] === 0); if (k !== undefined) { pick = k; break; } }
+        if (pick < 0) for (let k = 0; k < K && pick < 0; k++) if (KIND[k]) for (let d = 0; d < 4; d++) { const id = ES[4 * k + d]; if (id >= 0 && e[id] === 0) { pick = id; break; } }
         if (pick < 0) pick = e.indexOf(0);
         if (pick < 0) return false;
         for (const v of [1, 2]) {
@@ -301,7 +337,7 @@
     return pearls;
   }
 
-  const DIFF = { easy: { n: 6, keep: 0.45 }, normal: { n: 8, keep: 0.3 }, hard: { n: 10, keep: 0.2 } };
+  const DIFF = { easy: { n: 6, keep: 0.44 }, normal: { n: 8, keep: 0.3 }, hard: { n: 10, keep: 0.2 } };
 
   function generate(diff, r) {
     const { n, keep } = DIFF[diff];

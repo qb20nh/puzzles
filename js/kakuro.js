@@ -32,45 +32,59 @@
     return runs;
   }
 
+  // 1~9 비트(1<<d) 묶음의 켜진 수
+  const POP = new Uint8Array(1024);
+  for (let m = 1; m < 1024; m++) POP[m] = POP[m >> 1] + (m & 1);
+
+  // 칸 고르는 차례·마디 수는 예전 그대로. 묶음마다 들어갈 수 있는 숫자(allowed)는 그 묶음이 바뀔 때만 다시 구한다
   function solveCount(p, limit = 2, budget = 2e5, out) {
     const { h, w } = p;
-    const runs = p.runs;
+    const runs = p.runs, R = runs.length;
     const cellRuns = PZ.grid(h, w, null).map((row) => row.map(() => []));
     runs.forEach((ru, i) => ru.cells.forEach(([r, c]) => cellRuns[r][c].push(i)));
     const cells = [];
     for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (p.white[r][c]) cells.push([r, c]);
-    const val = PZ.grid(h, w, 0);
-    const used = new Int32Array(runs.length), left = runs.map((ru) => ru.cells.length), rest = runs.map((ru) => ru.sum);
+    const K = cells.length, val = new Int8Array(K);
+    // 칸마다 속한 묶음들 (CR[CS[k]..CS[k+1]])
+    const CS = new Int32Array(K + 1), crList = [];
+    cells.forEach(([r, c], k) => { CS[k] = crList.length; crList.push(...cellRuns[r][c]); });
+    CS[K] = crList.length;
+    const CR = Int32Array.from(crList);
+    const used = new Int32Array(R), left = Int32Array.from(runs, (ru) => ru.cells.length), rest = Int32Array.from(runs, (ru) => ru.sum);
+    const am = new Int32Array(R), stale = new Uint8Array(R).fill(1);
     const allowed = (i) => {
+      if (!stale[i]) return am[i];
       let m = 0;
-      for (const s of subsets[left[i]][rest[i]] || []) if (!(s & used[i])) m |= s;
-      return m;
+      const subs = subsets[left[i]][rest[i]];
+      if (subs) for (let j = 0; j < subs.length; j++) if (!(subs[j] & used[i])) m |= subs[j];
+      stale[i] = 0;
+      return (am[i] = m);
     };
     let count = 0, nodes = 0;
     const rec = (filled) => {
       if (++nodes > budget) return true;
-      if (filled === cells.length) {
+      if (filled === K) {
         count++;
-        if (out) out.push(val.map((r) => r.slice()));
+        if (out) { const g = PZ.grid(h, w, 0); cells.forEach(([r, c], k) => (g[r][c] = val[k])); out.push(g); }
         return count >= limit;
       }
-      let best = null, bestMask = 0, bestN = 99;
-      for (const [r, c] of cells) {
-        if (val[r][c]) continue;
+      let best = -1, bestMask = 0, bestN = 99;
+      for (let k = 0; k < K; k++) {
+        if (val[k]) continue;
         let m = 0x3fe;
-        for (const i of cellRuns[r][c]) m &= allowed(i);
-        const k = PZ.popcount(m);
-        if (k < bestN) { bestN = k; best = [r, c]; bestMask = m; if (k <= 1) break; }
+        for (let j = CS[k]; j < CS[k + 1]; j++) m &= allowed(CR[j]);
+        const n = POP[m];
+        if (n < bestN) { bestN = n; best = k; bestMask = m; if (n <= 1) break; }
       }
       if (!bestN) return false;
-      const [r, c] = best;
+      const k = best, j0 = CS[k], j1 = CS[k + 1];
       for (let d = 1; d <= 9; d++) {
         if (!(bestMask & (1 << d))) continue;
-        val[r][c] = d;
-        for (const i of cellRuns[r][c]) { used[i] |= 1 << d; left[i]--; rest[i] -= d; }
+        val[k] = d;
+        for (let j = j0; j < j1; j++) { const i = CR[j]; used[i] |= 1 << d; left[i]--; rest[i] -= d; stale[i] = 1; }
         const stop = rec(filled + 1);
-        for (const i of cellRuns[r][c]) { used[i] &= ~(1 << d); left[i]++; rest[i] += d; }
-        val[r][c] = 0;
+        for (let j = j0; j < j1; j++) { const i = CR[j]; used[i] &= ~(1 << d); left[i]++; rest[i] += d; stale[i] = 1; }
+        val[k] = 0;
         if (stop) return true;
       }
       return false;
@@ -141,8 +155,9 @@
         const recolour = () => {
           for (const [y, x] of PZ.shuffle(r, diffCells.slice())) {
             const seen = new Set(runsAt(y, x).flatMap((ru) => ru.cells.map(([a, b]) => fill[a][b])));
-            // 끝 쪽 수(1·2·8·9)를 먼저: 합을 만드는 조합이 적어 답이 좁혀진다
-            const opts = PZ.range(9, 1).filter((d) => !seen.has(d)).sort((a, b) => Math.abs(b - 5) - Math.abs(a - 5) + (r() - 0.5) * 2);
+            // 끝 쪽 수(1·2·8·9)를 먼저: 합을 만드는 조합이 적어 답이 좁혀진다. 수마다 흔들림을 먼저 뽑아 두고 정렬한다
+            // (비교할 때마다 r()을 부르면 엔진마다 비교 횟수가 달라 같은 번호에서 다른 판이 나왔다)
+            const opts = PZ.range(9, 1).filter((d) => !seen.has(d)).map((d) => [d, Math.abs(d - 5) + r() * 2]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
             if (!opts.length) continue;
             fill[y][x] = opts[0];
             return true;

@@ -88,7 +88,7 @@
   }
 
   // keep: 남길 바깥 숫자 비율, trim: 미리 넣은 수 가운데 없어도 되는 것을 다시 뺄지, extra: 그 뒤 거저 더 넣어 줄 수 (어려움이 너무 가파르지 않게)
-  const DIFF = { easy: { n: 5, keep: 0.5, trim: false, extra: 0 }, normal: { n: 5, keep: 0, trim: true, extra: 0 }, hard: { n: 6, keep: 0, trim: true, extra: 0 } };
+  const DIFF = { easy: { n: 5, keep: 0.55, trim: false, extra: 0 }, normal: { n: 5, keep: 0, trim: true, extra: 0 }, hard: { n: 6, keep: 0, trim: true, extra: 1 } };
 
   function generate(diff, r) {
     const { n, keep, trim, extra } = DIFF[diff];

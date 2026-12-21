@@ -50,7 +50,7 @@
         if (deg < 2) return false;
       }
       // 빈칸 + 아직 못 이은 쌍의 끝을 묶어 연결 요소를 만든다
-      comp.fill(-1);
+      for (let c = 0; c < N; c++) comp[c] = -1;
       let nc = 0;
       for (let s = 0; s < N; s++) {
         if (own[s] !== -1 || comp[s] >= 0) continue;
@@ -63,7 +63,7 @@
         nc++;
       }
       // 각 빈 요소는 남은 쌍 하나가 양 끝 모두 닿아야 채울 수 있다
-      used.fill(0, 0, nc);
+      for (let x = 0; x < nc; x++) used[x] = 0;
       for (let k = 0; k < K; k++) {
         if (done[k]) continue;
         const e1 = k === cur ? head : A[k], e2 = B[k], a1 = nbT[e1];
@@ -128,7 +128,7 @@
     normal: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 3 },
     // 어려움은 판을 키우지 않고 선을 길게 한다: 숫자 쌍이 많다고 어렵지 않고, 선이 길고 돌아갈수록 어렵다.
     // (8×8에서 선을 길게 하면 답이 하나인 판을 찾는 데 몇 초씩 걸린다)
-    hard: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 8 }, // 보통과 같은 판을 여덟 개 만들어 가장 어려운 것
+    hard: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 7 }, // 보통과 같은 판을 일곱 개 만들어 가장 어려운 것 (여덟이면 느린 기기에서 2초를 넘겼다)
   };
 
   // 어려운 정도: 선 하나의 평균 길이 + 선이 두 끝 사이 지름길보다 돌아가는 정도(돌아간 칸 비율 × 10)
@@ -151,13 +151,14 @@
 
   function make(diff, r) {
     const { h, w, minLen, maxLen } = DIFF[diff];
-    const late = PZ.deadline(2500);
     // 경로 하나를 만드는 데 드는 시간이 답 세기보다 커서, 한 경로를 여러 방법으로 잘라 본다
     for (let attempt = 0, path; ; attempt++) {
       if (attempt % 8 === 0) path = PZ.hamPath(h, w, r);
       const segs = [];
       let i = 0;
-      const relax = late() ? 1 : 0; // 시간이 오래 걸리면 토막을 조금 짧게
+      // 오래 걸리면 토막을 조금 짧게. 시간이 아니라 시도 수로 재어 느린 기기에서도 같은 번호면 같은 판
+      // (재 보니 400번까지 가는 판은 없다: 거의 모든 번호의 판은 이것과 상관없다)
+      const relax = attempt >= 400 ? 1 : 0;
       while (i < path.length) {
         let len = minLen + PZ.randInt(r, maxLen - minLen + 1 - relax * 2);
         if (path.length - (i + len) < minLen) len = path.length - i;

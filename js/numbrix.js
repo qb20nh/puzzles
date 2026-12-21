@@ -88,7 +88,7 @@
     return nodes > budget ? -1 : count;
   }
 
-  const DIFF = { easy: { n: 5, keep: 0.14 }, normal: { n: 6, keep: 0.17 }, hard: { n: 7, keep: 0.16 } };
+  const DIFF = { easy: { n: 5, keep: 0.12 }, normal: { n: 6, keep: 0.17 }, hard: { n: 7, keep: 0.16 } };
 
   // 사람이 바로 채울 수 있는 만큼: 수마다 놓일 칸(앞뒤로 놓인 수와의 거리·홀짝이 맞는 빈칸)이 하나뿐이거나
   // 칸에 들어갈 수가 하나뿐이면 채우기를 되풀이하고, 못 채운 빈 수의 비율을 돌려준다 (사람 풀이 시간 흉내와 순위 상관 0.74)

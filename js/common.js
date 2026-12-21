@@ -145,12 +145,6 @@
     return out;
   };
 
-  // 시간 제한이 있는 반복 (생성기용)
-  PZ.deadline = (ms) => {
-    const t0 = Date.now();
-    return () => Date.now() - t0 > ms;
-  };
-
   // 풀이기가 마지막으로 쓴 마디 수 (풀이기마다 끝에 적는다). 판을 고를 때 난이도 눈금으로 쓴다
   PZ.solverNodes = 0;
   PZ.nodesOf = (solveCount, p, budget = 2e5) => (solveCount(p, 2, budget) < 0 ? budget : PZ.solverNodes);

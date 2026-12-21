@@ -1,5 +1,5 @@
 // 문제 만들기. 일꾼(Web Worker)에서 만들어 화면이 멈추지 않게 한다. 일꾼을 쓸 수 없으면(파일로 직접 연 경우 등)
-// 여기서 만든다. 푸는 동안 다음 문제를 미리 만들어 두어 '새 문제'가 바로 뜨게 한다 (느린 휴대폰)
+// 여기서 만든다. 푸는 동안 다음 스테이지를 미리 만들어 두어 '다음 스테이지'가 바로 뜨게 한다 (느린 휴대폰)
 import { scriptURL } from './dom.js';
 import { scriptsOf, urlOf } from './loader.js';
 
@@ -7,8 +7,7 @@ import { scriptsOf, urlOf } from './loader.js';
 /** @typedef {import('../types').Puzzle} Puzzle */
 /** @typedef {{ key: string, job: number, resolve: (q: any) => void, local: () => void, promise: Promise<any>, ahead: boolean }} Job */
 
-// 판 번호는 1~PZ.BOARDS. 번호마다 미리 골라 둔 씨앗으로 만든다 (PZ.seedOf)
-export const newSeed = () => 1 + Math.floor(Math.random() * PZ.BOARDS);
+// 스테이지 번호는 1~PZ.BOARDS. 번호마다 미리 골라 둔 씨앗으로 만든다 (PZ.seedOf)
 
 let worker = null, jobs = 0;
 /** @type {Job | null} 일꾼이 지금 만드는 것 */
@@ -58,11 +57,11 @@ export function generate(c, p, mode, seed, ahead = false) {
 }
 
 /**
- * 다음 문제를 미리 만든다. 다 만들었을 때 wanted(seed)가 참이어야 남겨 둔다 (그사이 다른 판으로 갔으면 버린다)
- * @returns {number | null} 미리 만드는 문제 번호
+ * 다음 스테이지를 미리 만든다. 다 만들었을 때 wanted(seed)가 참이어야 남겨 둔다 (그사이 다른 판으로 갔으면 버린다)
+ * @returns {number | null} 미리 만드는 스테이지 번호
  */
-export function makeAhead(c, p, mode, wanted) {
-  const seed = newSeed(), key = `${p.id}/${mode}/${seed}`;
+export function makeAhead(c, p, mode, seed, wanted) {
+  const key = `${p.id}/${mode}/${seed}`;
   const pr = generate(c, p, mode, seed, true);
   if (!pr) return null;
   pr.then((q) => { if (!(ready && ready.key === key) && wanted(seed)) ready = { key, puzzle: q }; });

@@ -2,11 +2,12 @@
 import { $, DIFF_NAMES, scriptURL, lightDismiss } from './dom.js';
 import { buildCards, refreshCards, focusCard, fillCredits } from './menu.js';
 import { loadPuzzle, findPuzzle } from './loader.js';
-import { generate, makeAhead, newSeed, warmUp } from './maker.js';
+import { generate, makeAhead, warmUp } from './maker.js';
 import { setGoalOnly, firstRules } from './rules.js';
 import { holdSpace } from './space.js';
 import * as session from './session.js';
-import { dropOldSaves } from './store.js';
+import { dropOldSaves, stageOpen } from './store.js';
+import { toast } from './toast.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
@@ -20,14 +21,14 @@ let updateReady = false;
 // 난이도 단추를 눌러 왔으면 다시 그린 뒤에도 그 단추에 초점을 둔다 (초점이 사라지지 않게)
 let chipPressed = false;
 $('choose').addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest('.chip')) chipPressed = true; });
-/** 난이도 단추 셋: 쉬움·보통·어려움 (판 크기 같은 다른 정보는 적지 않는다) @param {CatalogEntry | Puzzle} p */
+/** 난이도 단추 셋: 쉬움·보통·어려움 (판 크기 같은 다른 정보는 적지 않는다). 누르면 그 난이도에서 아직 안 깬 스테이지로 @param {CatalogEntry | Puzzle} p */
 function chooser(p, mode) {
   const box = $('choose');
   const refocus = box.contains(document.activeElement) || chipPressed;
   chipPressed = false;
   box.textContent = '';
   for (const d of ['easy', 'normal', 'hard']) {
-    const a = PZ.el('a', { class: 'chip' + (mode === d ? ' on' : ''), href: `#${p.id}/${d}/${newSeed()}` }, box, DIFF_NAMES[d]);
+    const a = PZ.el('a', { class: 'chip' + (mode === d ? ' on' : ''), href: `#${p.id}/${d}` }, box, DIFF_NAMES[d]);
     if (mode === d) a.setAttribute('aria-current', 'true');
     if (mode === d && refocus) a.focus({ preventScroll: true });
   }
@@ -75,8 +76,8 @@ function showPuzzle(c, mode, seed) {
   let slow = 0;
   if (!p0) {
     chooser(c, mode);
-    pinfo.textContent = `${seed}번 · 받는 중…`;
-    slow = setTimeout(() => { if (session.current() === me && !me.p) pinfo.textContent = `${seed}번 · 받는 중… (연결이 느립니다)`; }, 4000);
+    pinfo.textContent = `스테이지 ${seed} · 받는 중…`;
+    slow = setTimeout(() => { if (session.current() === me && !me.p) pinfo.textContent = `스테이지 ${seed} · 받는 중… (연결이 느립니다)`; }, 4000);
   }
   (p0 ? Promise.resolve(p0) : loadPuzzle(c)).then(
     (p) => {
@@ -85,13 +86,14 @@ function showPuzzle(c, mode, seed) {
       me.p = p;
       chooser(p, mode);
       // 다 만든 뒤와 같은 꼴로 써서 줄 수가 바뀌지 않게 한다
-      pinfo.textContent = `${seed}번 · 만드는 중…`;
+      pinfo.textContent = `스테이지 ${seed} · 만드는 중…`;
       return generate(c, p, mode, seed).then((q) => {
         if (session.current() !== me) return;
-        session.show(p, q, `${seed}번`, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
+        session.show(p, q, `스테이지 ${seed}`, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
         sessionStorage.removeItem(RELOADED);
         firstRules(p);
-        me.next = makeAhead(c, p, mode, (s) => session.current()?.next === s);
+        // 푸는 동안 다음 스테이지를 미리 만들어 둔다 (깨고 넘어갈 때 기다리지 않게)
+        me.next = seed < PZ.BOARDS ? makeAhead(c, p, mode, seed + 1, (s) => session.current()?.next === s) : null;
       }).catch(() => recover(me));
     },
     () => {
@@ -137,8 +139,11 @@ function route() {
   if (!c) showMenu(from);
   else {
     const n = +seedStr, m = DIFF_NAMES[mode] ? mode : 'normal';
-    const seed = Number.isInteger(n) && n >= 1 && n <= PZ.BOARDS ? n : newSeed();
-    // 번호가 없거나 1~999 밖이면 고른 번호로 주소를 고쳐 둔다 (공유한 주소가 같은 판을 열도록, 방문 기록은 그대로)
+    // 스테이지는 차례로 연다: 깬 스테이지 다음 하나까지. 번호가 없으면 아직 안 깬 스테이지, 안 열린 번호면 열린 데까지
+    const open = stageOpen(c.id, m);
+    const seed = Number.isInteger(n) && n >= 1 && n <= open ? n : open;
+    if (Number.isInteger(n) && n > open) toast(`아직 열리지 않은 스테이지입니다. 스테이지 ${open}부터 깨십시오.`);
+    // 고친 번호로 주소를 바꿔 둔다 (방문 기록은 그대로)
     const want = `#${c.id}/${m}/${seed}`;
     if (location.hash !== want) history.replaceState(history.state, '', want);
     showPuzzle(c, m, seed);
@@ -149,12 +154,12 @@ function route() {
 $('bcheck').addEventListener('click', session.check);
 $('breset').addEventListener('click', session.reset);
 $('bundo').addEventListener('click', session.undo);
-$('bnew').addEventListener('click', session.newPuzzle);
-// 완료 창 단추는 <form method="dialog">로 닫힌다. '새 문제'면 값이 'new'
+$('bnew').addEventListener('click', session.nextStage);
+// 완료 창 단추는 <form method="dialog">로 닫힌다. '다음 스테이지'면 값이 'new'
 done.addEventListener('close', () => {
   const v = done.returnValue;
   done.returnValue = '';
-  if (v === 'new') session.newPuzzle();
+  if (v === 'new') session.nextStage();
 });
 // 본문 바로가기: 주소(#)를 바꾸면 화면이 바뀌므로 초점만 옮긴다
 $('skip').addEventListener('click', (e) => {

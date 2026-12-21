@@ -25,8 +25,8 @@ export function writeSave(k, save) {
   } catch (e) { /* 저장 못 해도 푸는 데는 지장 없다 */ }
 }
 
-// 판 번호를 1~999(미리 골라 둔 씨앗)로 바꾸며 같은 번호의 판이 모두 바뀌었다. 그 전 이어 풀기는 한 번만 지운다
-const BOARD_V = '2';
+// 판 번호를 스테이지 1~999(미리 골라 둔 씨앗, 쉬운 것부터)로 바꾸며 같은 번호의 판이 모두 바뀌었다. 그 전 이어 풀기는 한 번만 지운다
+const BOARD_V = '3';
 export function dropOldSaves() {
   if (get('pz-board-v') === BOARD_V) return;
   try {
@@ -34,6 +34,15 @@ export function dropOldSaves() {
     localStorage.removeItem(LIST);
   } catch (e) { /* 저장소를 못 쓰면 지울 것도 없다 */ }
   set('pz-board-v', BOARD_V);
+}
+
+// ---------- 스테이지 ----------
+// 퍼즐·난이도마다 1스테이지부터 차례로 깬다. 깬 가장 높은 스테이지만 적고, 그다음 하나까지 열린다
+export const stageCleared = (id, mode) => Math.min(PZ.BOARDS, Math.max(0, +(get(`pz-stage-${id}-${mode}`) || 0) | 0));
+/** 지금 열 수 있는 가장 높은 스테이지 (깬 것 + 1, 999까지) */
+export const stageOpen = (id, mode) => Math.min(PZ.BOARDS, stageCleared(id, mode) + 1);
+export function clearStage(id, mode, n) {
+  if (n > stageCleared(id, mode)) set(`pz-stage-${id}-${mode}`, String(n));
 }
 
 // ---------- 푼 문제 수 ----------

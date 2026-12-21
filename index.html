@@ -24,7 +24,7 @@
   <main id="main" tabindex="-1">
   <div id="menu" class="menu" hidden>
     <h1 class="visually-hidden">퍼즐 목록</h1>
-    <p class="lead">풀고 싶은 퍼즐을 고르십시오. 고를 때마다 새 문제가 만들어집니다.</p>
+    <p class="lead">풀고 싶은 퍼즐을 고르십시오. 퍼즐·난이도마다 1스테이지부터 차례로 깨 나갑니다.</p>
     <ul id="cards" class="cards" role="list"></ul>
   </div>
 
@@ -46,7 +46,7 @@
       <button type="button" id="bcheck" class="btn primary">확인</button>
       <button type="button" id="bundo" class="btn" aria-keyshortcuts="Control+Z" disabled>되돌리기</button>
       <button type="button" id="breset" class="btn">처음부터</button>
-      <button type="button" id="bnew" class="btn">새 문제</button>
+      <button type="button" id="bnew" class="btn" aria-label="다음 스테이지" disabled>다음</button>
     </div>
     <!-- 숫자판은 단추 뒤에 둔다: 넓은 화면에서 단추가 위에 오므로 Tab 순서도 그대로 (좁은 화면은 CSS로 판 바로 아래에 보인다) -->
     <div id="pad" class="pad"></div>
@@ -81,7 +81,7 @@
     <h1 id="donebig" class="donebig">다 맞았습니다!</h1>
     <p id="donetime" class="donetime"></p>
     <form method="dialog" class="actions">
-      <button value="new" class="btn primary" autofocus>새 문제</button>
+      <button value="new" id="donenext" class="btn primary" autofocus>다음 스테이지</button>
       <button value="" class="btn">판 보기</button>
     </form>
   </dialog>

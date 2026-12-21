@@ -25,7 +25,7 @@ else for (const p of PZ.puzzles) for (const d of ['easy', 'normal', 'hard']) {
   const t = PZ.SEEDS[p.id] && PZ.SEEDS[p.id][d];
   if (!t) { console.log(`판 번호 표에 없습니다: ${p.id} ${d}`); fail++; continue; }
   const list = PZ.range(PZ.BOARDS).map((i) => PZ.seedOf(p.id, d, i + 1));
-  if (t.split(',').length !== PZ.BOARDS || new Set(list).size !== PZ.BOARDS) { console.log(`판 번호 표의 씨앗 수가 ${PZ.BOARDS}개가 아닙니다: ${p.id} ${d}`); fail++; continue; }
+  if (t.length !== 2 * PZ.BOARDS || new Set(list).size !== PZ.BOARDS) { console.log(`판 번호 표의 씨앗 수가 ${PZ.BOARDS}개가 아닙니다: ${p.id} ${d}`); fail++; continue; }
   const s = list.slice(0, 3).map((seed) => JSON.stringify(p.generate(d, PZ.rng(seed)))).join('|');
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);

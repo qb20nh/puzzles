@@ -12,14 +12,16 @@
     PZ.puzzles.push(p);
   };
 
-  // 판 번호(1~BOARDS) → 생성기 씨앗. js/seeds.js의 표(tests/seeds.js가 고른 씨앗)가 있으면 그것을, 없으면 번호를 그대로 쓴다
+  // 스테이지 번호(1~BOARDS) → 생성기 씨앗. js/seeds.js의 표(tests/seeds.js가 고른 씨앗, 쉬운 것부터)가 있으면 그것을, 없으면 번호를 그대로 쓴다
   PZ.BOARDS = 999;
   const seedLists = {};
   PZ.seedOf = (id, mode, n) => {
     const t = PZ.SEEDS && PZ.SEEDS[id] && PZ.SEEDS[id][mode];
     if (!t) return n;
     const key = id + '/' + mode;
-    if (!seedLists[key]) { let s = 0; seedLists[key] = t.split(',').map((x) => (s += parseInt(x, 36))); }
+    // 씨앗 하나가 64진 두 글자
+    const v = (ch) => '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_'.indexOf(ch);
+    if (!seedLists[key]) seedLists[key] = Array.from({ length: t.length / 2 }, (_, i) => v(t[2 * i]) * 64 + v(t[2 * i + 1]));
     const list = seedLists[key];
     return list[(n - 1) % list.length];
   };

@@ -2,15 +2,14 @@
 // 퍼즐과는 mount가 돌려준 손잡이(Controller)로만 이야기한다 (js/types.d.ts)
 import { $ } from './dom.js';
 import { toast } from './toast.js';
-import { readSave, writeSave, addSolved, timeHidden, setTimeHidden } from './store.js';
+import { readSave, writeSave, addSolved, timeHidden, setTimeHidden, stageCleared, clearStage } from './store.js';
 import { setRules, whenAutoClosed } from './rules.js';
 import { busy, placed } from './space.js';
-import { newSeed } from './maker.js';
 
 /** @typedef {import('../types').Controller} Controller */
 /** @typedef {import('../types').Puzzle} Puzzle */
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
-/** @typedef {{ c: CatalogEntry, p: Puzzle | null, mode: string, seed: number, next: number | null }} Game  next: 미리 만드는 다음 문제 번호 */
+/** @typedef {{ c: CatalogEntry, p: Puzzle | null, mode: string, seed: number, next: number | null }} Game  next: 미리 만드는 다음 스테이지 번호 */
 
 const done = /** @type {HTMLDialogElement} */ ($('done'));
 const OWN_UNDO = new Set(['klotski', 'tilt']); // 숫자판에 '한 수 무르기'가 있는 퍼즐
@@ -130,7 +129,10 @@ function changed() {
     clearInterval(timer);
     spent = elapsed();
     $('ptime').textContent = fmt(spent);
-    $('donetime').textContent = `걸린 시간 ${fmt(spent)}`;
+    clearStage(cur.c.id, cur.mode, cur.seed);
+    nextState();
+    $('donetime').textContent = `스테이지 ${cur.seed} 완료 · 걸린 시간 ${fmt(spent)}`;
+    $('donenext').textContent = cur.seed < PZ.BOARDS ? '다음 스테이지' : '닫기';
     if (!done.open) done.showModal();
     if (!solvedOnce) { solvedOnce = true; addSolved(cur.p.id); }
   }
@@ -159,10 +161,15 @@ export function reset() {
   $('msg').textContent = last !== was && ctrl.save && !ctrl.ownUndo ? '처음 상태로 돌렸습니다. 되돌리기를 누르면 방금 전으로 돌아갑니다.' : '';
 }
 
-// '새 문제' 단추: 미리 만들어 둔 번호가 있으면 그 문제로
-export function newPuzzle() {
-  if (!cur) return;
-  location.hash = `${cur.c.id}/${cur.mode}/${cur.next || newSeed()}`;
+// '다음 스테이지' 단추: 지금 스테이지를 깼을 때만 (999가 끝). 다음 스테이지는 푸는 동안 미리 만들어 둔다
+function nextState() {
+  const b = /** @type {HTMLButtonElement} */ ($('bnew'));
+  b.hidden = !cur || cur.seed >= PZ.BOARDS;
+  b.disabled = !cur || stageCleared(cur.c.id, cur.mode) < cur.seed;
+}
+export function nextStage() {
+  if (!cur || cur.seed >= PZ.BOARDS || stageCleared(cur.c.id, cur.mode) < cur.seed) return;
+  location.hash = `${cur.c.id}/${cur.mode}/${cur.seed + 1}`;
 }
 
 // ---------- 판 열고 닫기 ----------
@@ -179,6 +186,7 @@ export function leave() {
 /** 새 판을 기다리기 시작한다. 만드는 동안에도 시간·되돌리기 자리를 미리 잡아 둔다 @returns {Game} */
 export function begin(c, mode, seed) {
   cur = { c, p: null, mode, seed, next: null };
+  nextState();
   // 시간 자리는 보이지 않게 남겨 둔다 (나중에 시간이 나타나며 상태 줄이 두 줄로 바뀌지 않게)
   // 스스로 무르기 단추가 있는 퍼즐은 되돌리기 단추를 감춘다
   const b = /** @type {HTMLButtonElement} */ ($('bundo'));
@@ -226,7 +234,7 @@ export function show(p, q, label, mode) {
       last = saved.s;
       startClock(saved.t || 0);
       resumed = true;
-      if (saved.done) { finished = solvedOnce = true; spent = saved.t || 0; }
+      if (saved.done) { finished = solvedOnce = true; spent = saved.t || 0; clearStage(cur.c.id, cur.mode, cur.seed); nextState(); }
     } catch (e) { ctrl.load(JSON.parse(initial)); last = initial; }
   }
   clearInterval(timer);

@@ -77,12 +77,14 @@ function choose(id) {
     }
   }
   if (!best) throw new Error(`${id}: 조건(뒤집힘 ${MAXINV * 100}% 이하, 단계 ${STEP.join('~')}배)을 맞추는 999판 조합이 없습니다. 씨앗을 더 재십시오`);
-  return best.s.map((s, i) => pools[i].slice(s, s + COUNT).map((r) => r.seed).sort((x, y) => x - y));
+  // 스테이지 순서: 어림 시간이 짧은 판부터 (같으면 씨앗 순)
+  return best.s.map((s, i) => pools[i].slice(s, s + COUNT).map((r) => r.seed));
 }
 
-// 씨앗 목록 → 글자: 앞 씨앗과의 차이를 36진수로, 쉼표로 잇는다
-const encode = (seeds) => seeds.map((s, i) => (s - (i ? seeds[i - 1] : 0)).toString(36)).join(',');
-const decode = (str) => { let s = 0; return str.split(',').map((x) => (s += parseInt(x, 36))); };
+// 씨앗 목록(스테이지 순) → 글자: 씨앗 하나를 64진 두 글자로 (씨앗은 4096 미만). js/common.js의 PZ.seedOf가 거꾸로 읽는다
+const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+const encode = (seeds) => seeds.map((s) => { if (s < 1 || s >= 4096) throw new Error('씨앗이 범위 밖: ' + s); return B64[s >> 6] + B64[s & 63]; }).join('');
+const decode = (str) => Array.from({ length: str.length / 2 }, (_, i) => B64.indexOf(str[2 * i]) * 64 + B64.indexOf(str[2 * i + 1]));
 
 // 판 지문: 단계마다 판 1~3번을 만들어 이은 문제(JSON)의 FNV-1a 해시. 생성기를 고쳐 판이 바뀌면 tests/check.js가 알아챈다
 function boardsPrint(id, d, list) {
@@ -104,8 +106,8 @@ function writeOut(table) {
   const body = '{\n' + ids.map((id) => `  ${JSON.stringify(id)}: {\n` + LV.map((d) => `    ${JSON.stringify(d)}: ${JSON.stringify(table[id][d])}`).join(',\n') + '\n  }').join(',\n') + '\n}';
   fs.writeFileSync(OUT, [
     '// 판 번호 1~999에 잇는 씨앗 (tests/seeds.js pick이 만듭니다. 손으로 고치지 마십시오)',
-    '// 단계마다 사람 시간 추정이 고르고(이웃 단계와 뒤집힘 5% 이하), 빨리 만들어지는 씨앗만 골랐습니다.',
-    '// 글자: 앞 씨앗과의 차이를 36진수로 쉼표로 이은 것',
+    '// 단계마다 사람 시간 추정이 고르고(이웃 단계와 뒤집힘 5% 이하), 빨리 만들어지는 씨앗만 골라, 어림 시간이 짧은 것부터 스테이지 1~999로 늘어놓았습니다.',
+    '// 글자: 씨앗 하나를 64진 두 글자로 이은 것',
     '(function () {',
     "  const G = typeof window !== 'undefined' ? window : globalThis;",
     `  G.PZ.SEEDS = ${body};`,

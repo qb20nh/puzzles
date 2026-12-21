@@ -28,7 +28,7 @@ export function refreshCards() {
     a.setAttribute('href', '#' + (open || id + '/normal'));
     if (open) {
       const [, m, sd] = open.split('/');
-      PZ.el('span', { class: 'cardresume' }, a, `풀던 문제 이어 풀기 · ${DIFF_NAMES[m]} ${sd}번`);
+      PZ.el('span', { class: 'cardresume' }, a, `풀던 문제 이어 풀기 · ${DIFF_NAMES[m]} 스테이지 ${sd}`);
     }
     const n = solvedCount(id);
     if (n) PZ.el('span', { class: 'cardbadge' }, a, `${n}문제 풂`);

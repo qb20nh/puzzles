@@ -134,7 +134,7 @@
         nums[y][x] = cand[PZ.randInt(r, cand.length)];
       }
       const p = { n, nums };
-      if (solveCount(p, 2, 5e4) === 1) return p;
+      if (isUnique(p, 2, 5e4)) return p;
     }
   }
 
@@ -199,6 +199,9 @@
       },
     };
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'hitori',

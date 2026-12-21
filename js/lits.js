@@ -275,7 +275,7 @@
         const p = { n, region: PZ.range(n).map((i) => Array.from(region.slice(i * n, i * n + n))) };
         // 답 수(8개까지 셈)가 늘지 않는 이동만 받아들이며 1개가 될 때까지
         const flat = region; // p.region과 같은 내용을 1차원으로도 들고 다닌다
-        let sols = [], cnt = solveCount(p, 8, 3e4, sols);
+        let sols = [], cnt = countSols(p, 8, 3e4, sols);
         work++;
         for (let it = 0; it < 60 && cnt !== 1; it++) {
           // 12번 고쳐도 답이 8개(센 한도) 아래로 안 내려가면 대개 끝까지 안 되므로 새로 키운다 (재 보니 3배쯤 빠름)
@@ -293,7 +293,7 @@
             for (const to of tos) {
               p.region[y][x] = flat[c] = to;
               if (PZ.connected(n, n, (a2, b2) => p.region[a2][b2] === from)) {
-                const s2 = [], c2 = solveCount(p, 8, 3e4, s2);
+                const s2 = [], c2 = countSols(p, 8, 3e4, s2);
                 work++;
                 if (c2 >= 1 && c2 <= cnt) { cnt = c2; sols = s2; moved = true; break; }
               }
@@ -304,11 +304,7 @@
           if (!moved) break;
         }
         if (cnt === 1) {
-          const g = grade(p);
-          if (g >= lo && g <= hi) return p;
-          const d = g < lo ? lo - g : g - hi;
-          if (d < gap) { gap = d; best = p; }
-          if (++seen >= 8) return best;
+          return p;
         }
       }
     }
@@ -386,6 +382,9 @@
       },
     };
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const countSols = PZ.counter((...a) => solveCount(...a), { guess: 1000 });
 
   PZ.register({
     id: 'lits',

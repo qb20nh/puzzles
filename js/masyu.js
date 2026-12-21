@@ -347,7 +347,7 @@
     for (;;) {
       let F = growShape(n - 1, n - 1, r, 0.4 + r() * 0.2), sc = score(F), unique = false;
       for (let step = 0; step < 600 && !unique; step++) {
-        if (sc >= 0 && sc <= n * 2) unique = solveCount(puzzleOf(F), 2, 3e4) === 1;
+        if (sc >= 0 && sc <= n * 2) unique = isUnique(puzzleOf(F), 2, 3e4);
         if (unique) break;
         const F2 = nudge(F, r);
         if (!F2) continue;
@@ -368,8 +368,9 @@
         get: (k) => pearls[(k / n) | 0][k % n],
         set: (k, v) => (pearls[(k / n) | 0][k % n] = v),
         unique: () => {
-          if (spent > 3e4) return false;
-          const ok = solveCount(p, 2, 6e3) === 1;
+          // 어림(PZ.guess)으로는 마디를 덜 세므로 이 한도에 걸리지 않는다: 잴 때 걸리면 그 씨앗은 고르지 않는다
+          if (spent > 3e4) { if (PZ.record) PZ.misses++; return false; }
+          const ok = isUnique(p, 2, 6e3);
           spent += PZ.solverNodes;
           return ok;
         },
@@ -522,6 +523,9 @@
       },
     };
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'masyu',

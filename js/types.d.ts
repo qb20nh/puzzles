@@ -61,9 +61,13 @@ export interface Puzzle<Q = any> {
   /** 규칙으로 검사한다 (미리 정한 답과 비교하지 않는다) */
   evaluate(q: Q, state: any): unknown;
   mount(root: HTMLElement, q: Q, api: MountApi): Controller;
+  /** 만드는 데 오래 걸리는 값을 표에 적어 둘 때: 그 값(0~63). 생성기는 PZ.guess일 때 PZ.hint로 받는다 */
+  hint?(q: Q, mode: Mode): number | undefined;
   /** 판 크기 계산 (tests/contrast.js가 가장 작은 글자 크기를 잴 때 쓴다) */
   layout?(q: Q): { px: number } & Record<string, any>;
 }
+
+export interface Stage { seed: number; hint: number | undefined; table: boolean }
 
 export interface CatalogEntry {
   id: string;
@@ -84,7 +88,25 @@ export interface PZNamespace {
   /** 판 번호는 1~BOARDS */
   BOARDS: number;
   /** 판 번호 → 생성기 씨앗 (js/seeds.js의 표) */
+  /** 표의 글자열(64진, 같은 비트 수씩 이은 수 BOARDS개)을 수 목록으로 */
+  unpack(t: string): number[];
   seedOf(id: string, mode: Mode, n: number): number;
+  /** 표에 적어 둔 판마다의 작은 값 (0~63) */
+  hintOf(id: string, mode: Mode, n: number): number | undefined;
+  stage(id: string, mode: Mode, n: number): Stage;
+  /** 앱이 스테이지를 만든다 (표의 씨앗이면 어림과 표의 값을 켜고) */
+  build(p: Puzzle, mode: Mode, st: Stage): any;
+  hint: number | undefined;
+  /** 켜면 생성기가 답 수를 PZ.GUESS 마디까지만 세고 넘으면 하나로 어림한다 (표의 씨앗으로 만들 때만) */
+  guess: boolean;
+  /** 켜면 끝까지 센 값과 어림을 함께 구해 다르면 misses를 늘린다 (tests/seeds.js) */
+  record: boolean;
+  misses: number;
+  GUESS: number;
+  /** 생성기용 답 수 세기: solveCount를 감싸 guess/record를 따른다. guess는 어림 마디 수, fallback은 못 끝냈을 때 어림하는 값 */
+  counter(solve: (p: any, limit?: number, budget?: number, ...out: any[]) => number, opts?: { guess?: number; fallback?: number; view?: (c: number) => unknown }): (p: any, limit?: number, budget?: number, ...out: any[]) => number;
+  /** 답이 하나뿐인지만 묻는 생성기용 (fallback: 못 끝냈을 때 하나라고 어림할지) */
+  uniq(solve: (p: any, limit?: number, budget?: number) => number, opts?: { guess?: number; fallback?: boolean }): (p: any, limit?: number, budget?: number) => boolean;
   el(tag: string, attrs?: Record<string, any> | null, parent?: Element | null, text?: string): any;
   [helper: string]: any;
 }

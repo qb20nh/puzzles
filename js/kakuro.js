@@ -125,11 +125,8 @@
     return PZ.connected(n, n, (a, b) => white[a][b]);
   }
 
-  // 같은 단계 안에서도 판마다 풀기 수고가 크게 달라, 풀이기 마디 수가 단계 띠 안인 판을 고른다 (사람 풀이 시간 흉내와 순위 상관 0.5~0.9)
-  const BAND = { easy: [0, 48], normal: [0, 1e9], hard: [100, 1e9] };
-  function generate(diff, r) {
-    return PZ.banded(10, () => make(diff, r), (p) => PZ.nodesOf(solveCount, p), BAND[diff]);
-  }
+  // 판을 여럿 만들어 단계 띠에 드는 것을 고르던 일은 씨앗을 고를 때(tests/seeds.js) 사람 풀이 시간 어림으로 한다. 여기서는 한 번만 만든다
+  const generate = (diff, r) => make(diff, r);
 
   function make(diff, r) {
     const { n, black } = DIFF[diff];
@@ -144,7 +141,7 @@
       for (let it = 0; it < 80; it++) {
         const q = make();
         const sols = [];
-        const cnt = solveCount(q, 2, 3e4, sols);
+        const cnt = countSols(q, 2, 3e4, sols);
         if (cnt === 1) return q;
         if (cnt < 0) break;
         const alt = sols.find((s) => s.some((row, y) => row.some((v, x) => white[y][x] && v !== fill[y][x])));
@@ -267,6 +264,9 @@
       return { done: ev.done, errors: ev.errors, empty: ev.total - ev.filled };
     });
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const countSols = PZ.counter((...a) => solveCount(...a), { guess: 3e4 });
 
   PZ.register({
     id: 'kakuro',

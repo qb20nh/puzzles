@@ -88,7 +88,7 @@
       if (search({ n, region, givens: PZ.grid(n, n, 0) }, 1, 2e5, r, out) !== 1) continue;
       const givens = PZ.range(n).map((i) => out.slice(i * n, i * n + n));
       const p = { n, region, givens };
-      PZ.removeGridClues(r, givens, () => solveCount(p, 2, 2e4) === 1, keep);
+      PZ.removeGridClues(r, givens, () => isUnique(p, 2, 2e4), keep);
       return p;
     }
   }
@@ -168,6 +168,9 @@
       return { done: ev.done, errors: ev.errors, empty: n * n - ev.filled };
     });
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'jigsaw',

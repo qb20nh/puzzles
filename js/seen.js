@@ -91,7 +91,7 @@
       return sol[c] === 2 ? -1 : sight(sol, n, i, j).reduce((a, d) => a + d.run, 0);
     }));
     const p = { n, cells };
-    PZ.removeGridClues(r, cells, () => solveCount(p, 2, 2e4) === 1, keep);
+    PZ.removeGridClues(r, cells, () => isUnique(p, 2, 2e4), keep);
     return p;
   }
 
@@ -145,6 +145,9 @@
       },
     };
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'seen',

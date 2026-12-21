@@ -48,11 +48,11 @@ export function generate(c, p, mode, seed, ahead = false) {
   if (!worker && ahead) return null;
   const { promise, resolve } = Promise.withResolvers();
   // '만드는 중'이 먼저 그려지도록 잠깐 미룬 뒤 만든다
-  const real = PZ.seedOf(p.id, mode, seed);
-  const local = () => setTimeout(() => resolve(p.generate(mode, PZ.rng(real))), 30);
+  const st = PZ.stage(p.id, mode, seed);
+  const local = () => setTimeout(() => resolve(PZ.build(p, mode, st)), 30);
   if (!worker) { local(); return promise; }
   pending = { key, job: ++jobs, resolve, local, promise, ahead };
-  worker.postMessage({ job: jobs, id: p.id, mode, seed: real, scripts: ['common.js', ...scriptsOf(c)].map(urlOf) });
+  worker.postMessage({ job: jobs, id: p.id, mode, stage: st, scripts: ['common.js', ...scriptsOf(c)].map(urlOf) });
   return promise;
 }
 

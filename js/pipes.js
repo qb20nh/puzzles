@@ -129,7 +129,7 @@
       for (let t = 0; t < 8; t++) {
         const full = m.map((x) => x || rotN(shapes[PZ.randInt(r, shapes.length)], PZ.randInt(r, 4)));
         const q = { n, src, houses, tiles: PZ.range(n).map((i) => full.slice(i * n, i * n + n)) };
-        if (solveCount(q, 2) !== 1) continue;
+        if (!isUnique(q, 2)) continue;
         // 칸마다 무작위로 돌려 섞는다 (이미 맞는 칸이 너무 많지 않게)
         q.tiles = q.tiles.map((row) => row.map((x) => rotN(x, 1 + PZ.randInt(r, 3))));
         return q;
@@ -262,6 +262,9 @@
       },
     };
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'pipes',

@@ -136,7 +136,7 @@
         val[e] = k;
       }
       if (!valid || g.edges.some((e, i) => val[i] > 0 && g.cross[i].some((j) => val[j] > 0))) continue;
-      if (solveCount(q, 2, 3e5) === 1) return q;
+      if (isUnique(q, 2, 3e5)) return q;
     }
   }
 
@@ -302,6 +302,9 @@
       },
     };
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'hashi',

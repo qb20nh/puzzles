@@ -7,48 +7,15 @@
 
   const holds = (op, a, b) => !op || !a || !b || (op === '<' ? a < b : a > b);
 
-  function solveCount(p, limit = 2, budget = 2e6) {
-    const n = p.n, N = n * n, g = new Int32Array(N);
-    const rowU = new Int32Array(n), colU = new Int32Array(n);
-    // 칸마다 미리: 넣을 수 있는 수(비트). 주어진 수, 오른쪽·아래가 주어진 수일 때의 부등호, < 왼쪽은 n이 아니고 > 왼쪽은 1이 아님.
-    // 왼쪽·위 칸과의 부등호(1: 앞 칸이 작다, 2: 앞 칸이 크다)는 채운 값으로 그때그때 본다
-    const allow = new Int32Array(N), lop = new Int8Array(N), uop = new Int8Array(N), code = (op) => (op === '<' ? 1 : op === '>' ? 2 : 0);
-    for (let r = 0; r < n; r++)
-      for (let c = 0; c < n; c++) {
-        const k = r * n + c, giv = p.givens[r][c];
-        for (let v = giv || 1; v <= (giv || n); v++) {
-          if (c < n - 1 && !holds(p.h[r][c], v, p.givens[r][c + 1])) continue;
-          if (r < n - 1 && !holds(p.v[r][c], v, p.givens[r + 1][c])) continue;
-          if (c < n - 1 && p.h[r][c] === '<' && v === n) continue;
-          if (c < n - 1 && p.h[r][c] === '>' && v === 1) continue;
-          if (r < n - 1 && p.v[r][c] === '<' && v === n) continue;
-          if (r < n - 1 && p.v[r][c] === '>' && v === 1) continue;
-          allow[k] |= 1 << v;
-        }
-        if (c > 0) lop[k] = code(p.h[r][c - 1]);
-        if (r > 0) uop[k] = code(p.v[r - 1][c]);
-      }
-    let count = 0, nodes = 0;
-    const rec = (k) => {
-      if (++nodes > budget) return true;
-      if (k === N) { count++; return count >= limit; }
-      const r = (k / n) | 0, c = k - r * n;
-      const m = allow[k] & ~rowU[r] & ~colU[c], lo = lop[k], uo = uop[k], L = lo ? g[k - 1] : 0, U = uo ? g[k - n] : 0;
-      for (let v = 1; v <= n; v++) {
-        const bit = 1 << v;
-        if (!(m & bit)) continue;
-        if (lo === 1 ? L >= v : lo === 2 && L <= v) continue;
-        if (uo === 1 ? U >= v : uo === 2 && U <= v) continue;
-        g[k] = v; rowU[r] |= bit; colU[c] |= bit;
-        const stop = rec(k + 1);
-        g[k] = 0; rowU[r] &= ~bit; colU[c] &= ~bit;
-        if (stop) return true;
-      }
-      return false;
-    };
-    rec(0);
-    return nodes > budget ? -1 : count;
-  }
+  // 줄마다 부등호에 맞는 순열만 들고 좁혀 가며 센다 (PZ.latinCount)
+  const solveCount = (p, limit = 2, budget = 2e6) => PZ.latinCount(p.n, (row, i, pm) => {
+    for (let t = 0; t + 1 < p.n; t++) {
+      const op = row ? p.h[i][t] : p.v[t][i];
+      if (op && (op === '<' ? pm[t] > pm[t + 1] : pm[t] < pm[t + 1])) return false;
+    }
+    return true;
+  }, (row, i) => PZ.range(p.n - 1).map((t) => (row ? p.h[i][t] : p.v[t][i]) || '.').join(''), p.givens, limit, budget);
+
 
   // keep: 남길 단서(수·부등호) 비율, giv: 지우지 않고 남겨 둘 수 칸 비율. 단계마다 풀이 시간이 2~3배가 되게 맞춘 값
   const DIFF = { easy: { n: 4, keep: 0.2, giv: 0 }, normal: { n: 5, keep: 0, giv: 0.12 }, hard: { n: 6, keep: 0, giv: 0.06 } };
@@ -72,7 +39,7 @@
     PZ.removeClues(items, {
       get: (it) => { const [g, i, j] = cellOf(it); return g[i][j]; },
       set: (it, v) => { const [g, i, j] = cellOf(it); g[i][j] = v; },
-      unique: () => solveCount(p, 2, 2e5) === 1,
+      unique: () => isUnique(p, 2, 2e5),
       limit: Math.floor(items.length * (1 - keep)),
     });
     return p;
@@ -130,6 +97,9 @@
       return { done: ev.done, errors: ev.errors, empty: n * n - ev.filled };
     });
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'futoshiki',

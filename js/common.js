@@ -14,16 +14,40 @@
 
   // 스테이지 번호(1~BOARDS) → 생성기 씨앗. js/seeds.js의 표(tests/seeds.js가 고른 씨앗, 쉬운 것부터)가 있으면 그것을, 없으면 번호를 그대로 쓴다
   PZ.BOARDS = 999;
-  const seedLists = {};
+  // 표의 글자열 → 수 BOARDS개. 64진 글자를 6비트씩 이어 붙인 비트열을 수마다 같은 비트 수로 나눈다
+  // (비트 수 = 글자 수×6 ÷ BOARDS 내림: 씨앗은 보통 12비트 = 두 글자, 맞는 판이 드문 단계만 더 넓다)
+  const lists = {};
+  PZ.unpack = (t) => {
+    if (!lists[t]) {
+      const B = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_', b = Math.floor((t.length * 6) / PZ.BOARDS), out = [];
+      let acc = 0, have = 0, i = 0;
+      for (let k = 0; k < PZ.BOARDS; k++) {
+        while (have < b) { acc = acc * 64 + B.indexOf(t[i++]); have += 6; }
+        have -= b;
+        const d = 2 ** have, v = Math.floor(acc / d);
+        acc -= v * d;
+        out.push(v);
+      }
+      lists[t] = out;
+    }
+    return lists[t];
+  };
   PZ.seedOf = (id, mode, n) => {
     const t = PZ.SEEDS && PZ.SEEDS[id] && PZ.SEEDS[id][mode];
-    if (!t) return n;
-    const key = id + '/' + mode;
-    // 씨앗 하나가 64진 두 글자
-    const v = (ch) => '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_'.indexOf(ch);
-    if (!seedLists[key]) seedLists[key] = Array.from({ length: t.length / 2 }, (_, i) => v(t[2 * i]) * 64 + v(t[2 * i + 1]));
-    const list = seedLists[key];
-    return list[(n - 1) % list.length];
+    return t ? PZ.unpack(t)[(n - 1) % PZ.BOARDS] : n;
+  };
+  // 판마다 표에 적어 둔 작은 값(씨앗과 같은 비트열): 만드는 데 오래 걸리는 값 하나를 미리 재어 둔 것 (블록 밀기 어려움의 가장 적은 수 등).
+  // 퍼즐의 hint(문제)가 그 값을 주고, 생성기는 어림으로 만들 때(PZ.guess) PZ.hint를 그대로 쓴다
+  PZ.hintOf = (id, mode, n) => {
+    const t = PZ.HINTS && PZ.HINTS[id] && PZ.HINTS[id][mode];
+    return t ? PZ.unpack(t)[(n - 1) % PZ.BOARDS] : undefined;
+  };
+  // 스테이지를 만들 재료: 씨앗, 표의 값, 표에서 온 것인지 (표의 씨앗만 어림으로 만든다)
+  PZ.stage = (id, mode, n) => ({ seed: PZ.seedOf(id, mode, n), hint: PZ.hintOf(id, mode, n), table: !!(PZ.SEEDS && PZ.SEEDS[id] && PZ.SEEDS[id][mode]) });
+  // 앱이 스테이지를 만든다: 표의 씨앗이면 어림(PZ.guess)과 표의 값(PZ.hint)을 켜고
+  PZ.build = (p, mode, st) => {
+    PZ.guess = st.table; PZ.hint = st.table ? st.hint : undefined;
+    try { return p.generate(mode, PZ.rng(st.seed)); } finally { PZ.guess = false; PZ.hint = undefined; }
   };
   PZ.rng = (seed) => {
     let a = seed >>> 0;
@@ -104,6 +128,82 @@
   };
 
   // 무작위 라틴 방진 (각 행·열에 1..n 한 번씩)
+  // ---------- 라틴 방진 꼴 퍼즐의 답 수 세기 (빌딩 세우기·부등호) ----------
+  // 줄(가로 n개, 세로 n개)마다 1..n의 순열 가운데 단서에 맞는 것만 들고, 칸마다 남은 순열이 놓는 수로 후보를 좁히기를
+  // 더 바뀌지 않을 때까지 되풀이한다. 그래도 남으면 순열이 가장 적게 남은 줄을 하나씩 정해 본다.
+  // fits(가로인지, 줄 번호, 순열): 그 줄의 단서에 맞는지 (가로는 왼쪽부터, 세로는 위부터)
+  // keyOf(가로인지, 줄 번호): 그 줄 단서를 나타내는 글자. 같은 단서의 줄은 맞는 순열 목록을 한 번만 구해 둔다
+  // givens[r][c]: 주어진 수 (0이면 없음). 마디 = 정해 보기 수. budget을 넘으면 -1
+  const permsOf = (n) => {
+    const out = [], a = PZ.range(n, 1);
+    const rec = (k) => {
+      if (k === n) { out.push(...a); return; }
+      for (let i = k; i < n; i++) { [a[k], a[i]] = [a[i], a[k]]; rec(k + 1); [a[k], a[i]] = [a[i], a[k]]; }
+    };
+    rec(0);
+    return Uint8Array.from(out);
+  };
+  const permCache = {}, lineCache = new Map();
+  PZ.latinCount = (n, fits, keyOf, givens, limit = 2, budget = 2e6) => {
+    const P = (permCache[n] ||= permsOf(n)), F = P.length / n, N = n * n;
+    const cells = [];
+    for (let i = 0; i < n; i++) cells.push(PZ.range(n).map((t) => i * n + t));
+    for (let i = 0; i < n; i++) cells.push(PZ.range(n).map((t) => t * n + i));
+    const dom0 = new Int32Array(N).fill(((1 << n) - 1) << 1);
+    if (givens) for (let k = 0; k < N; k++) { const v = givens[(k / n) | 0][k % n]; if (v) dom0[k] = 1 << v; }
+    const alive0 = cells.map((cs, L) => {
+      const key = n + '|' + keyOf(L < n, L % n);
+      let list = lineCache.get(key);
+      if (!list) {
+        const fit = [];
+        for (let f = 0; f < F; f++) if (fits(L < n, L % n, P.subarray(f * n, f * n + n))) fit.push(f);
+        lineCache.set(key, (list = fit));
+      }
+      const keep = [];
+      for (const f of list) {
+        let t = 0;
+        while (t < n && dom0[cs[t]] & (1 << P[f * n + t])) t++;
+        if (t === n) keep.push(f);
+      }
+      return keep;
+    });
+    let count = 0, nodes = 0;
+    const uni = new Int32Array(n);
+    const solve = (dom, alive) => {
+      if (++nodes > budget) return true;
+      for (let changed = true; changed;) {
+        changed = false;
+        for (let L = 0; L < 2 * n; L++) {
+          const cs = cells[L], a = alive[L], keep = [];
+          uni.fill(0);
+          for (let i = 0; i < a.length; i++) {
+            const o = a[i] * n;
+            let t = 0;
+            while (t < n && dom[cs[t]] & (1 << P[o + t])) t++;
+            if (t < n) continue;
+            keep.push(a[i]);
+            for (t = 0; t < n; t++) uni[t] |= 1 << P[o + t];
+          }
+          if (!keep.length) return false;
+          if (keep.length !== a.length) alive[L] = keep;
+          for (let t = 0; t < n; t++) { const d = dom[cs[t]] & uni[t]; if (d !== dom[cs[t]]) { dom[cs[t]] = d; changed = true; } }
+        }
+      }
+      let best = -1;
+      for (let L = 0; L < 2 * n; L++) if (alive[L].length > 1 && (best < 0 || alive[L].length < alive[best].length)) best = L;
+      if (best < 0) { count++; return count >= limit; }
+      const cs = cells[best];
+      for (const f of alive[best]) {
+        const d2 = dom.slice(), a2 = alive.slice();
+        for (let t = 0; t < n; t++) d2[cs[t]] = 1 << P[f * n + t];
+        a2[best] = [f];
+        if (solve(d2, a2)) return true;
+      }
+      return false;
+    };
+    solve(dom0, alive0);
+    return nodes > budget ? -1 : count;
+  };
   PZ.latin = (n, r) => {
     const g = PZ.grid(n, n, 0);
     const rec = (k) => {
@@ -160,6 +260,33 @@
 
   // 풀이기가 마지막으로 쓴 마디 수 (풀이기마다 끝에 적는다). 판을 고를 때 난이도 눈금으로 쓴다
   PZ.solverNodes = 0;
+  // ---------- 생성기의 답 수 세기: 미리 확인한 씨앗은 어림으로 ----------
+  // 생성기는 답 수를 PZ.counter(solveCount)로 센다. 보통은 끝까지 센다.
+  // PZ.guess를 켜면(앱이 js/seeds.js 표의 씨앗으로 만들 때) 마디를 PZ.GUESS개까지만 보고, 그 안에 끝나지 않으면 "답 하나"로 어림한다.
+  // 판을 만드는 데 드는 시간은 대부분 답이 하나뿐임을 끝까지 확인하는 데 들기 때문이다.
+  // PZ.record를 켜면(tests/seeds.js가 씨앗을 잴 때) 두 방식을 모두 돌려 하나라도 다르면 PZ.misses를 늘리고, 끝까지 센 값을 쓴다.
+  // 표에는 어긋남이 한 번도 없던 씨앗만 고르므로, 앱이 어림으로 만든 판은 끝까지 세어 만든 판과 똑같다 (답이 하나뿐)
+  PZ.guess = false;
+  PZ.hint = undefined;
+  PZ.record = false;
+  PZ.misses = 0;
+  PZ.GUESS = 1e4;
+  const blank = (x) => (Array.isArray(x) ? [] : x && typeof x === 'object' ? {} : x);
+  // guess: 이 퍼즐의 어림 마디 수, fallback: 마디가 모자라 못 끝냈을 때 어림하는 답 수, view: 어긋났는지 볼 때 쓰는 값
+  PZ.counter = (solve, { guess = PZ.GUESS, fallback = 1, view = (c) => c } = {}) => (p, limit, budget, ...out) => {
+    const small = budget === undefined ? guess : Math.min(budget, guess);
+    if (PZ.guess) { const c = solve(p, limit, small, ...out); return c < 0 ? fallback : c; }
+    if (!PZ.record) return solve(p, limit, budget, ...out);
+    const g = solve(p, limit, small, ...out.map(blank));
+    const c = solve(p, limit, budget, ...out);
+    if (view(g < 0 ? fallback : g) !== view(c)) PZ.misses++;
+    return c;
+  };
+  // 답이 하나뿐인지만 묻는 곳: 못 끝냈을 때 어림하는 답(fallback)은 퍼즐마다 맞는 쪽으로 (단서 빼기는 대개 '아니다')
+  PZ.uniq = (solve, { guess, fallback = true } = {}) => {
+    const f = PZ.counter(solve, { guess, fallback: fallback ? 1 : 2, view: (c) => c === 1 });
+    return (p, limit, budget) => f(p, limit, budget) === 1;
+  };
   PZ.nodesOf = (solveCount, p, budget = 2e5) => (solveCount(p, 2, budget) < 0 ? budget : PZ.solverNodes);
 
   // 난이도 띠에 맞는 판 고르기 (생성기용): make()가 만든 판을 score(판)로 재어 [lo, hi] 안이면 바로 쓰고,

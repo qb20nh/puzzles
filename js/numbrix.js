@@ -137,7 +137,7 @@
     const givens = PZ.grid(n, n, 0);
     path.forEach((c, i) => (givens[(c / n) | 0][c % n] = i + 1));
     const p = { n, givens };
-    PZ.removeGridClues(r, givens, () => solveCount(p, 2, 1.5e5) === 1, keep);
+    PZ.removeGridClues(r, givens, () => isUnique(p, 2, 1.5e5), keep);
     return p;
   }
 
@@ -200,6 +200,9 @@
       return { done: ev.done, errors: ev.errors, empty: n * n - ev.filled };
     });
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'numbrix',

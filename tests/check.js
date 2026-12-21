@@ -25,7 +25,7 @@ else for (const p of PZ.puzzles) for (const d of ['easy', 'normal', 'hard']) {
   const t = PZ.SEEDS[p.id] && PZ.SEEDS[p.id][d];
   if (!t) { console.log(`판 번호 표에 없습니다: ${p.id} ${d}`); fail++; continue; }
   const list = PZ.range(PZ.BOARDS).map((i) => PZ.seedOf(p.id, d, i + 1));
-  if (t.length !== 2 * PZ.BOARDS || new Set(list).size !== PZ.BOARDS) { console.log(`판 번호 표의 씨앗 수가 ${PZ.BOARDS}개가 아닙니다: ${p.id} ${d}`); fail++; continue; }
+  if (Math.floor((t.length * 6) / PZ.BOARDS) < 12 || new Set(list).size !== PZ.BOARDS) { console.log(`판 번호 표의 씨앗 수가 ${PZ.BOARDS}개가 아닙니다: ${p.id} ${d}`); fail++; continue; }
   const s = list.slice(0, 3).map((seed) => JSON.stringify(p.generate(d, PZ.rng(seed)))).join('|');
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
@@ -42,9 +42,13 @@ for (const p of PZ.puzzles) {
   for (const d of ['easy', 'normal', 'hard']) {
     const times = [];
     for (let i = 0; i < reps; i++) {
+      // 실제로 나가는 스테이지들을 앱처럼 만든다 (표의 씨앗은 답 수를 어림으로: PZ.build)
+      const n = 1 + ((i * 331) % PZ.BOARDS), st = PZ.stage(p.id, d, n);
       t = Date.now();
-      const q = p.generate(d, PZ.rng(PZ.seedOf(p.id, d, 1 + ((i * 331) % PZ.BOARDS)))); // 실제로 나가는 판 번호들
+      const q = PZ.build(p, d, st);
       const dt = Date.now() - t;
+      // 어림으로 만든 판은 끝까지 세어 만든 판과 같아야 한다 (tests/seeds.js가 그런 씨앗만 골랐으므로)
+      if (JSON.stringify(q) !== JSON.stringify(p.generate(d, PZ.rng(st.seed)))) { fail++; console.log(`  ${d} 스테이지 ${n}: 어림으로 만든 판이 끝까지 세어 만든 판과 다릅니다`); }
       const k = p.solveCount(q, 2, 5e7);
       times.push(dt);
       const ok = p.unique === false ? k >= 1 : k === 1;

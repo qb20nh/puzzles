@@ -20,72 +20,12 @@
   };
   const SIDES = ['top', 'bottom', 'left', 'right'];
 
-  // 부분 줄 검사: 앞에서부터 채운 칸까지 보이는 수가 단서를 넘지 않는지, 가장 높은 빌딩이 나왔으면 정확히 맞는지
-  const prefixOk = (vals, clue, n) => {
-    if (!clue) return true;
-    let m = 0, k = 0;
-    for (const v of vals) {
-      if (!v) break;
-      if (v > m) { m = v; k++; }
-      if (k > clue) return false;
-      if (m === n) return k === clue;
-    }
-    return true;
-  };
-
-  function solveCount(p, limit = 2, budget = 2e6) {
-    const n = p.n;
-    const g = PZ.grid(n, n, 0);
-    const giv = p.givens || PZ.grid(n, n, 0);
-    const rowU = new Array(n).fill(0), colU = new Array(n).fill(0);
-    const cap = PZ.grid(n, n, n);
-    for (let i = 0; i < n; i++)
-      for (let t = 0; t < n; t++) {
-        const f = (cl, pos) => cl ? n - cl + 1 + pos : n;
-        cap[i][t] = Math.min(cap[i][t], f(p.left[i], t), f(p.right[i], n - 1 - t));
-        cap[t][i] = Math.min(cap[t][i], f(p.top[i], t), f(p.bottom[i], n - 1 - t));
-      }
-    let count = 0, nodes = 0;
-    // 칸을 줄 차례로 채우므로 줄마다 앞에서부터 본 가장 높은 빌딩과 보이는 수를 들고 다닌다 (prefixOk와 같은 판정).
-    // 앞에서 보이는 수는 늘기만 하므로 단서를 넘으면 틀리고, 가장 높은 빌딩(n)이 나오면 그 뒤로 바뀌지 않으므로 그때 단서와 같아야 한다
-    const rM = new Int32Array(n), rK = new Int32Array(n), cM = new Int32Array(n), cK = new Int32Array(n);
-    const back = (vals) => { let m = 0, k = 0; for (let t = n - 1; t >= 0; t--) if (vals[t] > m) { m = vals[t]; k++; } return k; };
-    const col = new Int32Array(n);
-    const rec = (k) => {
-      if (++nodes > budget) return true;
-      if (k === n * n) { count++; return count >= limit; }
-      const r = (k / n) | 0, c = k % n;
-      const lo = giv[r][c] || 1, hi = giv[r][c] || cap[r][c];
-      const L = p.left[r], T = p.top[c], m0 = rM[r], k0 = rK[r], m1 = cM[c], k1 = cK[c];
-      for (let v = lo; v <= hi; v++) {
-        const bit = 1 << v;
-        if (rowU[r] & bit || colU[c] & bit) continue;
-        const rm = v > m0 ? v : m0, rk = v > m0 ? k0 + 1 : k0, cm = v > m1 ? v : m1, ck = v > m1 ? k1 + 1 : k1;
-        if (L && (rk > L || (rm === n && rk !== L))) continue;
-        if (T && (ck > T || (cm === n && ck !== T))) continue;
-        g[r][c] = v;
-        let ok = true;
-        // 줄이 끝나면 반대쪽에서 본 수도 (왼쪽·위쪽은 위에서 이미 맞췄다)
-        if (c === n - 1 && p.right[r] && back(g[r]) !== p.right[r]) ok = false;
-        if (ok && r === n - 1 && p.bottom[c]) {
-          for (let t = 0; t < n; t++) col[t] = g[t][c];
-          if (back(col) !== p.bottom[c]) ok = false;
-        }
-        if (ok) {
-          rowU[r] |= bit; colU[c] |= bit;
-          rM[r] = rm; rK[r] = rk; cM[c] = cm; cK[c] = ck;
-          const stop = rec(k + 1);
-          rowU[r] &= ~bit; colU[c] &= ~bit;
-          rM[r] = m0; rK[r] = k0; cM[c] = m1; cK[c] = k1;
-          if (stop) { g[r][c] = 0; return true; }
-        }
-        g[r][c] = 0;
-      }
-      return false;
-    };
-    rec(0);
-    return nodes > budget ? -1 : count;
-  }
+  // 줄마다 단서에 맞는 순열만 들고 좁혀 가며 센다 (PZ.latinCount). 칸 하나씩 채우던 풀이기는 어려움에서 판 하나에 수십만 마디를 넘기기 일쑤였다
+  const solveCount = (p, limit = 2, budget = 2e6) => PZ.latinCount(p.n, (row, i, pm) => {
+    const front = row ? p.left[i] : p.top[i], back = row ? p.right[i] : p.bottom[i];
+    if (front && visible(pm) !== front) return false;
+    return !back || visible(pm.slice().reverse()) === back;
+  }, (row, i) => row ? p.left[i] + ',' + p.right[i] : p.top[i] + ',' + p.bottom[i], p.givens, limit, budget);
 
   // keep: 남길 바깥 숫자 비율, trim: 미리 넣은 수 가운데 없어도 되는 것을 다시 뺄지, extra: 그 뒤 거저 더 넣어 줄 수 (어려움이 너무 가파르지 않게)
   const DIFF = { easy: { n: 5, keep: 0.55, trim: false, extra: 0 }, normal: { n: 5, keep: 0, trim: true, extra: 0 }, hard: { n: 6, keep: 0, trim: true, extra: 1 } };
@@ -98,12 +38,12 @@
     // 바깥 숫자만으로 답이 하나로 정해지지 않으면 칸 몇 개에 수를 미리 넣는다
     p.givens = PZ.grid(n, n, 0);
     const cells = PZ.shuffle(r, PZ.range(n * n));
-    while (solveCount(p, 2, 3e5) !== 1) {
+    while (!isUnique(p, 2, 3e5)) {
       const c = cells.pop();
       p.givens[(c / n) | 0][c % n] = sol[(c / n) | 0][c % n];
     }
     // 무작위로 넣다 보면 필요 없는 수도 들어간다. 빼도 답이 하나면 뺀다 (어려운 단계일수록 힌트가 적게)
-    if (trim) PZ.removeGridClues(r, p.givens, () => solveCount(p, 2, 3e5) === 1);
+    if (trim) PZ.removeGridClues(r, p.givens, () => isUnique(p, 2, 3e5));
     const blank = PZ.shuffle(r, PZ.range(n * n).filter((c) => !p.givens[(c / n) | 0][c % n]));
     for (const c of blank.slice(0, extra)) p.givens[(c / n) | 0][c % n] = sol[(c / n) | 0][c % n];
     const items = [];
@@ -112,7 +52,7 @@
     PZ.removeClues(items, {
       get: ([s, i]) => p[s][i],
       set: ([s, i], v) => (p[s][i] = v),
-      unique: () => solveCount(p, 2, 3e5) === 1,
+      unique: () => isUnique(p, 2, 3e5),
       limit: Math.floor(items.length * (1 - keep)),
     });
     return p;
@@ -176,6 +116,9 @@
       return { done: ev.done, errors: ev.errors, empty: n * n - ev.filled };
     });
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'skyscraper',

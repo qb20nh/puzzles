@@ -85,11 +85,8 @@
 
   const DIFF = { easy: { n: 6, keep: 0.3 }, normal: { n: 8, keep: 0.15 }, hard: { n: 10, keep: 0 } };
 
-  // 같은 단계 안에서도 판마다 풀기 수고가 크게 달라, 풀이기 마디 수가 단계 띠 안인 판을 고른다 (사람 풀이 시간 흉내와 순위 상관 0.5~0.9)
-  const BAND = { easy: [0, 1e9], normal: [0, 140], hard: [150, 1e9] };
-  function generate(diff, r) {
-    return PZ.banded(10, () => make(diff, r), (p) => PZ.nodesOf(solveCount, p), BAND[diff]);
-  }
+  // 판을 여럿 만들어 단계 띠에 드는 것을 고르던 일은 씨앗을 고를 때(tests/seeds.js) 사람 풀이 시간 어림으로 한다. 여기서는 한 번만 만든다
+  const generate = (diff, r) => make(diff, r);
 
   function make(diff, r) {
     const { n, keep } = DIFF[diff];
@@ -97,7 +94,7 @@
     search({ n, givens: PZ.grid(n, n, 0) }, 1, 1e6, r, out);
     const givens = PZ.range(n).map((i) => out.slice(i * n, i * n + n));
     const p = { n, givens };
-    PZ.removeGridClues(r, givens, () => solveCount(p, 2, 2e4) === 1, keep);
+    PZ.removeGridClues(r, givens, () => isUnique(p, 2, 2e4), keep);
     return p;
   }
 
@@ -165,6 +162,9 @@
       },
     };
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'binairo',

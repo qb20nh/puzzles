@@ -37,22 +37,27 @@
     return k;
   }
 
-  // 한 수로 갈 수 있는 상태들을 visit(열쇠)로 넘긴다
+  // 한 수로 갈 수 있는 상태들을 visit(열쇠, 옮긴 블록의 원래 칸, 새 칸)으로 넘긴다.
+  // cells: 그 상태의 칸 기호를 이미 들고 있으면 넘긴다 (열쇠를 풀지 않아도 되게)
   function makeStepper(w, h) {
-    const N = w * h, arr = new Array(N), occ = new Int8Array(N), P = PZ.range(N).map((k) => 5 ** k);
-    return (key, visit) => {
-      decode(key, arr);
+    const N = w * h, own = new Array(N), occ = new Int8Array(N), P = PZ.range(N).map((k) => 5 ** k);
+    // 기호별 높이·너비, 방향별 dy·dx를 수 배열로 (배열을 풀어 쓰지 않아 빠르다)
+    const PH = [0, 2, 2, 1, 1], PW = [0, 2, 1, 2, 1], DY = PZ.DIRS.map((d) => d[0]), DX = PZ.DIRS.map((d) => d[1]);
+    return (key, visit, cells) => {
+      const arr = cells || decode(key, own);
       occ.fill(-1);
       for (let k = 0; k < N; k++) {
-        if (!arr[k]) continue;
-        const [ph, pw] = SIZE[TYPE[arr[k]]], r = (k / w) | 0, c = k % w;
+        const t = arr[k];
+        if (!t) continue;
+        const ph = PH[t], pw = PW[t], r = (k / w) | 0, c = k % w;
         for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) occ[(r + y) * w + c + x] = k;
       }
       for (let k = 0; k < N; k++) {
         const t = arr[k];
         if (!t) continue;
-        const [ph, pw] = SIZE[TYPE[t]], r = (k / w) | 0, c = k % w;
-        for (const [dy, dx] of PZ.DIRS) {
+        const ph = PH[t], pw = PW[t], r = (k / w) | 0, c = k % w;
+        for (let d = 0; d < 4; d++) {
+          const dy = DY[d], dx = DX[d];
           for (let s = 1; ; s++) {
             const nr = r + dy * s, nc = c + dx * s;
             if (nr < 0 || nc < 0 || nr + ph > h || nc + pw > w) break;
@@ -61,11 +66,36 @@
             if (!free) break;
             // 옮긴 블록 자리만 바뀌므로 열쇠도 그 두 자리만 고친다 (encode와 같은 값, 2^53 아래라 정확하다)
             const nk = nr * w + nc;
-            visit(key + t * (P[nk] - P[k]));
+            visit(key + t * (P[nk] - P[k]), k, nk);
           }
         }
       }
     };
+  }
+
+  // 상태 열쇠(2^53 아래 정수) → 번호. 열린 주소 해시라 수십만 상태에서 Map·Set보다 몇 배 빠르다
+  function keyTable() {
+    let bits = 16, cap = 1 << bits, keys = new Float64Array(cap), ids = new Int32Array(cap), size = 0; // ids: 번호+1 (0은 빈 자리)
+    const slot = (k) => {
+      let h = (k >>> 0) ^ Math.imul((k / 4294967296) | 0, 0x9e3779b1);
+      h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+      h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+      let i = (h ^ (h >>> 16)) >>> (32 - bits);
+      while (ids[i] && keys[i] !== k) i = (i + 1) & (cap - 1);
+      return i;
+    };
+    const get = (k) => ids[slot(k)] - 1;
+    const put = (k, id) => {
+      if (2 * (size + 1) > cap) {
+        const ok = keys, oi = ids;
+        bits++; cap *= 2; keys = new Float64Array(cap); ids = new Int32Array(cap);
+        for (let i = 0; i < ok.length; i++) if (oi[i]) { const j = slot(ok[i]); keys[j] = ok[i]; ids[j] = oi[i]; }
+      }
+      const i = slot(k);
+      if (!ids[i]) size++;
+      keys[i] = k; ids[i] = id + 1;
+    };
+    return { get, put };
   }
 
   const atGoal = (key, w, goal) => Math.floor(key / 5 ** (goal[0] * w + goal[1])) % 5 === 1;
@@ -148,42 +178,71 @@
     return null;
   }
 
-  // 어려움: 무작위 배치에서 갈 수 있는 모든 상태를 펼치고, 목표에서 거꾸로 잰 거리가 범위 안인 상태를 시작으로 고른다
   function generate(diff, r) {
     const w = 4, h = 5, goal = [3, 1];
     const [lo, hi] = RANGE[diff];
-    if (diff !== 'hard') {
-      for (let attempt = 0; attempt < 40; attempt++) {
-        const p = nearGoal(w, h, goal, SETS[diff][PZ.randInt(r, SETS[diff].length)], lo, hi, r);
-        if (p) return p;
+    if (diff === 'hard') {
+      // 어려움: 무작위 배치를 그대로 시작으로 삼고 가장 적은 수를 잰다 (앞에서부터 너비 우선).
+      // 범위에 드는 배치는 5%쯤이라 첫 배치가 맞는 씨앗만 표에 고른다(PZ.record에서 처음이 빗나가면 PZ.misses).
+      // 그런 씨앗이 4096개 안에는 모자라 이 단계는 씨앗을 세 글자(26만 개)에서 찾는다. 표 밖 번호는 맞을 때까지 다시 놓는다
+      for (let attempt = 0; ; attempt++) {
+        const set = SETS[diff][PZ.randInt(r, SETS[diff].length)], pieces = randomLayout(w, h, set, r);
+        // 표의 판이면 가장 적은 수를 표에서 받는다 (깊이 55~75까지 펼치는 데 0.1초 넘게 들어서)
+        const min = !pieces ? -1 : PZ.guess && PZ.hint !== undefined ? lo + PZ.hint : minMoves({ w, h, goal, pieces });
+        if (min >= lo && min <= hi) return { w, h, goal, pieces, min };
+        // 잴 때 첫 배치가 빗나가면 표에 못 쓰는 씨앗이므로 더 놓아 보지 않는다 (tests/seeds.js는 판을 버린다)
+        if (PZ.record) { PZ.misses++; return null; }
       }
     }
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const p = nearGoal(w, h, goal, SETS[diff][PZ.randInt(r, SETS[diff].length)], lo, hi, r);
+      if (p) return p;
+    }
+    // 그래도 없으면: 무작위 배치에서 갈 수 있는 모든 상태를 펼치고, 목표에서 거꾸로 잰 거리가 범위 안인 상태를 시작으로 고른다
     let best = null;
     for (let attempt = 0; attempt < 60; attempt++) {
       const set = SETS[diff][PZ.randInt(r, SETS[diff].length)];
       const pieces = randomLayout(w, h, set, r);
       if (!pieces) continue;
       const step = makeStepper(w, h);
-      const seen = new Set([keyOf(pieces, w, h)]), all = [...seen];
-      for (let i = 0; i < all.length && all.length < 3e5; i++) step(all[i], (n) => { if (!seen.has(n)) { seen.add(n); all.push(n); } });
-      if (all.length >= 3e5) continue; // 너무 넓으면 거리가 틀릴 수 있어 버린다
-      const goals = all.filter((k) => atGoal(k, w, goal));
-      if (!goals.length) continue;
-      // 목표 상태들에서 거꾸로 너비 우선 (움직임은 되돌릴 수 있으므로 같은 이웃 관계)
-      const dist = new Map(goals.map((k) => [k, 0]));
-      let frontier = goals;
-      while (frontier.length) {
-        const next = [];
-        for (const k of frontier) { const dk = dist.get(k) + 1; step(k, (n) => { if (!dist.has(n)) { dist.set(n, dk); next.push(n); } }); }
-        frontier = next;
+      // 상태마다 번호를 매겨 열쇠는 all[번호], 칸 기호는 pool[번호×20…], 거리는 dist[번호]로.
+      // 펼칠 때 이웃 번호를 adj에 적어 두어, 거꾸로 잴 때는 다시 펼치지 않는다
+      const N = w * h, LIM = 3e5, tab = keyTable(), all = [];
+      let pool = new Uint8Array(N * 4096), adj = new Int32Array(1 << 16), nAdj = 0;
+      const from = [0];
+      const start = keyOf(pieces, w, h);
+      tab.put(start, 0); all.push(start);
+      decode(start, pool.subarray(0, N));
+      let cur = 0;
+      const add = (n, k, nk) => {
+        let j = tab.get(n);
+        if (j < 0) {
+          j = all.length;
+          tab.put(n, j); all.push(n);
+          if ((j + 1) * N > pool.length) { const p2 = new Uint8Array(pool.length * 2); p2.set(pool); pool = p2; }
+          pool.copyWithin(j * N, cur * N, cur * N + N);
+          pool[j * N + nk] = pool[j * N + k]; pool[j * N + k] = 0;
+        }
+        if (nAdj === adj.length) { const a2 = new Int32Array(adj.length * 2); a2.set(adj); adj = a2; }
+        adj[nAdj++] = j;
+      };
+      for (; cur < all.length && all.length < LIM; cur++) { step(all[cur], add, pool.subarray(cur * N, cur * N + N)); from.push(nAdj); }
+      if (all.length >= LIM) continue; // 너무 넓으면 거리가 틀릴 수 있어 버린다
+      // 목표 상태들에서 거꾸로 너비 우선 (움직임은 되돌릴 수 있으므로 같은 이웃 관계). order: 거리를 매긴 차례
+      const dist = new Int32Array(all.length).fill(-1), order = [];
+      for (let i = 0; i < all.length; i++) if (atGoal(all[i], w, goal)) { dist[i] = 0; order.push(i); }
+      if (!order.length) continue;
+      for (let q = 0; q < order.length; q++) {
+        const i = order[q], dk = dist[i] + 1;
+        for (let e = from[i]; e < from[i + 1]; e++) { const j = adj[e]; if (dist[j] < 0) { dist[j] = dk; order.push(j); } }
       }
-      const cands = [...dist].filter(([, d]) => d >= lo && d <= hi);
+      const cands = order.filter((i) => dist[i] >= lo && dist[i] <= hi);
       if (cands.length) {
         const pick = cands[PZ.randInt(r, cands.length)];
-        return { w, h, goal, pieces: piecesOf(pick[0], w, h), min: pick[1] };
+        return { w, h, goal, pieces: piecesOf(all[pick], w, h), min: dist[pick] };
       }
-      const far = [...dist].reduce((a, b) => (b[1] > a[1] ? b : a));
-      if (!best || far[1] > best[1]) best = far;
+      const far = order.reduce((a, b) => (dist[b] > dist[a] ? b : a));
+      if (!best || dist[far] > best[1]) best = [all[far], dist[far]];
     }
     // 범위에 맞는 것을 못 찾으면 찾은 것 가운데 가장 먼 것
     return { w, h, goal, pieces: piecesOf(best[0], w, h), min: best[1] };
@@ -372,5 +431,6 @@
     diffs: { easy: '4×5 · 8~16수', normal: '4×5 · 22~40수', hard: '4×5 · 55~75수' },
     unique: false,
     generate, solveCount, evaluate, mount,
+    hint: (q, mode) => (mode === 'hard' ? q.min - RANGE.hard[0] : undefined),
   });
 })();

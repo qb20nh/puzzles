@@ -129,7 +129,7 @@
       for (let t = 0; t < 30; t++) {
         const clues = rects.map(([y, x, rh, rw]) => [y + PZ.randInt(r, rh), x + PZ.randInt(r, rw), rh * rw]);
         const q = { h, w, clues, blocks };
-        if (solveCount(q, 2, 2e5) === 1) return q;
+        if (isUnique(q, 2, 2e5)) return q;
       }
     }
   }
@@ -274,6 +274,9 @@
     };
   }
 
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'shikaku',

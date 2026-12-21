@@ -157,12 +157,12 @@
         clues[(c / n) | 0][c % n] = KEYS[m].split(',').map(Number);
       }
       const p = { n, clues };
-      if (solveCount(p, 2, 3e4) !== 1) continue;
+      if (!isUnique(p, 2, 3e4)) continue;
       const spots = PZ.range(N).filter((c) => !sh[c]);
       PZ.removeClues(PZ.shuffle(r, spots), {
         get: (k) => clues[(k / n) | 0][k % n],
         set: (k, v) => (clues[(k / n) | 0][k % n] = v || null),
-        unique: () => solveCount(p, 2, 3e4) === 1,
+        unique: () => isUnique(p, 2, 3e4),
         limit: spots.length - Math.ceil(spots.length * keep),
       });
       return p;
@@ -241,6 +241,9 @@
       },
     };
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const isUnique = PZ.uniq((...a) => solveCount(...a));
 
   PZ.register({
     id: 'tapa',

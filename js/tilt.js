@@ -28,19 +28,50 @@
     return out;
   }
   const keyOf = (pos, N) => pos.reduce((v, x) => v * N + x, 0);
+  // 너비 우선 탐색용 빠른 tilt: 칸마다 방향별 옆 칸을 미리 구하고, 칸 점유는 판 하나를 돌려 쓴다 (결과는 tilt와 같다)
+  function tilter(n, walls) {
+    const N = n * n, next = new Int16Array(N * 4).fill(-1), occ = new Uint8Array(N);
+    for (let c = 0; c < N; c++)
+      for (let d = 0; d < 4; d++) {
+        const [dy, dx] = PZ.DIRS[d], nr = ((c / n) | 0) + dy, nc = (c % n) + dx;
+        if (nr >= 0 && nr < n && nc >= 0 && nc < n && !walls[nr][nc]) next[c * 4 + d] = nr * n + nc;
+      }
+    const proj = new Int32Array(8), order = new Int32Array(8);
+    return (pos, d) => {
+      const [dy, dx] = PZ.DIRS[d], k = pos.length, out = pos.slice();
+      // 기울이는 쪽에 가까운 블록부터 (tilt의 정렬과 같은 순서: 가까운 순, 같으면 번호 순)
+      for (let i = 0; i < k; i++) {
+        proj[i] = ((pos[i] / n) | 0) * dy + (pos[i] % n) * dx;
+        let j = i;
+        while (j > 0 && proj[order[j - 1]] < proj[i]) { order[j] = order[j - 1]; j--; }
+        order[j] = i;
+        occ[pos[i]] = 1;
+      }
+      for (let t = 0; t < k; t++) {
+        const i = order[t];
+        let c = out[i];
+        occ[c] = 0;
+        for (let m = next[c * 4 + d]; m >= 0 && !occ[m]; m = next[m * 4 + d]) c = m;
+        out[i] = c;
+        occ[c] = 1;
+      }
+      for (let i = 0; i < k; i++) occ[out[i]] = 0;
+      return out;
+    };
+  }
 
   // 시작에서 목표 배치까지 최소 수 (못 가면 -1)
   function minMoves(p) {
     const { n, walls } = p, N = n * n;
     const start = p.blocks.map(([r, c]) => r * n + c), goal = keyOf(p.targets.map(([r, c]) => r * n + c), N);
-    const seen = new Set([keyOf(start, N)]);
+    const seen = new Set([keyOf(start, N)]), step = tilter(n, walls);
     let frontier = [start];
     for (let depth = 0; frontier.length; depth++) {
       const next = [];
       for (const pos of frontier) {
         if (keyOf(pos, N) === goal) return depth;
         for (let d = 0; d < 4; d++) {
-          const q = tilt(pos, d, n, walls), k = keyOf(q, N);
+          const q = step(pos, d), k = keyOf(q, N);
           if (!seen.has(k)) { seen.add(k); next.push(q); }
         }
       }
@@ -65,35 +96,36 @@
       const open = PZ.range(N).filter((c) => !walls[(c / n) | 0][c % n]);
       const start = PZ.shuffle(r, open).slice(0, k);
       // 너비 우선으로 배치마다 깊이
-      const depth = new Map([[keyOf(start, N), 0]]);
-      const states = [start];
+      const depth = new Map([[keyOf(start, N), 0]]), step = tilter(n, walls);
+      const states = [start], deps = [0]; // deps[i]: states[i]의 깊이
       let frontier = [start];
       for (let dep = 1; frontier.length; dep++) {
         const next = [];
         for (const pos of frontier)
           for (let d = 0; d < 4; d++) {
-            const q = tilt(pos, d, n, walls), key = keyOf(q, N);
-            if (!depth.has(key)) { depth.set(key, dep); next.push(q); states.push(q); }
+            const q = step(pos, d), key = keyOf(q, N);
+            if (!depth.has(key)) { depth.set(key, dep); next.push(q); states.push(q); deps.push(dep); }
           }
         frontier = next;
       }
       // 목표 배치: 모든 블록이 처음 자리와 다르고 깊이가 범위 안
-      const cands = states.filter((q) => {
-        const dep = depth.get(keyOf(q, N));
-        return dep >= lo && dep <= hi && q.every((x, i) => x !== start[i]);
-      });
-      const pack = (goal) => ({
+      const moved = (i) => states[i].every((x, j) => x !== start[j]);
+      const cands = [];
+      for (let i = 0; i < states.length; i++) if (deps[i] >= lo && deps[i] <= hi && moved(i)) cands.push(i);
+      const pack = (i) => ({
         n, walls,
         blocks: start.map((c) => [(c / n) | 0, c % n]),
-        targets: goal.map((c) => [(c / n) | 0, c % n]),
-        min: depth.get(keyOf(goal, N)),
+        targets: states[i].map((c) => [(c / n) | 0, c % n]),
+        min: deps[i],
       });
       if (cands.length) {
-        const goal = diff === 'hard' ? cands.reduce((a, b) => (depth.get(keyOf(b, N)) > depth.get(keyOf(a, N)) ? b : a)) : cands[PZ.randInt(r, cands.length)];
+        // 어려움은 가장 깊은 것 (같으면 먼저 찾은 것)
+        const goal = diff === 'hard' ? cands.reduce((a, b) => (deps[b] > deps[a] ? b : a)) : cands[PZ.randInt(r, cands.length)];
         return pack(goal);
       }
-      const deepest = states.filter((q) => q.every((x, i) => x !== start[i])).reduce((a, b) => (!a || depth.get(keyOf(b, N)) > depth.get(keyOf(a, N)) ? b : a), null);
-      if (deepest && (!best || depth.get(keyOf(deepest, N)) > best.min)) best = pack(deepest);
+      let deepest = -1;
+      for (let i = 0; i < states.length; i++) if (moved(i) && (deepest < 0 || deps[i] > deps[deepest])) deepest = i;
+      if (deepest >= 0 && (!best || deps[deepest] > best.min)) best = pack(deepest);
     }
     return best;
   }

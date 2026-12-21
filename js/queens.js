@@ -104,7 +104,7 @@
       const q = { n, region };
       for (let it = 0; it < 300; it++) {
         const sols = [];
-        const cnt = solveCount(q, 2, 2e6, sols);
+        const cnt = countSols(q, 2, 2e6, sols);
         if (cnt === 1) return q;
         if (cnt < 0) break;
         const alt = sols.find((s) => s.some((c, i) => c !== cols[i]));
@@ -216,6 +216,9 @@
       },
     };
   }
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const countSols = PZ.counter((...a) => solveCount(...a));
 
   PZ.register({
     id: 'queens',

@@ -123,31 +123,16 @@
   }
 
   const DIFF = {
-    // pick: 판을 몇 개 만들어 그중 가장 어려운 것(음수면 가장 쉬운 것)을 낸다
     easy: { h: 6, w: 6, minLen: 3, maxLen: 12 },
-    normal: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 3 },
+    normal: { h: 7, w: 7, minLen: 4, maxLen: 16 },
     // 어려움은 판을 키우지 않고 선을 길게 한다: 숫자 쌍이 많다고 어렵지 않고, 선이 길고 돌아갈수록 어렵다.
     // (8×8에서 선을 길게 하면 답이 하나인 판을 찾는 데 몇 초씩 걸린다)
-    hard: { h: 7, w: 7, minLen: 4, maxLen: 16, pick: 7 }, // 보통과 같은 판을 일곱 개 만들어 가장 어려운 것 (여덟이면 느린 기기에서 2초를 넘겼다)
+    // 보통과 같은 크기: 어려운 판은 씨앗을 고를 때(tests/seeds.js) 어림 풀이 시간으로 가른다
+    hard: { h: 7, w: 7, minLen: 4, maxLen: 16 },
   };
 
-  // 어려운 정도: 선 하나의 평균 길이 + 선이 두 끝 사이 지름길보다 돌아가는 정도(돌아간 칸 비율 × 10)
-  const grade = (p) => {
-    const cells = p.h * p.w;
-    const direct = p.pairs.reduce((s, [a, b, c, d]) => s + Math.abs(a - c) + Math.abs(b - d) + 1, 0);
-    return cells / p.pairs.length + (10 * (cells - direct)) / cells;
-  };
-  // 해밀턴 경로를 여러 토막으로 잘라 쌍을 만들고, 답이 하나인 것을 고른다
-  function generate(diff, r) {
-    const pick = DIFF[diff].pick;
-    if (!pick) return make(diff, r);
-    let best = null, bestScore = 0;
-    for (let i = 0; i < Math.abs(pick); i++) {
-      const p = make(diff, r), s = grade(p) * Math.sign(pick);
-      if (!best || s > bestScore) { best = p; bestScore = s; }
-    }
-    return best;
-  }
+  // 해밀턴 경로를 여러 토막으로 잘라 쌍을 만들고, 답이 하나인 것을 낸다
+  const generate = (diff, r) => make(diff, r);
 
   function make(diff, r) {
     const { h, w, minLen, maxLen } = DIFF[diff];
@@ -174,7 +159,7 @@
       for (let split = 0; split < 8; split++) {
         const q = { h, w, pairs: PZ.shuffle(r, toPairs()) };
         const stat = {};
-        const cnt = solveCount(q, 2, 6e4, stat);
+        const cnt = countSols(q, 2, 6e4, stat);
         if (cnt === 1) return q;
         if (cnt < 0) break;
         let k;
@@ -338,6 +323,9 @@
     };
   }
 
+
+  // 생성기의 답 수 세기 (미리 확인한 씨앗은 어림으로: PZ.counter)
+  const countSols = PZ.counter((...a) => solveCount(...a));
 
   PZ.register({
     id: 'numberlink',

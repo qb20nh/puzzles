@@ -25,6 +25,17 @@ export function writeSave(k, save) {
   } catch (e) { /* 저장 못 해도 푸는 데는 지장 없다 */ }
 }
 
+// 판 번호를 1~999(미리 골라 둔 씨앗)로 바꾸며 같은 번호의 판이 모두 바뀌었다. 그 전 이어 풀기는 한 번만 지운다
+const BOARD_V = '2';
+export function dropOldSaves() {
+  if (get('pz-board-v') === BOARD_V) return;
+  try {
+    for (const k of savedKeys()) localStorage.removeItem('pz-save-' + k);
+    localStorage.removeItem(LIST);
+  } catch (e) { /* 저장소를 못 쓰면 지울 것도 없다 */ }
+  set('pz-board-v', BOARD_V);
+}
+
 // ---------- 푼 문제 수 ----------
 export const solvedCount = (id) => +(get('pz-solved-' + id) || 0);
 export const addSolved = (id) => set('pz-solved-' + id, String(solvedCount(id) + 1));

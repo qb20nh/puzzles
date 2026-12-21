@@ -6,6 +6,7 @@ import { generate, makeAhead, newSeed, warmUp } from './maker.js';
 import { setGoalOnly, firstRules } from './rules.js';
 import { holdSpace } from './space.js';
 import * as session from './session.js';
+import { dropOldSaves } from './store.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
@@ -134,7 +135,14 @@ function route() {
   $('fcredits').removeAttribute('aria-current');
   const c = PZ.catalog.find((x) => x.id === id);
   if (!c) showMenu(from);
-  else showPuzzle(c, DIFF_NAMES[mode] ? mode : 'normal', +seedStr || newSeed());
+  else {
+    const n = +seedStr, m = DIFF_NAMES[mode] ? mode : 'normal';
+    const seed = Number.isInteger(n) && n >= 1 && n <= PZ.BOARDS ? n : newSeed();
+    // 번호가 없거나 1~999 밖이면 고른 번호로 주소를 고쳐 둔다 (공유한 주소가 같은 판을 열도록, 방문 기록은 그대로)
+    const want = `#${c.id}/${m}/${seed}`;
+    if (location.hash !== want) history.replaceState(history.state, '', want);
+    showPuzzle(c, m, seed);
+  }
 }
 
 // ---------- 단추 ----------
@@ -184,6 +192,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- 시작 ----------
+dropOldSaves();
 buildCards();
 window.addEventListener('hashchange', route);
 route();

@@ -7,7 +7,8 @@ import { scriptsOf, urlOf } from './loader.js';
 /** @typedef {import('../types').Puzzle} Puzzle */
 /** @typedef {{ key: string, job: number, resolve: (q: any) => void, local: () => void, promise: Promise<any>, ahead: boolean }} Job */
 
-export const newSeed = () => Math.floor(Math.random() * 1e6);
+// 판 번호는 1~PZ.BOARDS. 번호마다 미리 골라 둔 씨앗으로 만든다 (PZ.seedOf)
+export const newSeed = () => 1 + Math.floor(Math.random() * PZ.BOARDS);
 
 let worker = null, jobs = 0;
 /** @type {Job | null} 일꾼이 지금 만드는 것 */
@@ -48,10 +49,11 @@ export function generate(c, p, mode, seed, ahead = false) {
   if (!worker && ahead) return null;
   const { promise, resolve } = Promise.withResolvers();
   // '만드는 중'이 먼저 그려지도록 잠깐 미룬 뒤 만든다
-  const local = () => setTimeout(() => resolve(p.generate(mode, PZ.rng(seed))), 30);
+  const real = PZ.seedOf(p.id, mode, seed);
+  const local = () => setTimeout(() => resolve(p.generate(mode, PZ.rng(real))), 30);
   if (!worker) { local(); return promise; }
   pending = { key, job: ++jobs, resolve, local, promise, ahead };
-  worker.postMessage({ job: jobs, id: p.id, mode, seed, scripts: ['common.js', ...scriptsOf(c)].map(urlOf) });
+  worker.postMessage({ job: jobs, id: p.id, mode, seed: real, scripts: ['common.js', ...scriptsOf(c)].map(urlOf) });
   return promise;
 }
 

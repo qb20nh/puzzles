@@ -63,8 +63,6 @@ const fingerprint = (q) => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36);
 };
-// 판 지문을 적기 시작할 때 같은 번호의 판이 거의 다 바뀐 단계 (난이도 조정, 가쿠로가 엔진마다 다른 판을 내던 것 고침)
-const REMADE = new Set(['seen/easy', 'seen/normal', 'skyscraper/easy', 'skyscraper/hard', 'masyu/easy', 'numbrix/easy', 'tapa/easy', 'kakuro/easy', 'kakuro/normal', 'kakuro/hard']);
 const snap = () => (ctrl && ctrl.save ? JSON.stringify(ctrl.save()) : null);
 const keyOf = () => cur && `${cur.c.id}/${cur.mode}/${cur.seed}`;
 function persist() {
@@ -220,7 +218,7 @@ export function show(p, q, label, mode) {
   initial = last = snap();
   let saved = keyOf() && readSave(keyOf());
   // 지문이 다르면 다른 판의 저장이다. 지문 없는 옛 저장은 예전처럼 얹어 보되, 지문을 적기 전에 판이 거의 다 바뀐 단계면 버린다
-  if (saved && (saved.b ? saved.b !== boardId : REMADE.has(`${cur.c.id}/${cur.mode}`))) { writeSave(keyOf(), null); saved = null; }
+  if (saved && saved.b !== boardId) { writeSave(keyOf(), null); saved = null; }
   let resumed = false;
   if (saved && saved.s !== initial && ctrl.load) {
     try {

@@ -8,7 +8,7 @@ const dir = path.join(__dirname, '..', 'js');
 const ctx = vm.createContext({ console, Date, Math, JSON });
 const load = (f) => vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
 // 화면처럼: 공통 도구와 목록을 먼저, 퍼즐 스크립트는 목록에 적힌 대로
-['common.js', 'entry.js', 'catalog.js'].forEach(load);
+['common.js', 'entry.js', 'catalog.js', 'seeds.js'].filter((f) => fs.existsSync(path.join(dir, f))).forEach(load);
 const PZ = ctx.PZ;
 let fail = 0;
 for (const c of PZ.catalog) {
@@ -18,6 +18,19 @@ for (const c of PZ.catalog) {
   if (!p || p.title !== c.title || sub !== c.sub) { console.log(`목록(catalog.js)과 퍼즐이 다릅니다: ${c.id}`); fail++; }
 }
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }
+// 판 번호 표(js/seeds.js): 퍼즐·단계마다 서로 다른 씨앗 PZ.BOARDS개, 그리고 판 1~3번이 표를 만들 때와 같은지
+// (생성기를 고쳐 판이 바뀌면 고른 판의 난이도가 더는 맞지 않으므로 bun tests/seeds.js로 다시 골라야 한다)
+if (!PZ.SEEDS) { console.log('js/seeds.js(판 번호 표)가 없습니다'); fail++; }
+else for (const p of PZ.puzzles) for (const d of ['easy', 'normal', 'hard']) {
+  const t = PZ.SEEDS[p.id] && PZ.SEEDS[p.id][d];
+  if (!t) { console.log(`판 번호 표에 없습니다: ${p.id} ${d}`); fail++; continue; }
+  const list = PZ.range(PZ.BOARDS).map((i) => PZ.seedOf(p.id, d, i + 1));
+  if (t.split(',').length !== PZ.BOARDS || new Set(list).size !== PZ.BOARDS) { console.log(`판 번호 표의 씨앗 수가 ${PZ.BOARDS}개가 아닙니다: ${p.id} ${d}`); fail++; continue; }
+  const s = list.slice(0, 3).map((seed) => JSON.stringify(p.generate(d, PZ.rng(seed)))).join('|');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  if ((h >>> 0).toString(36) !== PZ.SEEDS_PRINT[p.id][d]) { console.log(`판이 표를 만들 때와 다릅니다 (생성기가 바뀜): ${p.id} ${d}. bun tests/seeds.js로 다시 고르십시오`); fail++; }
+}
 const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : null;
 // 없는 퍼즐 이름이면 아무것도 검사하지 않고 통과해 버리므로 멈춘다
 if (only && !PZ.puzzles.some((p) => p.id === only)) { console.log(`그런 퍼즐이 없습니다: ${only} (반복수만 주려면 all을 먼저: bun tests/check.js all 2)`); process.exit(1); }
@@ -30,7 +43,7 @@ for (const p of PZ.puzzles) {
     const times = [];
     for (let i = 0; i < reps; i++) {
       t = Date.now();
-      const q = p.generate(d, PZ.rng(1000 + i * 7919));
+      const q = p.generate(d, PZ.rng(PZ.seedOf(p.id, d, 1 + ((i * 331) % PZ.BOARDS)))); // 실제로 나가는 판 번호들
       const dt = Date.now() - t;
       const k = p.solveCount(q, 2, 5e7);
       times.push(dt);

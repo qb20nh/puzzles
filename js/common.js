@@ -12,6 +12,17 @@
     PZ.puzzles.push(p);
   };
 
+  // 판 번호(1~BOARDS) → 생성기 씨앗. js/seeds.js의 표(tests/seeds.js가 고른 씨앗)가 있으면 그것을, 없으면 번호를 그대로 쓴다
+  PZ.BOARDS = 999;
+  const seedLists = {};
+  PZ.seedOf = (id, mode, n) => {
+    const t = PZ.SEEDS && PZ.SEEDS[id] && PZ.SEEDS[id][mode];
+    if (!t) return n;
+    const key = id + '/' + mode;
+    if (!seedLists[key]) { let s = 0; seedLists[key] = t.split(',').map((x) => (s += parseInt(x, 36))); }
+    const list = seedLists[key];
+    return list[(n - 1) % list.length];
+  };
   PZ.rng = (seed) => {
     let a = seed >>> 0;
     return () => {

@@ -81,6 +81,10 @@ export interface PZNamespace {
   catalog: CatalogEntry[];
   register(p: Puzzle): void;
   rng(seed: number): () => number;
+  /** 판 번호는 1~BOARDS */
+  BOARDS: number;
+  /** 판 번호 → 생성기 씨앗 (js/seeds.js의 표) */
+  seedOf(id: string, mode: Mode, n: number): number;
   el(tag: string, attrs?: Record<string, any> | null, parent?: Element | null, text?: string): any;
   [helper: string]: any;
 }

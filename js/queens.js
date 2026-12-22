@@ -95,6 +95,23 @@
     return region;
   }
 
+  // 구역 모양이 모두 다른가 (돌리거나 뒤집어 겹치면 같은 모양)
+  function shapesDiffer(p) {
+    const n = p.n, cells = PZ.range(n).map(() => []), seen = new Set();
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) cells[p.region[y][x]].push([y, x]);
+    const turns = [([y, x]) => [y, x], ([y, x]) => [y, -x], ([y, x]) => [-y, x], ([y, x]) => [-y, -x], ([y, x]) => [x, y], ([y, x]) => [x, -y], ([y, x]) => [-x, y], ([y, x]) => [-x, -y]];
+    for (const cs of cells) {
+      // 여덟 가지로 놓아 보고 왼쪽 위에 붙인 칸 번호 가운데 사전 순으로 가장 앞선 것
+      const key = turns.map((t) => {
+        const q = cs.map(t), y0 = Math.min(...q.map((c) => c[0])), x0 = Math.min(...q.map((c) => c[1]));
+        return q.map(([y, x]) => (y - y0) * n + x - x0).sort((a, b) => a - b).join();
+      }).sort()[0];
+      if (seen.has(key)) return false;
+      seen.add(key);
+    }
+    return true;
+  }
+
   // 다른 답이 나오면, 그 답의 왕관 칸 하나를 옆 구역에 넘겨 그 답을 막는다
   function generate(diff, r) {
     const { n } = DIFF[diff];
@@ -105,7 +122,10 @@
       for (let it = 0; it < 300; it++) {
         const sols = [];
         const cnt = countSols(q, 2, 2e6, sols);
-        if (cnt === 1) return q;
+        if (cnt === 1) {
+          if (shapesDiffer(q)) return q;
+          break; // 같은 모양 구역이 있으면 처음부터 다시
+        }
         if (cnt < 0) break;
         const alt = sols.find((s) => s.some((c, i) => c !== cols[i]));
         const cand = PZ.shuffle(r, PZ.range(n).filter((i) => alt[i] !== cols[i]).map((i) => [i, alt[i]]));
@@ -235,5 +255,6 @@
     ],
     diffs: { easy: '6×6', normal: '8×8', hard: '10×10' },
     generate, solveCount, evaluate, mount,
+    valid: shapesDiffer,
   });
 })();

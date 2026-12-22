@@ -58,6 +58,8 @@ export interface Puzzle<Q = any> {
   generate(mode: Mode, rng: () => number): Q;
   /** 답의 수 (limit에서 멈춤, budget을 넘으면 -1) */
   solveCount(q: Q, limit?: number, budget?: number): number;
+  /** 답이 하나뿐인 것 말고도 낼 문제가 지켜야 할 조건 (왕관 놓기: 구역 모양이 모두 다름). tests가 확인한다 */
+  valid?(q: Q): boolean;
   /** 규칙으로 검사한다 (미리 정한 답과 비교하지 않는다) */
   evaluate(q: Q, state: any): unknown;
   mount(root: HTMLElement, q: Q, api: MountApi): Controller;

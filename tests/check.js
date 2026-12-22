@@ -49,6 +49,7 @@ for (const p of PZ.puzzles) {
       const dt = Date.now() - t;
       // 어림으로 만든 판은 끝까지 세어 만든 판과 같아야 한다 (tests/seeds.js가 그런 씨앗만 골랐으므로)
       if (JSON.stringify(q) !== JSON.stringify(p.generate(d, PZ.rng(st.seed)))) { fail++; console.log(`  ${d} 스테이지 ${n}: 어림으로 만든 판이 끝까지 세어 만든 판과 다릅니다`); }
+      if (p.valid && !p.valid(q)) { fail++; console.log(`  ${d} 스테이지 ${n}: 문제가 지켜야 할 조건(valid)에 어긋납니다`); }
       const k = p.solveCount(q, 2, 5e7);
       times.push(dt);
       const ok = p.unique === false ? k >= 1 : k === 1;

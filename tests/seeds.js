@@ -170,7 +170,7 @@ function timeAll(ids) {
         t.push(a <= LIMIT ? a : sortNum(PZ.range(5).map(() => run(x)))[2]);
       }
       t.forEach((x, i) => { if (x > LIMIT) { over++; console.log(`느림: ${id} ${d} 스테이지 ${i + 1} ${x.toFixed(1)}ms`); } });
-      st.forEach((x, i) => { if (JSON.stringify(PZ.build(P, d, x)) !== JSON.stringify(P.generate(d, PZ.rng(x.seed)))) { bad++; console.log(`판이 다름: ${id} ${d} 스테이지 ${i + 1}`); } });
+      st.forEach((x, i) => { const b = PZ.build(P, d, x); if (P.valid && !P.valid(b)) { bad++; console.log(`조건(valid)에 어긋남: ${id} ${d} 스테이지 ${i + 1}`); } if (JSON.stringify(b) !== JSON.stringify(P.generate(d, PZ.rng(x.seed)))) { bad++; console.log(`판이 다름: ${id} ${d} 스테이지 ${i + 1}`); } });
       const s = sortNum(t), o = sortNum(once);
       worst = Math.max(worst, s[COUNT - 1]);
       console.log(`${id.padEnd(11)} ${d.padEnd(6)} 중앙 ${q(s, 0.5).toFixed(1)}  p99 ${q(s, 0.99).toFixed(1)}  최대 ${s[COUNT - 1].toFixed(1)}ms  (한 번만 잰 최대 ${o[COUNT - 1].toFixed(1)}, ${LIMIT}ms 넘음 ${once.filter((x) => x > LIMIT).length}개)`);

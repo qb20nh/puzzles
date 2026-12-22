@@ -82,12 +82,13 @@
     }
   } catch (e) { /* 저장소를 쓸 수 없으면 판이 나온 뒤에 연다 */ }
   // 그 퍼즐의 파일을 미리 받는다 (main.js가 돌 때까지 기다리면 느린 네트워크에서 한 번 더 오간다)
+  const js = document.querySelector('script[src$="js/common.js"]').getAttribute('src').slice(0, -9); // 배포한 사이트에서는 버전 폴더 안이다
   for (const f of [id, 'seeds/' + id].concat(entry(id) ? 'entry' : [])) {
     const l = document.createElement('link');
     l.rel = 'preload';
     l.as = 'script';
-    l.href = 'js/' + f + '.js';
+    l.href = js + f + '.js';
     document.head.appendChild(l);
   }
-  fetch('js/worker.js').catch(() => {}); // 일꾼 파일은 preload가 이어지지 않으므로 브라우저 캐시에만 넣어 둔다
+  fetch(js + 'worker.js').catch(() => {}); // 일꾼 파일은 preload가 이어지지 않으므로 브라우저 캐시에만 넣어 둔다
 })();

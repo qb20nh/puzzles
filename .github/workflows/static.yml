@@ -52,6 +52,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # 앞선 버전의 파일도 함께 올린다 (tests/site.js)
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      # 버전마다 다른 폴더에 담아, 브라우저나 Cloudflare가 가진 옛 파일이 새 화면에 섞이지 않게 한다
+      - run: bun tests/site.js _site
       - name: Setup Pages
         uses: actions/configure-pages@v6
       # 시도마다 다른 이름: 다시 실행해도 이전 시도의 아티팩트와 겹치지 않는다
@@ -60,8 +67,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          # Upload entire repository
-          path: '.'
+          path: _site
           name: ${{ steps.name.outputs.artifact }}
 
   deploy:

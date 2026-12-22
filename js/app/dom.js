@@ -9,12 +9,13 @@ export const breathe = () => {
 
 export const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
 
-// 보안 정책(Trusted Types)이 스크립트 주소에 요구하는 규칙: 이 사이트의 js/ 파일과 sw.js만 허락한다
-const base = new URL('./', location.href).href;
+/** 이 화면이 쓰는 js/ 폴더가 있는 곳. 배포한 사이트에서는 버전마다 다른 폴더(v/<버전>/, tests/site.js)다 */
+export const HOME = new URL('../../', import.meta.url).href;
+// 보안 정책(Trusted Types)이 스크립트 주소에 요구하는 규칙: 이 버전의 js/ 파일과 사이트의 sw.js만 허락한다
 const checkURL = (u) => {
-  const href = new URL(u, base).href, rest = href.slice(base.length);
-  if (!href.startsWith(base) || !/^(js\/(seeds\/)?[\w-]+\.js|sw\.js)$/.test(rest)) throw new TypeError('허락하지 않은 스크립트 주소: ' + u);
-  return href;
+  if (u === 'sw.js') return new URL(u, location.href).href;
+  if (!/^js\/(seeds\/)?[\w-]+\.js$/.test(u)) throw new TypeError('허락하지 않은 스크립트 주소: ' + u);
+  return HOME + u;
 };
 const tt = /** @type {any} */ (window).trustedTypes; // 아직 lib.dom에 없다
 const policy = tt && tt.createPolicy('pz', { createScriptURL: checkURL });

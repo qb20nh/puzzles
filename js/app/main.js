@@ -1,7 +1,7 @@
 // 화면 사이 길찾기와 단추·키 연결. 주소: #퍼즐id/난이도/번호, #credits, 빈 주소는 목록
 import { $, DIFF_NAMES, scriptURL, lightDismiss, breathe } from './dom.js';
 import { buildCards, refreshCards, focusCard, fillCredits } from './menu.js';
-import { loadPuzzle, findPuzzle, seedsOf } from './loader.js';
+import { loadPuzzle, findPuzzle, seedsOf, urlOf } from './loader.js';
 import { generate, makeAhead, warmUp } from './maker.js';
 import { setGoalOnly, firstRules, fillEarly } from './rules.js';
 import { holdSpace, stopLoading } from './space.js';
@@ -261,7 +261,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register(scriptURL('sw.js')).then(() => navigator.serviceWorker.ready).then((reg) => {
       // 씨앗 표는 작으므로(모두 85KB) 받아 두고, 빠른 연결이면 남은 퍼즐 파일도 조용히 받아 두어 어느 퍼즐이든 바로, 오프라인에서도 열리게 한다.
       // 데이터 절약 모드에서는 아무것도 미리 받지 않는다 (열어 본 퍼즐만 저장된다)
-      if (reg.active && !saving) reg.active.postMessage({ precache: [...PZ.catalog.map(seedsOf), ...(slowNet ? [] : ['entry.js', ...PZ.catalog.map((c) => c.file)])].map((f) => 'js/' + f) });
+      if (reg.active && !saving) reg.active.postMessage({ precache: [...PZ.catalog.map(seedsOf), ...(slowNet ? [] : ['entry.js', ...PZ.catalog.map((c) => c.file)])].map(urlOf) });
     }).catch(() => {});
   });
 }

@@ -6,7 +6,7 @@
   <meta name="text-scale" content="scale">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#faf8f3">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-xxoN1mUe6wLYR8B7nG3S8oFhse91NWKvs2E3JJmbaFc='; style-src 'self' 'sha256-/QGKLH9USlqbCz98084nsl3oSMI3jwwwFgPxMjfw0Vw='; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types pz">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TlcpsEvVA9FzJFdgVjlBfaV2YaqcKYWQz22HaZvKSe0='; style-src 'self' 'sha256-/QGKLH9USlqbCz98084nsl3oSMI3jwwwFgPxMjfw0Vw='; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types pz">
   <!-- 목록을 다 읽기 전에 빈 화면을 한 번 그리지 않게 (느린 기기에서 그만큼 늦어진다) -->
   <link rel="expect" href="#fcredits" blocking="render">
   <title>심심풀이 퍼즐</title>
@@ -184,14 +184,15 @@ loading(box);
 dlg.showModal();
 }
 } catch (e) { /* 저장소를 쓸 수 없으면 판이 나온 뒤에 연다 */ }
+const js = document.querySelector('script[src$="js/common.js"]').getAttribute('src').slice(0, -9);
 for (const f of [id, 'seeds/' + id].concat(entry(id) ? 'entry' : [])) {
 const l = document.createElement('link');
 l.rel = 'preload';
 l.as = 'script';
-l.href = 'js/' + f + '.js';
+l.href = js + f + '.js';
 document.head.appendChild(l);
 }
-fetch('js/worker.js').catch(() => {});
+fetch(js + 'worker.js').catch(() => {});
 })();</script>
   <footer class="foot">
     <small class="copy">© 2026 qb20nh · MIT 라이선스 · 퍼즐 규칙은 각 원작자의 것입니다.</small>

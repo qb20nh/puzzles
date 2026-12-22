@@ -1,7 +1,7 @@
-// 첫 화면(목록)에 쓰는 규칙만 style.css에서 뽑는다. tests/readme.js가 index.html의 <style>과 CSP 해시에 적는다.
+// 첫 화면(목록, 또는 퍼즐 주소로 바로 열었을 때의 빈 판)에 쓰는 규칙만 style.css에서 뽑는다. tests/readme.js가 index.html의 <style>과 CSP 해시에 적는다.
 // CSS를 따로 받으면 느린 네트워크에서 한 번 더 오가야 첫 화면이 그려지므로, 첫 화면 것만 HTML에 함께 보낸다.
-// 고르는 법: 목록 화면에서 보이는 태그·클래스·id만으로 된 선택자를 남긴다. 넉넉히 남기고(모르는 꼴은 남김), 다음만 뺀다.
-//  - 목록에 없는 것을 가리키는 선택자, :has(…)(퍼즐·만든 분들 화면용), :hover·:active(그 전에 style.css가 온다)
+// 고르는 법: 목록 화면과 빈 퍼즐 화면(#play)에서 보이는 태그·클래스·id만으로 된 선택자를 남긴다. 넉넉히 남기고(모르는 꼴은 남김), 다음만 뺀다.
+//  - 거기에 없는 것을 가리키는 선택자, 퍼즐 화면이 떠 있는지 보는 것(PLAYING) 말고 다른 :has(…), :hover·:active(그 전에 style.css가 온다)
 //  - 남은 규칙이 쓰지 않는 변수와 @keyframes, @starting-style
 const crypto = require('crypto');
 
@@ -34,15 +34,16 @@ function split(s, sep) {
   return out.map((x) => x.trim()).filter(Boolean);
 }
 
-// 목록 화면에 보이는 태그·클래스·id. hidden인 화면과 닫힌 창(dialog)은 뺀다
+const PLAYING = ':has(#play:not([hidden]))';
+// 첫 화면에 보이는 태그·클래스·id. 퍼즐 화면 말고 hidden인 화면과 닫힌 창(dialog)은 뺀다
 function present(html) {
-  const seen = new Set(['html', '.deep']); // .deep: js/boot.js가 붙인다
+  const seen = new Set(['html', '.deep', '.chip', '.on', '.board', '.boardph', '.tall', '.wide', '.loading', '.go', '.lines', 'i', '.v', '.h', '.padph', '.two', '.sum', '.sum3']); // js/boot.js가 붙이는 것
   const body = html.slice(html.indexOf('<body')).replace(/<!--[\s\S]*?-->/g, '');
   const VOID = /^(br|hr|img|input|link|meta)$/, stack = [];
   let hidden = 0;
   for (const [, close, tag, attrs] of body.matchAll(/<(\/?)([a-z][\w-]*)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*>/g)) {
     if (close) { const t = stack.pop(); if (t.tag !== tag) throw new Error(`index.html의 태그가 맞지 않습니다: ${t.tag} / ${tag}`); hidden -= t.off; if (tag === 'body') break; continue; }
-    const off = tag === 'dialog' || /\s(hidden|popover)(\s|=|$)/.test(attrs) ? 1 : 0;
+    const off = tag === 'dialog' || (/\s(hidden|popover)(\s|=|$)/.test(attrs) && !/\sid="play"/.test(attrs)) ? 1 : 0;
     hidden += off;
     if (!hidden) {
       seen.add(tag);
@@ -58,7 +59,8 @@ function present(html) {
 /** @param {string} css style.css  @param {string} html index.html  @returns {{ css: string, hash: string }} */
 function critical(css, html) {
   const seen = present(html);
-  const wanted = (sel) => {
+  const wanted = (full) => {
+    const sel = full.replace(PLAYING, '');
     if (/:has\(|:hover|:active/.test(sel)) return false;
     const plain = sel.replace(/\[[^\]]*\]/g, '').replace(/::?[\w-]+(\([^)]*\))?/g, '');
     return (plain.match(/[.#]?[a-zA-Z][\w-]*/g) || []).every((t) => seen.has(t));

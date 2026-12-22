@@ -6,7 +6,7 @@
 
 - `node`, `npm`, `npx`는 쓰지 않고 `bun`과 `bunx`를 씁니다. CI도 bun을 씁니다.
 - `bun run dev`: 개발 서버를 `http://localhost:8093`에서 띄웁니다. `.claude/launch.json`의 `puzzles`와 같습니다.
-- `bun run check`: 커밋 전에 꼭 돌립니다. README 표와 `index.html` 퍼즐 카드·첫 화면 CSS 만들기(`tests/readme.js`), 타입 검사(`tsc`), 퍼즐 검사(`tests/check.js`), 명도 대비 검사(`tests/contrast.js`)를 차례로 돌립니다.
+- `bun run check`: 커밋 전에 꼭 돌립니다. README 표와 `index.html` 퍼즐 카드·첫 화면 CSS·첫 화면 스크립트 만들기(`tests/readme.js`), 타입 검사(`tsc`), 퍼즐 검사(`tests/check.js`), 명도 대비 검사(`tests/contrast.js`)를 차례로 돌립니다.
 - README는 늘 지금 상태에 맞게 고쳐 둡니다. 퍼즐 표와 퍼즐 수는 `tests/readme.js`가 `js/catalog.js`와 각 퍼즐의 `diffs`에서 만들므로 손으로 고치지 않습니다(CI가 `--check`로 확인). 그 밖의 설명(기능, 구조, 명령)은 바꿀 때마다 같은 커밋에서 같이 고칩니다.
 - 퍼즐 하나만 볼 때는 `bun tests/check.js <퍼즐> <횟수>`, 난이도를 잴 때는 `bun tests/difficulty.js`를 씁니다.
 - 스테이지 1~999는 `js/seeds/<퍼즐>.js`의 미리 고른 씨앗으로 만듭니다. 생성기를 고쳐 판이 바뀌면 그 퍼즐을 `bun tests/seeds.js grade`로 다시 재고 `pick`으로 다시 고른 뒤 `time`으로 모든 스테이지가 0.1초 안인지 봅니다. 시간은 Windows 절전 모드에 터보를 끈 채 잽니다 (몇 시간 걸릴 수 있음).
@@ -15,9 +15,10 @@
 
 ## 구조
 
-- `index.html`: CSP가 엄격합니다. `script-src 'self'`, `style-src 'self'`와 첫 화면 `<style>` 하나의 해시, Trusted Types `pz`를 씁니다.
+- `index.html`: CSP가 엄격합니다. `script-src 'self'`와 첫 화면 `<script>`(`js/boot.js`) 하나의 해시, `style-src 'self'`와 첫 화면 `<style>` 하나의 해시, Trusted Types `pz`를 씁니다. 해시를 더 늘리지 않습니다.
   - 인라인 스크립트, `style=""` 속성, `innerHTML`은 쓰지 않습니다.
   - 요소마다 다른 값은 JS에서 CSSOM(`el.style.setProperty('--c', …)`)으로 넘깁니다.
+  - 첫 화면 `<script>`는 `js/boot.js`에서 주석과 들여쓰기만 뺀 것입니다. `tests/readme.js`가 해시와 함께 적으므로 손으로 고치지 않습니다. `js/boot.js`의 주석은 `// `로만 씁니다.
   - 첫 화면 `<style>`과 CSP의 해시는 `tests/critical.js`가 `style.css`에서 뽑은 것을 `tests/readme.js`가 적습니다. 손으로 고치지 않습니다. `style.css`나 첫 화면 마크업을 고치면 `bun run readme`를 돌립니다(CI가 `--check`로 확인).
   - 좁은 화면의 첫 장면은 카드 앞 세 장만 그리고 나머지 글자는 `later` 애니메이션(`style.css`)으로 조금 뒤에 나눠 그립니다. 처음 보는 한글 글자마다 배치 시간이 들기 때문입니다. `content-visibility`를 카드 상자에 걸면 크롬이 레이아웃 이동으로 잘못 세므로 카드 안의 글에만 겁니다.
   - 전체 `style.css`는 바닥글 뒤에 둡니다. 목록이 이 파일을 기다리지 않게 하기 위해서입니다.
@@ -25,7 +26,7 @@
   - `<head>`에 막는 스크립트(`async`·`defer`·`module`이 아닌 것)를 두지 않습니다. CSP가 `<meta>`에 있어 크롬이 뒤의 파일을 미리 찾지 못해 첫 화면이 한 번 더 오가는 만큼 늦어집니다.
   - `js/app/`에 모듈을 더하거나 빼면 `modulepreload` 목록도 맞춥니다.
 - `js/common.js`: 공통 `PZ` 도우미입니다(색 팔레트, `PZ.crisp` 등).
-- `js/boot.js`: 퍼즐 주소로 바로 열 때 목록을 숨기고 퍼즐 파일을 미리 받는 작은 스크립트입니다. 숫자 입력 퍼즐 목록이 `js/catalog.js`의 `entry`와 같아야 합니다(`tests/check.js`가 확인).
+- `js/boot.js`: 퍼즐 주소로 바로 열 때 목록 대신 빈 판과 "불러오는 중" 표지를 보이고 퍼즐 파일을 미리 받는 작은 스크립트입니다. 목록에서 들어갈 때도 같은 빈 판을 씁니다(`pzBlank`). 모든 화면이 이것을 함께 받으므로 작게 둡니다. 숫자 입력 퍼즐 목록은 `js/catalog.js`의 `entry`와, 칸 수 표(`CELLS`)는 각 퍼즐의 실제 판과 같아야 합니다(`tests/check.js`가 확인).
 - `js/catalog.js`: 퍼즐 목록입니다.
 - `js/app/*.js`: 화면을 담당하는 ES 모듈입니다.
 - `js/<퍼즐>.js`: 퍼즐마다 생성기, 풀이기, 규칙 검사, 그리기를 담습니다.

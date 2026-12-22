@@ -70,6 +70,7 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 .top { position: sticky; top: 0; z-index: 5; padding: 14px 20px; border-bottom: 2px solid var(--ink); background: var(--paper); }
 html { scroll-padding-top: 72px; }
 .deep #menu, .deep .foot { display: none; } /* 퍼즐 주소로 열 때 목록이 비치거나 바닥글이 밀려 올라오지 않게 (js/boot.js) */
+.deep .playfoot .actions { visibility: hidden; } /* 아직 눌러도 듣지 않는 단추는 자리만 */
 .brand { font-size: var(--fs-h3); font-weight: 800; text-decoration: none; letter-spacing: -0.02em; }
 
 /* 메뉴 */
@@ -176,10 +177,24 @@ body:has(#play:not([hidden])) .foot { display: none; }
 
 .stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .boardwrap { width: 100%; display: flex; justify-content: center; }
-/* 문제를 만드는 동안: 옛 판은 흐리게, 처음이면 판 크기만큼 빈 자리 */
-.boardwrap[aria-busy="true"], .pad[aria-busy="true"] { opacity: .35; }
+/* 문제를 만드는 동안: 옛 판은 흐리게, 처음이면 빈 판(js/boot.js의 pzBlank) */
+.boardwrap[aria-busy="true"]:not(:has(.boardph)), .pad[aria-busy="true"] { opacity: .35; }
 @media (prefers-reduced-motion: no-preference) { .boardwrap[aria-busy="true"], .pad[aria-busy="true"] { transition: opacity .2s; } }
-.boardph { aspect-ratio: 1; border-radius: var(--r-s); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 3%, transparent) 0 10px, transparent 10px 20px); }
+.boardph { --grid: color-mix(in srgb, var(--ink) 14%, var(--card)); aspect-ratio: 1; position: relative; }
+/* 빈 판의 테두리와 칸 선. 그라데이션이나 움직이는 것을 첫 장면에 두면 크롬이 그래픽 준비를 하느라 첫 화면이 0.5초 넘게 늦어지므로 단순한 네모로만 그린다 */
+.lines { position: absolute; border: 2px solid var(--grid); background: var(--card); }
+.lines i { position: absolute; inset: 0; background: var(--grid); }
+.lines i.v { width: 1px; }
+.lines i.h { height: 1px; }
+/* 아직 풀 수 있는 판이 아님을 알리는 표지. 도는 고리는 첫 장면이 뜬 다음에 켠다 (.go: js/boot.js) */
+.loading {
+  position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; display: flex; align-items: center; gap: .5em; padding: 14px 22px;
+  font-size: var(--fs-h2); font-weight: 700; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r-m); white-space: nowrap;
+}
+.loading::before { content: ""; width: 1.1em; height: 1.1em; }
+.loading.go::before { border: .2em solid var(--line); border-top-color: var(--accent); border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) { .loading.go::before { animation: spin 1s linear infinite; } }
+@keyframes spin { to { rotate: 1turn; } }
 .boardph.tall { aspect-ratio: .78; }
 .padph { --key: 54px; --between: 8px; width: 100%; height: var(--key); } /* 단추 한 줄 높이와 줄 사이 (.key·.keypad와 같게) */
 .padph.two { height: calc(2 * var(--key) + var(--between)); }

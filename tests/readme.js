@@ -1,9 +1,10 @@
-// README.md의 퍼즐 표와 퍼즐 수(N종), index.html의 퍼즐 카드와 첫 화면 CSS(tests/critical.js)를 퍼즐 목록(js/catalog.js)과 각 퍼즐의 난이도 설명(diffs)에서 만든다.
+// README.md의 퍼즐 표와 퍼즐 수(N종), index.html의 퍼즐 카드, 첫 화면 CSS(tests/critical.js), 첫 화면 스크립트(js/boot.js)를 퍼즐 목록(js/catalog.js)과 각 퍼즐의 난이도 설명(diffs)에서 만든다.
 // bun tests/readme.js          README.md와 index.html을 고쳐 쓴다 (bun run check가 맨 먼저 돌린다)
 // bun tests/readme.js --check  고칠 것이 있으면 실패한다 (CI)
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const crypto = require('crypto');
 const { critical } = require('./critical.js');
 
 const root = path.join(__dirname, '..');
@@ -43,5 +44,11 @@ fill('index.html', '<!-- 퍼즐 카드: tests/readme.js가 js/catalog.js에서 �
   const { css, hash } = critical(fs.readFileSync(path.join(root, 'style.css'), 'utf8'), s);
   const style = /<style>[^<]*<\/style>/, csp = /style-src 'self'( 'sha256-[^']*')?;/;
   if (!style.test(s) || !csp.test(s)) { console.error('index.html에 <style>이나 CSP의 style-src가 없습니다'); process.exit(1); }
-  return s.replace(style, () => `<style>${css}</style>`).replace(csp, () => `style-src 'self' '${hash}';`);
+  // 첫 화면 스크립트: 주석과 들여쓰기만 뺀다
+  const boot = fs.readFileSync(path.join(dir, 'boot.js'), 'utf8').replace(/\r/g, '').split('\n').map((l) => l.replace(/(^|\s+)\/\/ .*$/, '').trim()).filter(Boolean).join('\n');
+  const script = /<script>[\s\S]*?<\/script>/, csp2 = /script-src 'self'( 'sha256-[^']*')?;/;
+  if (/<\/|<!--/.test(boot) || !script.test(s) || !csp2.test(s)) { console.error('js/boot.js를 index.html에 넣을 수 없습니다'); process.exit(1); }
+  const sum = crypto.createHash('sha256').update(boot).digest('base64');
+  return s.replace(style, () => `<style>${css}</style>`).replace(csp, () => `style-src 'self' '${hash}';`)
+    .replace(script, () => `<script>${boot}</script>`).replace(csp2, () => `script-src 'self' 'sha256-${sum}';`);
 });

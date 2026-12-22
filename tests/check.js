@@ -19,7 +19,14 @@ for (const c of PZ.catalog) {
   if (c.file !== c.id + '.js') { console.log(`퍼즐 파일 이름은 <id>.js여야 합니다 (js/boot.js가 미리 받는다): ${c.id}`); fail++; }
   if (!p || p.title !== c.title || sub !== c.sub) { console.log(`목록(catalog.js)과 퍼즐이 다릅니다: ${c.id}`); fail++; }
 }
-const boot = /\^\(([a-z|]+)\)\$/.exec(fs.readFileSync(path.join(dir, 'boot.js'), 'utf8'));
+const bootSrc = fs.readFileSync(path.join(dir, 'boot.js'), 'utf8');
+const boot = /entry = .*\^\(([a-z|]+)\)\$/.exec(bootSrc);
+// 빈 판의 칸 수가 실제 판과 같은지
+const cells = vm.runInContext('(' + /CELLS = (\{[^}]*\});/.exec(bootSrc)[1] + ')', ctx);
+for (const p of PZ.puzzles) if (cells[p.id]) ['easy', 'normal', 'hard'].forEach((d, i) => {
+  const q = PZ.build(p, d, PZ.stage(p.id, d, 1));
+  if ((q.w || q.n) !== cells[p.id][i]) { console.log(`js/boot.js의 칸 수가 판과 다릅니다: ${p.id} ${d} (${q.w || q.n}칸)`); fail++; }
+});
 if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join('|')) { console.log('js/boot.js의 숫자 입력 퍼즐 목록이 js/catalog.js의 entry와 다릅니다'); fail++; }
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }
 // 판 번호 표(js/seeds/<id>.js): 퍼즐·단계마다 서로 다른 씨앗 PZ.BOARDS개, 그리고 판 1~3번이 표를 만들 때와 같은지

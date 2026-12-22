@@ -4,7 +4,7 @@ import { buildCards, refreshCards, focusCard, fillCredits } from './menu.js';
 import { loadPuzzle, findPuzzle, seedsOf } from './loader.js';
 import { generate, makeAhead, warmUp } from './maker.js';
 import { setGoalOnly, firstRules } from './rules.js';
-import { holdSpace } from './space.js';
+import { holdSpace, stopLoading } from './space.js';
 import * as session from './session.js';
 import { dropOldSaves, stageOpen } from './store.js';
 import { toast, hideToast } from './toast.js';
@@ -86,7 +86,7 @@ function showMenu(from) {
 
 /** @param {CatalogEntry} c */
 function showPuzzle(c, mode, seed) {
-  const entering = play.hidden;
+  const entering = play.hidden || !booted; // 퍼즐 주소로 열면 js/boot.js가 이미 화면을 보여 두었다
   if (entering && booted) window.scrollTo(0, 0); // 목록에서 들어올 때는 맨 위부터 (처음 열었을 때는 이미 맨 위다)
   menu.hidden = true;
   play.hidden = false;
@@ -134,6 +134,7 @@ function showPuzzle(c, mode, seed) {
       clearTimeout(slow);
       settle();
       if (session.current() !== me) return;
+      stopLoading();
       pinfo.textContent = '퍼즐을 받지 못했습니다. 인터넷 연결을 확인하십시오. ';
       PZ.el('button', { type: 'button', class: 'retry' }, pinfo, '다시 받기').addEventListener('click', route);
     },
@@ -159,6 +160,7 @@ function recover(me) {
     wait();
     return;
   }
+  stopLoading();
   pinfo.textContent = '문제를 열지 못했습니다. ';
   PZ.el('button', { type: 'button', class: 'retry' }, pinfo, '다시 열기').addEventListener('click', () => location.reload());
 }

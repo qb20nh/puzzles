@@ -115,7 +115,11 @@ export interface PZNamespace {
 
 declare global {
   var PZ: PZNamespace;
-  interface Window { PZ: PZNamespace }
+  interface Window {
+    PZ: PZNamespace;
+    /** 빈 판과 불러오는 중 표지를 그린다 (js/boot.js). 이미 그려 두었으면 null */
+    pzBlank?(id: string, mode: string): HTMLElement | null;
+  }
   // 아직 lib.dom에 없는 것 (있을 때만 쓴다)
   interface Document { ariaNotify?(text: string, options?: { priority?: 'normal' | 'high' }): void }
 }

@@ -1,17 +1,68 @@
-// 첫 화면이 그려지기 전에 도는 작은 스크립트 (style.css보다 작아 보통 먼저 온다). 퍼즐 주소로 바로 열었을 때만 일한다
-// - 목록이 잠깐 비치지 않게 숨긴다 (목록은 스크립트를 기다리지 않고 보이도록 index.html에 적혀 있다).
-//   js/app/main.js가 화면을 고르면 표시를 지운다
-// - 그 퍼즐에 쓸 파일을 미리 받기 시작한다 (main.js가 돌 때까지 기다리면 느린 네트워크에서 한 번 더 오간다)
+// 첫 화면이 그려지기 전에 도는 작은 스크립트. tests/readme.js가 주석을 빼고 index.html 안에 그대로 넣는다 (CSP에는 그 해시만).
+// 따로 받으면 느린 네트워크에서 한 번 더 오가는 동안 엉뚱한 목록이 보인다. 고치면 bun run readme를 돌린다
+// - pzBlank: 문제가 나오기 전에 보일 빈 판(칸 선)과 '불러오는 중' 표지, 아래 단추판 자리 (js/app/space.js도 쓴다)
+// - 퍼즐 주소로 바로 열었으면 목록 대신 퍼즐 화면과 빈 판을 보이고, 그 퍼즐에 쓸 파일을 미리 받기 시작한다
 (function () {
-  if (location.hash.length < 2) return;
-  const root = document.documentElement;
-  if (root.classList.contains('routed')) return; // main.js가 먼저 화면을 골랐으면 할 일이 없다
+  const get = (id) => document.getElementById(id);
+  const add = (parent, cls, text, tag) => {
+    const e = document.createElement(tag || 'div');
+    e.className = cls;
+    e.textContent = text || '';
+    return parent.appendChild(e);
+  };
+  // 한 줄의 칸 수: 쉬움·보통·어려움 (tests/check.js가 실제 판과 견준다). 없는 퍼즐은 칸 선 없이 테두리만 보인다
+  const CELLS = {
+    skyscraper: [5, 5, 6], numberlink: [6, 7, 7], shikaku: [5, 8, 12], numbrix: [5, 6, 7], binairo: [6, 8, 10], seen: [6, 8, 9], queens: [6, 8, 10],
+    jigsaw: [6, 9, 9], kakuro: [7, 8, 10], hitori: [5, 7, 10], masyu: [6, 8, 10], tilt: [6, 7, 8], pipes: [5, 7, 9], tapa: [6, 8, 10], lits: [6, 7, 9],
+    chess: [5, 6, 7], sumpath: [4, 5, 6],
+  };
+  const EDGE = { skyscraper: 1, pipes: .35 }; // 판 둘레 여백이 칸의 몇 배인지 (나머지는 .1)
+  const MODES = ['easy', 'normal', 'hard'];
+  const entry = (id) => /^(skyscraper|futoshiki|numbrix|jigsaw|kakuro)$/.test(id); // 숫자 입력 퍼즐 (js/catalog.js의 entry, tests/check.js가 확인)
+  // 아래 단추판의 줄 수 (높이는 style.css의 .padph). 틀리면 판이 그려질 때 화면이 밀린다
+  const padRows = (id, mode) => {
+    if (id === 'sumpath') return mode === 'hard' ? 'sum3' : 'sum';
+    if (id === 'chess' && mode === 'normal') return 'two'; // 말 종류가 많다
+    return /^(klotski|tilt|numberlink|masyu|chess)$/.test(id) || (id === 'futoshiki' && mode === 'easy') ? 'one' : entry(id) ? 'two' : '';
+  };
+  window.pzBlank = (id, mode) => {
+    const board = get('board'), pad = get('pad'), key = id + '/' + mode;
+    const old = board.querySelector('.boardph');
+    if (old && old.getAttribute('data-for') === key) return null; // 이미 그려 두었다
+    board.textContent = pad.textContent = '';
+    const box = add(board, 'board boardph' + (id === 'klotski' ? ' tall' : id === 'nonogram' ? ' wide' : ''));
+    box.setAttribute('data-for', key);
+    const n = CELLS[id] ? CELLS[id][MODES.indexOf(mode)] : 0, edge = n ? EDGE[id] || .1 : 0;
+    const lines = add(box, 'lines');
+    lines.style.inset = 100 * edge / ((n || 1) + 2 * edge) + '%';
+    for (let i = 1; i < n; i++) {
+      add(lines, 'v', '', 'i').style.left = 100 * i / n + '%';
+      add(lines, 'h', '', 'i').style.top = 100 * i / n + '%';
+    }
+    const sign = add(box, 'loading', '불러오는 중…');
+    requestAnimationFrame(() => setTimeout(() => sign.classList.add('go'), 100));
+    const rows = padRows(id, mode);
+    pad.hidden = !rows;
+    if (rows) add(pad, 'padph ' + rows);
+    return box;
+  };
+
+  const root = document.documentElement, at = location.hash.slice(1).split('/'), id = at[0], play = get('play');
+  if (!id || !play || root.classList.contains('routed')) return; // main.js가 먼저 화면을 골랐으면 할 일이 없다
+  if (id === 'credits') { root.classList.add('deep'); return; }
+  const card = document.querySelector('.card[href^="#' + CSS.escape(id) + '/"]');
+  if (!card) return; // 없는 퍼즐이면 목록을 보인다
+  const mode = MODES.includes(at[1]) ? at[1] : 'normal';
   root.classList.add('deep');
-  const m = /^#([a-z]+)\//.exec(location.hash); // 퍼즐 파일 이름은 js/<id>.js (tests/check.js가 확인)
-  if (!m) return;
-  const files = [m[1], 'seeds/' + m[1]];
-  if (/^(skyscraper|futoshiki|numbrix|jigsaw|kakuro)$/.test(m[1])) files.push('entry'); // 숫자 입력 퍼즐 (js/catalog.js의 entry, tests/check.js가 확인)
-  for (const f of files) {
+  play.hidden = false;
+  get('ptitle').textContent = card.querySelector('.cardtitle').textContent;
+  get('btime').style.visibility = 'hidden';
+  MODES.forEach((m, i) => {
+    add(get('choose'), m === mode ? 'chip on' : 'chip', ['쉬움', '보통', '어려움'][i], 'a').href = '#' + id + '/' + m;
+  });
+  window.pzBlank(id, mode);
+  // 그 퍼즐의 파일을 미리 받는다 (main.js가 돌 때까지 기다리면 느린 네트워크에서 한 번 더 오간다)
+  for (const f of [id, 'seeds/' + id].concat(entry(id) ? 'entry' : [])) {
     const l = document.createElement('link');
     l.rel = 'preload';
     l.as = 'script';

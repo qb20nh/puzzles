@@ -487,10 +487,12 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .pjoint { fill: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke-width: 1.1; } /* 반지름 .3 + 테 절반 = 관 굵기 절반: 꺾이는 곳을 관 굵기로 메운다 */
 .ptile.lit { --c: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); }
 .ptile.done { --c: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 135); }
+.pjoint.end { fill: var(--pbed); stroke-width: .8; } /* 집이 없는 관 끝: 빈 동그라미 */
 .ptile.lit .pipe { stroke: var(--c); }
 .ptile.lit .pjoint { fill: var(--c); stroke: var(--c); }
 .ptile.done .pipe { stroke: var(--c); }
 .ptile.done .pjoint { fill: var(--c); stroke: var(--c); }
+.ptile.lit .pjoint.end, .ptile.done .pjoint.end { fill: color-mix(in srgb, var(--c) var(--mix-soft), var(--card)); }
 .phouse { fill: oklch(var(--pal-l) var(--pal-c) 45); stroke: var(--pbed); stroke-width: .3; pointer-events: none; } /* 얇은 바닥색 테: 관과 맞닿는 자리를 또렷이 */
 .phouse.lit { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); }
 .psrc { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); pointer-events: none; }

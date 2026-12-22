@@ -38,7 +38,10 @@ export function refreshCards() {
 /** 퍼즐에서 목록으로 돌아오면 방금 하던 퍼즐 카드에 초점을 둔다 (초점이 사라지지 않게) */
 export function focusCard(id) {
   const a = /** @type {HTMLElement} */ (cards.querySelector(`a[href^="#${id}/"]`));
-  if (a) a.focus();
+  if (!a) return;
+  // 이미 보이면 자리를 그대로 두고, 안 보일 때만 그 카드까지 굴린다
+  const { top, bottom } = a.getBoundingClientRect();
+  a.focus({ preventScroll: bottom > 0 && top < window.innerHeight });
 }
 
 // 퍼즐을 처음 만든 분들 (목록의 credit을 그대로 보인다)

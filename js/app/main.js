@@ -35,6 +35,13 @@ function chooser(p, mode) {
 }
 
 // ---------- 화면 ----------
+// 목록에서 보던 자리. 브라우저는 퍼즐 화면이 아직 보일 때 자리를 되돌려 엉뚱한 곳에 멈추므로, 목록을 다시 그린 뒤 직접 되돌린다.
+// 새로 읽어도 남도록 탭마다 저장해 둔다
+const LIST_Y = 'pz-list-y';
+history.scrollRestoration = 'manual';
+const keepListY = () => { if (!menu.hidden) sessionStorage.setItem(LIST_Y, String(Math.round(window.scrollY))); };
+window.addEventListener('pagehide', keepListY);
+
 function showCredits() {
   session.closeDone();
   menu.hidden = true;
@@ -54,6 +61,7 @@ function showMenu(from) {
   play.hidden = true;
   session.closeDone();
   document.title = '심심풀이 퍼즐';
+  window.scrollTo(0, Number(sessionStorage.getItem(LIST_Y)) || 0);
   if (wasPlaying && from) focusCard(from.c.id);
 }
 
@@ -131,6 +139,7 @@ function recover(me) {
 function route() {
   const [id, mode, seedStr] = location.hash.slice(1).split('/');
   const from = session.leave();
+  keepListY();
   if (updateReady) { location.reload(); return; } // 새 버전은 사용자가 화면을 옮길 때에만, 옮겨 갈 화면으로 읽는다
   if (id === 'credits') { showCredits(); return; }
   credits.hidden = true;

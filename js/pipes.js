@@ -171,6 +171,8 @@
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     let turns = new Array(N).fill(0);
     const tiles = [];
+    // 집·수도꼭지 칸: 그 표시가 관 끝을 덮는다
+    const covered = new Set([p.src, ...p.houses].map(([r, c]) => r * n + c));
     for (let r = 0; r < n; r++)
       for (let c = 0; c < n; c++) {
         const x = M + c * S, y = M + r * S, m = p.tiles[r][c];
@@ -179,8 +181,9 @@
         g.style.transformOrigin = `${x + S / 2}px ${y + S / 2}px`;
         const d = [0, 1, 2, 3].filter((k) => m & (1 << k)).map((k) => `M${x + S / 2},${y + S / 2}L${x + S / 2 + PZ.DIRS[k][1] * S / 2},${y + S / 2 + PZ.DIRS[k][0] * S / 2}`).join('');
         PZ.el('path', { d, class: 'pipe' }, g);
-        // 관 끝(집·수도꼭지 자리)은 그 표시가 덮으므로 이음새를 그리지 않는다
+        // 관 끝은 빈 동그라미로 막는다. 집·수도꼭지 밑의 끝에는 그리지 않는다
         if (bits(m) > 1) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.3, class: 'pjoint' }, g);
+        else if (m && !covered.has(r * n + c)) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 1.7, class: 'pjoint end' }, g);
         tiles.push(g);
       }
     // 집: 돌지 않는 표시 (관 끝 위에 지붕 있는 집 모양). 물이 닿으면 색이 바뀐다

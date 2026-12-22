@@ -1,6 +1,6 @@
 // 배포할 사이트를 만든다: bun tests/site.js [폴더, 보통 _site]
 // 저장소의 파일을 그대로 복사하되, js/와 style.css는 버전 폴더(v/<버전>/)에도 넣고 index.html이 그쪽을 가리키게 한다.
-// 버전 폴더의 파일은 주석과 들여쓰기를 뺀다 (보내는 양이 거의 절반이 되어 느린 네트워크에서 0.5초쯤 일찍 온다). 이름은 바꾸지 않는다.
+// 버전 폴더의 파일은 주석과 들여쓰기를 빼고 안쪽 이름을 줄이며, js/app/의 모듈은 all.js 하나로 묶는다 (느린 네트워크에서 받는 양과 요청 수를 줄인다).
 // 주소가 버전마다 다르므로 브라우저나 Cloudflare가 옛 파일을 갖고 있어도 새 화면에 섞이지 않는다.
 // 앞선 버전의 폴더도 남겨, 옛 화면을 띄워 둔 사람이 퍼즐을 열어도 그 버전의 파일을 받는다.
 // 만든 것은 커밋하지 않는다. 저장소는 이 과정 없이도 그대로 돈다
@@ -28,7 +28,7 @@ const load = (hashes) => {
     at = end + 2 + +size;
   }
 };
-const js = new Bun.Transpiler({ loader: 'js', minifyWhitespace: true, deadCodeElimination: false, trimUnusedImports: false });
+const js = new Bun.Transpiler({ loader: 'js', minify: { whitespace: true, identifiers: true, syntax: true }, deadCodeElimination: false, trimUnusedImports: false });
 const small = (name, hash) => {
   if (!tiny.has(hash)) tiny.set(hash, shrink(name, blobs.get(hash)));
   return tiny.get(hash);
@@ -49,6 +49,16 @@ const write = (dir, list, read = (name, hash) => blobs.get(hash)) => {
 /** 버전 이름: 화면에 쓰는 파일들의 내용으로 정한다 (문서만 고친 배포는 같은 버전) */
 const versionOf = (commit) => new Bun.CryptoHasher('sha1').update(JSON.stringify(files(commit, PARTS))).digest('hex').slice(0, 10);
 
+/** js/app/의 모듈을 all.js 하나로 묶는다. 묶기 전의 모듈도 남기되(옛 index.html을 캐시에 가진 화면이 부른다) 파일 목록에서는 뺀다 */
+const bundle = async (dir, list) => {
+  const app = path.join(dir, 'js/app'), made = await Bun.build({ entrypoints: [path.join(app, 'main.js')], format: 'esm', minify: true });
+  const text = await made.outputs[0].text();
+  fs.writeFileSync(path.join(app, 'all.js'), text);
+  const rest = Object.entries(list).filter(([name]) => !name.startsWith('js/app/'));
+  return Object.fromEntries([...rest, ['js/app/all.js', new Bun.CryptoHasher('sha1').update(text).digest('hex')]]);
+};
+
+(async () => {
 if (fs.existsSync(out)) throw new Error('이미 있는 폴더: ' + out);
 write(out, files('HEAD', ['.']));
 const commits = git('log', '-n', String(KEEP), '--format=%H', 'HEAD', '--', ...PARTS).toString().trim().split('\n');
@@ -57,16 +67,18 @@ for (const c of commits) {
   const v = versionOf(c), dir = path.join(out, 'v', v);
   if (seen.has(v) || !git('show', c + ':js/app/dom.js').includes('import.meta.url')) continue; // 버전 폴더에서 돌 줄 모르는 옛 코드는 뺀다
   seen.add(v);
-  const list = files(c, ['js', 'style.css']);
-  write(dir, list, small);
+  const parts = files(c, ['js', 'style.css']);
+  write(dir, parts, small);
+  const list = await bundle(dir, parts);
   fs.writeFileSync(path.join(dir, 'files.json'), JSON.stringify(Object.fromEntries(Object.entries(list).map(([k, h]) => [k, h.slice(0, 12)]))));
 }
 const version = versionOf('HEAD'), page = path.join(out, 'index.html');
 if (!seen.has(version)) throw new Error('지금 버전의 폴더가 없다');
 let n = 0;
-const html = fs.readFileSync(page, 'utf8').replace(/^\s*<!--[\s\S]*?-->\n/gm, '').replace(/(\s(?:src|href)=")((?:js\/|style\.css)[^"]*")/g, (_, a, b) => { n++; return `${a}v/${version}/${b}`; });
+const html = fs.readFileSync(page, 'utf8').replace(/^\s*<!--[\s\S]*?-->\n/gm, '').replace('"js/app/main.js"', '"js/app/all.js"').replace(/^\s*<link rel="modulepreload".*\n/gm, '').replace(/(\s(?:src|href)=")((?:js\/|style\.css)[^"]*")/g, (_, a, b) => { n++; return `${a}v/${version}/${b}`; });
 fs.writeFileSync(page, html);
 // 가리키는 파일이 모두 있는지
 for (const [, f] of html.matchAll(/\s(?:src|href)="(v\/[^"]+)"/g)) if (!fs.existsSync(path.join(out, f))) throw new Error('없는 파일: ' + f);
 if (!n) throw new Error('index.html에서 바꾼 주소가 없다');
 console.log(`버전 ${version}: 주소 ${n}개를 바꿈, 버전 폴더 ${seen.size}개`);
+})();

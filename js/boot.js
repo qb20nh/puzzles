@@ -74,6 +74,7 @@
       get('rtitle').textContent = get('ptitle').textContent;
       get('pgoal').textContent = card.querySelector('.cardsub').textContent;
       dlg.classList.add('early', 'wait');
+      root.classList.add('veil'); // 창 뒤에 가린 글은 한 박자 뒤에 놓는다 (style.css)
       const box = document.createElement('div');
       box.className = 'rwait';
       get('pgoal').after(box);

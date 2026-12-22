@@ -124,6 +124,9 @@ html { scroll-padding-top: 72px; }
   :root:not(.routed) .cards > li:nth-child(n+16) > .card > * { animation-delay: 1.45s; }
   :root:not(.routed) .cards > li:nth-child(n+19) > .card > * { animation-delay: 1.6s; }
   :root:not(.routed) .foot > * { animation: later 1ms 1.75s backwards; }
+  /* 규칙 창과 함께 열 때: 창 뒤에 가린 제목 줄은 첫 장면 다음에 놓는다 (자리는 미리 잡아 둔다) */
+  .veil:not(.routed) :is(.titlebar, .choose) { contain-intrinsic-height: 44px; animation: later 1ms .06s backwards; }
+  .veil:not(.routed) .choose { animation-delay: .12s; }
 }
 @keyframes later { from, to { content-visibility: hidden; } }
 

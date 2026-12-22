@@ -16,6 +16,11 @@ export function toast(text) {
   else { const a = $('announce'); a.textContent = ''; requestAnimationFrame(() => (a.textContent = text)); }
   hideLater();
 }
+/** 바로 닫는다 (다른 화면으로 옮길 때: 앞 화면의 알림이 따라오지 않게) */
+export function hideToast() {
+  clearTimeout(hideTimer);
+  if (box.matches(':popover-open')) box.hidePopover();
+}
 function hideLater() {
   clearTimeout(hideTimer);
   hideTimer = setTimeout(() => {

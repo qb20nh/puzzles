@@ -108,15 +108,16 @@ window.addEventListener('pointerup', release, true);
 window.addEventListener('pointercancel', release, true);
 
 // ---------- 상태 줄과 완료 ----------
+// 스테이지 번호는 늘 앞에 둔다. 좁은 화면에서는 뒤가 잘리므로 남은 수를 덧붙인 말보다 먼저 적는다
 function setInfo() {
   if (!ctrl) return;
   const r = ctrl.check();
   let s;
   if (r.done) s = '완료!';
   else if (r.note && r.empty === 0) s = r.note;
-  else if (r.empty) s = (r.note ? r.note + ' · ' : '') + `남은 ${r.unit || '칸'} ${r.empty}`;
+  else if (r.empty) s = `남은 ${r.unit || '칸'} ${r.empty}` + (r.note ? ' · ' + r.note : '');
   else s = r.note || (r.errors ? '규칙에 어긋난 곳이 있습니다' : '');
-  $('pinfo').textContent = s;
+  $('pinfo').textContent = `스테이지 ${cur.seed}` + (s ? ' · ' + s : '');
   return r;
 }
 
@@ -198,7 +199,7 @@ export function begin(c, mode, seed) {
 }
 
 /** 만든 문제를 판에 그리고, 이 판을 풀던 적이 있으면 그 상태와 시간에서 잇는다 @param {Puzzle} p */
-export function show(p, q, label, mode) {
+export function show(p, q, mode) {
   // 판·숫자판을 비우고 새로 그리는 동안 그 자리 높이를 붙잡아 둔다. 판 크기를 재는 사이 문서가 잠깐
   // 짧아지면 브라우저가 스크롤을 끌어올리고 되돌리지 않는다. 새 판이 자리 잡은 다음 장면에 놓는다
   const board = $('board'), pad = $('pad');
@@ -244,6 +245,5 @@ export function show(p, q, label, mode) {
   tick();
   setInfo();
   undoState();
-  $('pinfo').textContent = label + ' · ' + $('pinfo').textContent;
   if (resumed) toast(saved.done ? '이미 다 푼 판입니다. 처음부터를 누르면 다시 풀 수 있습니다.' : '풀던 곳에서 이어 풉니다. 처음부터를 눌러도 되돌리기로 돌아올 수 있습니다.');
 }

@@ -7,7 +7,7 @@ import { setGoalOnly, firstRules } from './rules.js';
 import { holdSpace } from './space.js';
 import * as session from './session.js';
 import { dropOldSaves, stageOpen } from './store.js';
-import { toast } from './toast.js';
+import { toast, hideToast } from './toast.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
@@ -118,7 +118,7 @@ function showPuzzle(c, mode, seed) {
       pinfo.textContent = `스테이지 ${seed} · 만드는 중…`;
       return generate(c, p, mode, seed).then((q) => {
         if (session.current() !== me) return;
-        session.show(p, q, `스테이지 ${seed}`, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
+        session.show(p, q, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
         sessionStorage.removeItem(RELOADED);
         // 판부터 그린다. 규칙 창까지 한 번에 그리면 느린 휴대폰이 그동안 멈춘다
         afterPaint(() => {
@@ -166,6 +166,7 @@ function recover(me) {
 function route() {
   const [id, mode, seedStr] = location.hash.slice(1).split('/');
   const from = session.leave();
+  hideToast();
   keepListY();
   listShown = false;
   document.documentElement.classList.remove('deep'); // js/boot.js

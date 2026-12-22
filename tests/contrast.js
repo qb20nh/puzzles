@@ -210,8 +210,8 @@ function pairs(C, at, chromeOnly = false) {
   add('바닥글 (.foot)', css('.foot', 'color'), paper, 'text', C.rem('.foot', 1) * 16, 400);
   add('카드 제목 / 카드', ink, card, 'text', C.rem('.cardtitle', 1.375) * 16, 800);
   add('카드 설명 (.cardsub)', css('.cardsub', 'color'), card, 'text', C.rem('.cardsub', 1) * 16, 400);
-  add('푼 문제 수 (.cardbadge)', css('.cardbadge', 'color'), card, 'text', C.rem('.cardbadge', 0.85) * 16, 700);
-  add('이어 풀기 (.cardresume)', css('.cardresume', 'color'), card, 'text', C.rem('.cardresume', 0.875) * 16, 700);
+  add('푼 문제 수 (.cardbadge)', css('.cardbadge', 'color'), css('.cardbadge', 'background'), 'text', C.rem('.cardmarks', 0.875) * 16, 700);
+  add('이어 풀기 (.cardresume)', css('.cardresume', 'color'), css('.cardresume', 'background'), 'text', C.rem('.cardmarks', 0.875) * 16, 700);
   add('규칙 창 글 (.rlist) / 창', ink, paper, 'body', C.rem('.rlist', 1) * 16, 400);
   add('규칙 창 키보드 안내 (.keyhelp) / 창', css('.keyhelp', 'color', ink), paper, 'body', C.rem('.keyhelp', 1) * 16, 400);
   add('규칙 단추 (.rulesbtn)', css('.rulesbtn', 'color'), css('.rulesbtn', 'background'), 'text', C.rem('.rulesbtn', 1) * 16, 700);

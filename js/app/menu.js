@@ -1,5 +1,5 @@
 // 퍼즐 목록과 '퍼즐을 처음 만든 분들' 화면
-import { $, DIFF_NAMES, breathe } from './dom.js';
+import { $, DIFF_NAMES, HOME, breathe } from './dom.js';
 import { loadPuzzle } from './loader.js';
 import { savedKeys, readSave, solvedCount } from './store.js';
 
@@ -11,6 +11,7 @@ export function buildCards() {
     let a = cards.querySelector(`a[href^="#${c.id}/"]`);
     if (!a) {
       a = PZ.el('a', { class: 'card', href: '#' + c.id + '/normal' }, PZ.el('li', null, cards));
+      PZ.el('img', { class: 'cardicon', src: HOME + 'icons/' + c.id + '.svg', width: 48, height: 48, alt: '' }, a);
       PZ.el('h2', { class: 'cardtitle' }, a, c.title);
       PZ.el('span', { class: 'cardsub' }, a, c.sub);
     }
@@ -22,20 +23,28 @@ export function buildCards() {
   }
 }
 
-// 목록에 돌아올 때마다 카드의 '풂' 수와 '이어 풀기'를 새로 적는다. 풀던 판이 있으면 카드가 그 판을 연다
+// 목록에 돌아올 때마다 카드 아래에 짧은 표시를 새로 붙인다: 푼 문제 수(✓ 12)와 풀던 판(▶ 보통 7). 화면 읽기 프로그램에는 온전한 말로 알린다.
+// 자리는 카드의 안쪽 여백으로 늘 비워 두어, 표시가 생겨도 카드 크기가 그대로다 (style.css의 .cardmarks). 풀던 판이 있으면 카드가 그 판을 연다
 export function refreshCards() {
   const saves = savedKeys();
   for (const a of cards.querySelectorAll('.card')) {
     const id = a.getAttribute('href').slice(1).split('/')[0];
-    for (const el of a.querySelectorAll('.cardbadge, .cardresume')) el.remove();
+    for (const el of a.querySelectorAll('.cardmarks')) el.remove();
     const open = saves.find((k) => k.startsWith(id + '/') && !readSave(k)?.done);
     a.setAttribute('href', '#' + (open || id + '/normal'));
+    const n = solvedCount(id);
+    if (!n && !open) continue;
+    const box = PZ.el('span', { class: 'cardmarks' }, a);
+    const mark = (cls, seen, said) => {
+      const el = PZ.el('span', { class: cls }, box);
+      PZ.el('span', { 'aria-hidden': 'true' }, el, seen);
+      PZ.el('span', { class: 'visually-hidden' }, el, said);
+    };
+    if (n) mark('cardbadge', '✓ ' + n, ` ${n}문제 풂. `);
     if (open) {
       const [, m, sd] = open.split('/');
-      PZ.el('span', { class: 'cardresume' }, a, `풀던 문제 이어 풀기 · ${DIFF_NAMES[m]} 스테이지 ${sd}`);
+      mark('cardresume', `${DIFF_NAMES[m]} ${sd}`, ` 풀던 문제 이어 풀기: ${DIFF_NAMES[m]} 스테이지 ${sd}`);
     }
-    const n = solvedCount(id);
-    if (n) PZ.el('span', { class: 'cardbadge' }, a, `${n}문제 풂`);
   }
 }
 

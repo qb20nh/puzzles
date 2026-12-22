@@ -1,5 +1,5 @@
 // 배포할 사이트를 만든다: bun tests/site.js [폴더, 보통 _site]
-// 저장소의 파일을 그대로 복사하되, js/와 style.css는 버전 폴더(v/<버전>/)에도 넣고 index.html이 그쪽을 가리키게 한다.
+// 저장소의 파일을 그대로 복사하되, js/, icons/, style.css는 버전 폴더(v/<버전>/)에도 넣고 index.html이 그쪽을 가리키게 한다.
 // 버전 폴더의 파일은 주석과 들여쓰기를 빼고 안쪽 이름을 줄이며, js/app/의 모듈은 all.js 하나로 묶는다 (느린 네트워크에서 받는 양과 요청 수를 줄인다).
 // 주소가 버전마다 다르므로 브라우저나 Cloudflare가 옛 파일을 갖고 있어도 새 화면에 섞이지 않는다.
 // 앞선 버전의 폴더도 남겨, 옛 화면을 띄워 둔 사람이 퍼즐을 열어도 그 버전의 파일을 받는다.
@@ -9,7 +9,7 @@ const KEEP = 20; // 남길 버전 수
 const root = path.join(__dirname, '..'), out = path.resolve(process.argv[2] || path.join(root, '_site'));
 const run = (args, input) => execFileSync('git', args, { cwd: root, maxBuffer: 1 << 29, input });
 const git = (...args) => run(args);
-const PARTS = ['js', 'style.css', 'index.html'];
+const PARTS = ['js', 'icons', 'style.css', 'index.html'];
 
 /** 커밋의 파일 목록: 이름 → 내용 해시 */
 const files = (commit, parts) => Object.fromEntries(git('ls-tree', '-r', '-z', commit, '--', ...parts).toString().split('\0').filter(Boolean).map((line) => {
@@ -67,7 +67,7 @@ for (const c of commits) {
   const v = versionOf(c), dir = path.join(out, 'v', v);
   if (seen.has(v) || !git('show', c + ':js/app/dom.js').includes('import.meta.url')) continue; // 버전 폴더에서 돌 줄 모르는 옛 코드는 뺀다
   seen.add(v);
-  const parts = files(c, ['js', 'style.css']);
+  const parts = files(c, ['js', 'icons', 'style.css']);
   write(dir, parts, small);
   const list = await bundle(dir, parts);
   fs.writeFileSync(path.join(dir, 'files.json'), JSON.stringify(Object.fromEntries(Object.entries(list).map(([k, h]) => [k, h.slice(0, 12)]))));
@@ -75,7 +75,7 @@ for (const c of commits) {
 const version = versionOf('HEAD'), page = path.join(out, 'index.html');
 if (!seen.has(version)) throw new Error('지금 버전의 폴더가 없다');
 let n = 0;
-const html = fs.readFileSync(page, 'utf8').replace(/^\s*<!--[\s\S]*?-->\n/gm, '').replace('"js/app/main.js"', '"js/app/all.js"').replace(/^\s*<link rel="modulepreload".*\n/gm, '').replace(/(\s(?:src|href)=")((?:js\/|style\.css)[^"]*")/g, (_, a, b) => { n++; return `${a}v/${version}/${b}`; });
+const html = fs.readFileSync(page, 'utf8').replace(/^\s*<!--[\s\S]*?-->\n/gm, '').replace('"js/app/main.js"', '"js/app/all.js"').replace(/^\s*<link rel="modulepreload".*\n/gm, '').replace(/(\s(?:src|href)=")((?:js\/|icons\/|style\.css)[^"]*")/g, (_, a, b) => { n++; return `${a}v/${version}/${b}`; });
 fs.writeFileSync(page, html);
 // 가리키는 파일이 모두 있는지
 for (const [, f] of html.matchAll(/\s(?:src|href)="(v\/[^"]+)"/g)) if (!fs.existsSync(path.join(out, f))) throw new Error('없는 파일: ' + f);

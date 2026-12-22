@@ -5,11 +5,13 @@
 //        - 어긋남이 없으면 앱처럼 어림으로 만든 시간(genMs), 퍼즐이 표에 적어 둘 값(hint), 사람 시간 추정(T)
 //  bun tests/seeds.js pick [퍼즐id,...]
 //      잰 씨앗 가운데 단계마다 999개를 골라 js/seeds.js를 다시 씁니다. 고르는 기준:
-//        - 어긋남이 있거나 어림으로 만드는 데 SLOW ms(기본 100)가 넘은 씨앗은 뺀다
+//        - 어긋남이 있거나 어림으로 만드는 데 SLOW ms(기본 70)가 넘은 씨앗은 뺀다 (같은 판도 잴 때마다 25~45%씩 달라 100ms보다 넉넉히 낮게)
 //        - 단계마다 T 순으로 이어진 999개를 고른다. 이웃 단계 사이 뒤집힘(아래 단계 판이 위 단계 판보다 오래 걸리는 짝)이
 //          5% 이하이고 중간값 비가 1.8~3.2배인 조합 가운데, 단계 안 흩어짐(상위 10% ÷ 하위 10%)이 가장 작은 것
 //  bun tests/seeds.js report [퍼즐id,...]   고른 999판의 흩어짐·뒤집힘·중간값 비를 보여 줍니다
-//  bun tests/seeds.js time [퍼즐id,...]     표의 모든 스테이지를 앱처럼(PZ.build) 만들어 단계마다 최대·p99 시간과, 끝까지 세어 만든 판과 같은지 봅니다
+//  bun tests/seeds.js time [퍼즐id,...]     표의 모든 스테이지를 앱처럼(PZ.build) 만들어 100ms를 넘지 않는지와, 끝까지 세어 만든 판과 같은지 봅니다
+//      (퍼즐을 나눠 물리 코어 수보다 적게 함께 돌려도 됩니다)
+// 시간은 Windows 절전 모드에 터보를 끈 채(최대 프로세서 상태 99%) 잽니다: 이 PC(i7-10700K)에서 기본 속도의 30%쯤
 const fs = require('fs');
 const path = require('path');
 const { PZ, get, humanT } = require('./grade.js');
@@ -18,7 +20,7 @@ const ROOT = path.join(__dirname, '..');
 const CACHE = path.join(ROOT, '.cache', 'seeds');
 const OUT = path.join(ROOT, 'js', 'seeds.js');
 const LV = ['easy', 'normal', 'hard'];
-const COUNT = 999, SLOW = +(process.env.SLOW || 100), MAXINV = 0.05, STEP = [1.8, 3.2];
+const COUNT = 999, SLOW = +(process.env.SLOW || 70), LIMIT = 100, MAXINV = 0.05, STEP = [1.8, 3.2];
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 const fileOf = (id, d) => path.join(CACHE, `${id}.${d}.jsonl`);
 const readRows = (id, d) => (fs.existsSync(fileOf(id, d)) ? fs.readFileSync(fileOf(id, d), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
@@ -152,25 +154,30 @@ function writeOut(table) {
 }
 
 // 표의 모든 스테이지를 앱처럼 만들어 시간을 잰다. 끝까지 세어 만든 판과 다르면 알린다
+// 시간을 먼저 다 재고 판은 그다음에 견준다 (끝까지 세는 일이 사이에 끼면 앱보다 느리게 재어진다).
+// 100ms를 넘은 판은 다섯 번 더 재어 가운뎃값으로 본다 (한 번 튄 것과 늘 느린 것을 가른다)
 function timeAll(ids) {
-  let bad = 0, worst = 0;
+  let bad = 0, over = 0, worst = 0;
   for (const id of ids) {
     const P = get(id);
     for (const d of LV) {
-      const t = [];
-      for (let n = 1; n <= COUNT; n++) {
-        const st = PZ.stage(id, d, n), t0 = now();
-        const q = PZ.build(P, d, st);
-        t.push(now() - t0);
-        if (JSON.stringify(q) !== JSON.stringify(P.generate(d, PZ.rng(st.seed)))) { bad++; console.log(`판이 다름: ${id} ${d} 스테이지 ${n}`); }
+      const run = (st) => { const t0 = now(); PZ.build(P, d, st); return now() - t0; };
+      const st = PZ.range(COUNT, 1).map((n) => PZ.stage(id, d, n)), once = [], t = [];
+      for (const x of st.slice(0, 40)) run(x); // 엔진이 데워지도록
+      for (const x of st) {
+        const a = run(x);
+        once.push(a);
+        t.push(a <= LIMIT ? a : sortNum(PZ.range(5).map(() => run(x)))[2]);
       }
-      const s = sortNum(t);
-      worst = Math.max(worst, s[s.length - 1]);
-      console.log(`${id.padEnd(11)} ${d.padEnd(6)} 중앙 ${q(s, 0.5).toFixed(1)}  p99 ${q(s, 0.99).toFixed(1)}  최대 ${s[s.length - 1].toFixed(1)}ms`);
+      t.forEach((x, i) => { if (x > LIMIT) { over++; console.log(`느림: ${id} ${d} 스테이지 ${i + 1} ${x.toFixed(1)}ms`); } });
+      st.forEach((x, i) => { if (JSON.stringify(PZ.build(P, d, x)) !== JSON.stringify(P.generate(d, PZ.rng(x.seed)))) { bad++; console.log(`판이 다름: ${id} ${d} 스테이지 ${i + 1}`); } });
+      const s = sortNum(t), o = sortNum(once);
+      worst = Math.max(worst, s[COUNT - 1]);
+      console.log(`${id.padEnd(11)} ${d.padEnd(6)} 중앙 ${q(s, 0.5).toFixed(1)}  p99 ${q(s, 0.99).toFixed(1)}  최대 ${s[COUNT - 1].toFixed(1)}ms  (한 번만 잰 최대 ${o[COUNT - 1].toFixed(1)}, ${LIMIT}ms 넘음 ${once.filter((x) => x > LIMIT).length}개)`);
     }
   }
-  console.log(`가장 느린 스테이지 ${worst.toFixed(1)}ms, 다른 판 ${bad}개`);
-  if (bad) process.exitCode = 1;
+  console.log(`가장 느린 스테이지 ${worst.toFixed(1)}ms, ${LIMIT}ms 넘는 스테이지 ${over}개, 다른 판 ${bad}개`);
+  if (bad || over) process.exitCode = 1;
 }
 
 function report(table, ids) {

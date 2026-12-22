@@ -9,7 +9,7 @@
 - `bun run check`: 커밋 전에 꼭 돌립니다. README 표 만들기(`tests/readme.js`), 타입 검사(`tsc`), 퍼즐 검사(`tests/check.js`), 명도 대비 검사(`tests/contrast.js`)를 차례로 돌립니다.
 - README는 늘 지금 상태에 맞게 고쳐 둡니다. 퍼즐 표와 퍼즐 수는 `tests/readme.js`가 `js/catalog.js`와 각 퍼즐의 `diffs`에서 만들므로 손으로 고치지 않습니다(CI가 `--check`로 확인). 그 밖의 설명(기능, 구조, 명령)은 바꿀 때마다 같은 커밋에서 같이 고칩니다.
 - 퍼즐 하나만 볼 때는 `bun tests/check.js <퍼즐> <횟수>`, 난이도를 잴 때는 `bun tests/difficulty.js`를 씁니다.
-- 스테이지 1~999는 `js/seeds.js`의 미리 고른 씨앗으로 만듭니다. 생성기를 고쳐 판이 바뀌면 그 퍼즐을 `bun tests/seeds.js grade`로 다시 재고 `pick`으로 다시 고른 뒤 `time`으로 모든 스테이지가 0.1초 안인지 봅니다 (몇 시간 걸릴 수 있음).
+- 스테이지 1~999는 `js/seeds.js`의 미리 고른 씨앗으로 만듭니다. 생성기를 고쳐 판이 바뀌면 그 퍼즐을 `bun tests/seeds.js grade`로 다시 재고 `pick`으로 다시 고른 뒤 `time`으로 모든 스테이지가 0.1초 안인지 봅니다. 시간은 Windows 절전 모드에 터보를 끈 채 잽니다 (몇 시간 걸릴 수 있음).
 - 생성기의 "답이 하나뿐인가" 확인은 `PZ.counter`/`PZ.uniq`로 감쌉니다 (앱은 표의 씨앗을 어림으로 빨리 만들고, 고를 때 어림이 끝까지 센 답과 다른 씨앗을 뺍니다). 만드는 데 오래 걸리는 값 하나는 퍼즐의 `hint`로 표에 적을 수 있습니다 (`PZ.hint`).
 - 시간이 오래 걸리는 측정은 한 번에 2개까지만 돌립니다.
 

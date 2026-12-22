@@ -94,7 +94,23 @@
     search({ n, givens: PZ.grid(n, n, 0) }, 1, 1e6, r, out);
     const givens = PZ.range(n).map((i) => out.slice(i * n, i * n + n));
     const p = { n, givens };
-    PZ.removeGridClues(r, givens, () => isUnique(p, 2, 2e4), keep);
+    // 단서를 빼기 전에는 답이 하나였으므로, 다른 답이 있다면 뺀 칸의 색이 반대다. 앱(PZ.guess)은 그런 답이 하나라도 있는지만 찾는다
+    // (끝까지 세는 것과 다른 판이 되는 씨앗은 고를 때 뺀다: tests/seeds.js의 measure)
+    let last = [];
+    const g = { n, givens };
+    PZ.removeClues(PZ.shuffle(r, PZ.range(n * n)), {
+      get: (c) => givens[(c / n) | 0][c % n],
+      set: (c, v) => { const i = (c / n) | 0, j = c % n; if (!v) last = [i, j, givens[i][j]]; givens[i][j] = v; },
+      unique: () => {
+        if (!PZ.guess) return isUnique(p, 2, 2e4);
+        const [i, j, v] = last;
+        givens[i][j] = 3 - v;
+        const other = search(g, 1, 2e4);
+        givens[i][j] = 0;
+        return other === 0;
+      },
+      limit: n * n - Math.ceil(n * n * keep),
+    });
     return p;
   }
 

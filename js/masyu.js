@@ -51,77 +51,99 @@
 
   // ---------- 풀이기 ----------
   // e[id]: 0 모름, 1 있음, 2 없음
-  function makeSolver(p) {
-    const { h, w, pearls } = p, ed = edges(h, w);
-    const cells = [];
-    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) cells.push([r, c, PZ.range(4).map((d) => ed.at(r, c, d))]);
-    const pearlCount = pearls.flat().filter(Boolean).length;
-
-    // 칸마다 미리: 네 변(ES), 진주 종류, 검은 진주의 다리 너머 변(CONT), 흰 진주의 양옆 너머 변(FAR: 축 1, 0 차례로 앞·뒤).
-    // 풀이기가 가장 자주 도는 곳이라 걸음마다 좌표를 다시 구하지 않게 한다 (구하는 식은 그대로)
-    const K = cells.length, ES = new Int32Array(4 * K), KIND = new Int8Array(K), CONT = new Int32Array(4 * K), FAR = new Int32Array(4 * K);
-    cells.forEach(([r, c, es], k) => {
-      for (let d = 0; d < 4; d++) ES[4 * k + d] = es[d];
-      KIND[k] = pearls[r][c];
-      for (let d = 0; d < 4; d++) { const [a, b] = ed.step(r, c, d); CONT[4 * k + d] = es[d] >= 0 ? ed.at(a, b, d) : -1; }
+  // 판 크기마다 같은 표: 네 변(ES), 검은 진주의 다리 너머 변(CONT), 흰 진주의 양옆 너머 변(FAR: 축 1, 0 차례로 앞·뒤), 변의 두 끝 칸(EA·EB).
+  // 풀이기가 가장 자주 도는 곳이라 걸음마다 좌표를 다시 구하지 않게 한다. 생성기가 풀이기를 수백 번 만들므로 크기마다 한 번만 구한다
+  const tables = new Map();
+  function tablesOf(h, w) {
+    const key = h + 'x' + w;
+    if (tables.has(key)) return tables.get(key);
+    const ed = edges(h, w), K = h * w, ES = new Int32Array(4 * K), CONT = new Int32Array(4 * K), FAR = new Int32Array(4 * K);
+    for (let k = 0; k < K; k++) {
+      const r = (k / w) | 0, c = k % w;
+      for (let d = 0; d < 4; d++) ES[4 * k + d] = ed.at(r, c, d);
+      for (let d = 0; d < 4; d++) { const [a, b] = ed.step(r, c, d); CONT[4 * k + d] = ES[4 * k + d] >= 0 ? ed.at(a, b, d) : -1; }
       [1, 0].forEach((axis, i) => {
         const [a1, b1] = ed.step(r, c, axis), [a2, b2] = ed.step(r, c, axis + 2);
         FAR[4 * k + 2 * i] = ed.at(a1, b1, axis); FAR[4 * k + 2 * i + 1] = ed.at(a2, b2, axis + 2);
       });
-    });
+    }
+    const ends = PZ.range(ed.E).map(ed.ends), EA = Int32Array.from(ends, ([a]) => a[0] * w + a[1]), EB = Int32Array.from(ends, ([, b]) => b[0] * w + b[1]);
+    // 변마다 그 변을 보는 칸들 (변이 정해지면 그 칸들만 다시 본다)
+    const RD = PZ.range(ed.E).map(() => []);
+    for (let k = 0; k < K; k++) for (const A of [ES, CONT, FAR]) for (let i = 0; i < 4; i++) { const id = A[4 * k + i]; if (id >= 0 && !RD[id].includes(k)) RD[id].push(k); }
+    const t = { E: ed.E, K, ES, CONT, FAR, EA, EB, RD };
+    tables.set(key, t);
+    return t;
+  }
+  function makeSolver(p) {
+    const { h, w, pearls } = p, { E, K, ES, CONT, FAR, EA, EB, RD } = tablesOf(h, w);
+    const KIND = new Int8Array(K); // 칸마다 진주 종류
+    let pearlCount = 0;
+    for (let k = 0; k < K; k++) if ((KIND[k] = pearls[(k / w) | 0][k % w])) pearlCount++;
 
-    // 변 id를 v로: 0 그대로, 1 새로 정함, 2 모순 (판 밖 변(-1)은 늘 없음)
-    const put = (e, id, v) => (id < 0 ? (v === 1 ? 2 : 0) : e[id] === 0 ? ((e[id] = v), 1) : e[id] !== v ? 2 : 0);
-    // 규칙과 적용 차례는 예전 그대로. 모순이면 그 자리에서 false (그때 e는 버려지므로 남은 칸을 마저 볼 까닭이 없다)
+    // 다시 볼 칸들의 줄. 변이 정해질 때마다 그 변을 보는 칸만 넣는다: 규칙은 아는 것을 더하기만 하므로
+    // 판 전체를 되풀이해 훑는 것과 같은 곳에 닿는다
+    const queue = new Int32Array(K), inQ = new Uint8Array(K);
+    let head = 0, waiting = 0;
+    const push = (k) => { if (!inQ[k]) { inQ[k] = 1; queue[(head + waiting++) % K] = k; } };
+    const mark = (id) => { const rd = RD[id]; for (let i = 0; i < rd.length; i++) push(rd[i]); };
+    const markAll = () => { for (let k = 0; k < K; k++) push(k); };
+    // 모순: 줄을 비우고 false (그때 e는 버려지므로 남은 칸을 마저 볼 까닭이 없다)
+    const fail = () => { while (waiting) { inQ[queue[head]] = 0; head = (head + 1) % K; waiting--; } return false; };
+    // 변 id를 v로 (판 밖 변(-1)은 늘 없음). 이미 다른 값이면 true (모순)
+    const put = (e, id, v) => {
+      if (id < 0) return v === 1;
+      if (e[id] === 0) { e[id] = v; mark(id); return false; }
+      return e[id] !== v;
+    };
+    // 줄에 든 칸부터 더 정해지지 않을 때까지
     function propagate(e) {
-      let changed = true, x = 0;
-      while (changed) {
-        changed = false;
-        for (let k = 0; k < K; k++) {
-          const o = 4 * k;
-          let on = 0, unk = 0;
-          for (let i = 0; i < 4; i++) { const id = ES[o + i], v = id < 0 ? 2 : e[id]; if (v === 1) on++; else if (v === 0) unk++; }
-          const kind = KIND[k];
-          if (on > 2 || (on === 1 && unk === 0)) return false;
-          let fv = 0;
-          if (on === 2) fv = 2;
-          else if (on === 1 && unk === 1) fv = 1;
-          else if (on === 0) {
-            if (kind && unk < 2) return false;
-            if (kind && unk === 2) fv = 1;
-            if (!kind && unk === 1) fv = 2;
+      while (waiting) {
+        const k = queue[head];
+        head = (head + 1) % K; waiting--; inQ[k] = 0;
+        const o = 4 * k;
+        let on = 0, unk = 0;
+        for (let i = 0; i < 4; i++) { const id = ES[o + i], v = id < 0 ? 2 : e[id]; if (v === 1) on++; else if (v === 0) unk++; }
+        const kind = KIND[k];
+        if (on > 2 || (on === 1 && unk === 0)) return fail();
+        let fv = 0;
+        if (on === 2) fv = 2;
+        else if (on === 1 && unk === 1) fv = 1;
+        else if (on === 0) {
+          if (kind && unk < 2) return fail();
+          if (kind && unk === 2) fv = 1;
+          if (!kind && unk === 1) fv = 2;
+        }
+        if (fv) for (let i = 0; i < 4; i++) { const id = ES[o + i]; if (id >= 0 && e[id] === 0) { e[id] = fv; mark(id); } }
+        if (kind === 2) {
+          // 검은 진주: 여기서 꺾이고, 나가는 두 선은 한 칸 더 곧게 간다
+          for (let d = 0; d < 4; d++) {
+            const leg = ES[o + d], cont = CONT[o + d], opp = ES[o + ((d + 2) % 4)];
+            if (cont < 0 || e[cont] === 2) { if (put(e, leg, 2)) return fail(); }
+            const lv = leg < 0 ? 2 : e[leg];
+            if (lv === 1) {
+              if (put(e, opp, 2)) return fail();
+              if (put(e, cont, 1)) return fail();
+            }
+            if ((leg < 0 ? 2 : e[leg]) === 2) { if (put(e, opp, 1)) return fail(); }
           }
-          if (fv) for (let i = 0; i < 4; i++) { const id = ES[o + i]; if (id >= 0 && e[id] === 0) { e[id] = fv; changed = true; } }
-          if (kind === 2) {
-            // 검은 진주: 여기서 꺾이고, 나가는 두 선은 한 칸 더 곧게 간다
-            for (let d = 0; d < 4; d++) {
-              const leg = ES[o + d], cont = CONT[o + d], opp = ES[o + ((d + 2) % 4)];
-              if (cont < 0 || e[cont] === 2) { if ((x = put(e, leg, 2)) === 2) return false; if (x) changed = true; }
-              const lv = leg < 0 ? 2 : e[leg];
-              if (lv === 1) {
-                if ((x = put(e, opp, 2)) === 2) return false; if (x) changed = true;
-                if ((x = put(e, cont, 1)) === 2) return false; if (x) changed = true;
-              }
-              if ((leg < 0 ? 2 : e[leg]) === 2) { if ((x = put(e, opp, 1)) === 2) return false; if (x) changed = true; }
+        } else if (kind === 1) {
+          // 흰 진주: 곧게 지나고, 양옆 칸 가운데 적어도 한 곳에서 꺾인다
+          for (let d = 0; d < 4; d++) {
+            const id = ES[o + d], v = id < 0 ? 2 : e[id];
+            if (v === 1) {
+              if (put(e, ES[o + ((d + 2) % 4)], 1)) return fail();
+              if (put(e, ES[o + ((d + 1) % 4)], 2)) return fail();
+              if (put(e, ES[o + ((d + 3) % 4)], 2)) return fail();
             }
-          } else if (kind === 1) {
-            // 흰 진주: 곧게 지나고, 양옆 칸 가운데 적어도 한 곳에서 꺾인다
-            for (let d = 0; d < 4; d++) {
-              const id = ES[o + d], v = id < 0 ? 2 : e[id];
-              if (v === 1) {
-                if ((x = put(e, ES[o + ((d + 2) % 4)], 1)) === 2) return false; if (x) changed = true;
-                if ((x = put(e, ES[o + ((d + 1) % 4)], 2)) === 2) return false; if (x) changed = true;
-                if ((x = put(e, ES[o + ((d + 3) % 4)], 2)) === 2) return false; if (x) changed = true;
-              }
-              if (v === 2) { if ((x = put(e, ES[o + ((d + 2) % 4)], 2)) === 2) return false; if (x) changed = true; }
-            }
-            for (let i = 0; i < 2; i++) {
-              const ax = ES[o + (i ? 0 : 1)];
-              if ((ax < 0 ? 2 : e[ax]) !== 1) continue;
-              const far1 = FAR[o + 2 * i], far2 = FAR[o + 2 * i + 1];
-              if ((far1 < 0 ? 2 : e[far1]) === 1) { if ((x = put(e, far2, 2)) === 2) return false; if (x) changed = true; }
-              if ((far2 < 0 ? 2 : e[far2]) === 1) { if ((x = put(e, far1, 2)) === 2) return false; if (x) changed = true; }
-            }
+            if (v === 2) { if (put(e, ES[o + ((d + 2) % 4)], 2)) return fail(); }
+          }
+          for (let i = 0; i < 2; i++) {
+            const ax = ES[o + (i ? 0 : 1)];
+            if ((ax < 0 ? 2 : e[ax]) !== 1) continue;
+            const far1 = FAR[o + 2 * i], far2 = FAR[o + 2 * i + 1];
+            if ((far1 < 0 ? 2 : e[far1]) === 1) { if (put(e, far2, 2)) return fail(); }
+            if ((far2 < 0 ? 2 : e[far2]) === 1) { if (put(e, far1, 2)) return fail(); }
           }
         }
       }
@@ -129,40 +151,32 @@
     }
 
     // 선 조각의 두 끝을 바로 잇는 변은, 그것으로 전부가 끝나는 게 아니면 놓을 수 없다 (작은 고리 금지)
+    const deg = new Int8Array(K), done = new Uint8Array(K);
     function noEarlyClose(e) {
-      const deg = new Int8Array(h * w), H = h * (w - 1);
-      let total = 0;
-      // 변의 두 끝 칸 (ed.ends와 같은 칸을 배열 없이)
-      for (let id = 0; id < ed.E; id++) {
-        if (e[id] !== 1) continue;
-        total++;
-        if (id < H) { const k = ((id / (w - 1)) | 0) * w + (id % (w - 1)); deg[k]++; deg[k + 1]++; }
-        else { const k = id - H; deg[k]++; deg[k + w]++; }
-      }
-      const done = new Uint8Array(h * w);
-      let changed = false;
-      for (const [r0, c0, es0] of cells) {
-        if (deg[r0 * w + c0] !== 1 || done[r0 * w + c0]) continue;
+      let total = 0, changed = false;
+      for (let k = 0; k < K; k++) deg[k] = done[k] = 0;
+      for (let id = 0; id < E; id++) if (e[id] === 1) { total++; deg[EA[id]]++; deg[EB[id]]++; }
+      for (let k0 = 0; k0 < K; k0++) {
+        if (deg[k0] !== 1 || done[k0]) continue;
         // 끝에서 끝까지 따라간다
-        let r = r0, c = c0, es = es0, from = -1, len = 0, pearlsOn = pearls[r][c] ? 1 : 0;
+        let k = k0, from = -1, len = 0, pearlsOn = KIND[k0] ? 1 : 0;
         for (;;) {
           let d = 0;
-          while (d < 4 && !(d !== from && es[d] >= 0 && e[es[d]] === 1)) d++;
+          for (; d < 4; d++) { const id = ES[4 * k + d]; if (d !== from && id >= 0 && e[id] === 1) break; }
           if (d === 4) break;
-          r += PZ.DIRS[d][0]; c += PZ.DIRS[d][1];
-          es = cells[r * w + c][2];
+          k += d === 0 ? -w : d === 1 ? 1 : d === 2 ? w : -1;
           from = (d + 2) % 4;
           len++;
-          if (pearls[r][c]) pearlsOn++;
+          if (KIND[k]) pearlsOn++;
         }
-        done[r * w + c] = 1;
-        const dr = r - r0, dc = c - c0;
-        const d = PZ.DIRS.findIndex(([y, x]) => y === dr && x === dc);
-        if (d < 0) continue;
-        const id = es0[d];
+        done[k] = 1;
+        // 두 끝이 이웃하면 그 사이 변
+        let id = -1;
+        for (let d = 0; d < 4; d++) { const x = ES[4 * k0 + d]; if (x >= 0 && (EA[x] === k || EB[x] === k)) id = x; }
         if (id < 0 || e[id] !== 0) continue;
         if (len + 1 > 2 && len === total && pearlsOn === pearlCount) continue; // 닫으면 끝: 허용
         e[id] = 2;
+        mark(id);
         changed = true;
       }
       return changed;
@@ -213,6 +227,7 @@
           for (let k = 0; k < K; k++) if (KIND[k] && DEG[k] === 2) onPearls++;
           if (onPearls !== pearlCount) return false;
           const f = e.map((v) => (v === 0 ? 2 : v));
+          markAll();
           if (!propagate(f)) return false;
           if (sols) sols.push(Uint8Array.from(f, (v) => (v === 1 ? 1 : 0)));
           found++;
@@ -230,17 +245,21 @@
         for (const v of [1, 2]) {
           const f = e.slice();
           f[pick] = v;
+          mark(pick);
           if (rec(f)) return true;
         }
         return false;
       };
-      rec(new Int8Array(ed.E));
+      markAll();
+      rec(new Int8Array(E));
+      fail(); // 마디 한도에서 멈췄으면 줄에 남은 칸을 비운다
       PZ.solverNodes = nodes;
       return nodes > budget ? -1 : found;
     }
     // 찍지 않고 추론만으로 정해지지 않는 변의 수 (모순이면 -1)
     function undecided() {
-      const e = new Int8Array(ed.E);
+      const e = new Int8Array(E);
+      markAll();
       if (!propagate(e)) return -1;
       while (noEarlyClose(e)) if (!propagate(e)) return -1;
       let k = 0;

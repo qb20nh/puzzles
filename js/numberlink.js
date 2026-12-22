@@ -30,12 +30,16 @@
     const done = new Uint8Array(K);
     const comp = new Int32Array(N);
     const stack = new Int32Array(N);
+    const all = PZ.range(N);
     // 상태 검사: cur = 지금 잇는 쌍, head = 그 쌍의 머리 (가장 자주 불려서 이웃을 형식 배열로, 버퍼는 다시 쓴다)
-    const nbT = nb.map((a) => Int32Array.from(a)), used = new Uint8Array(N);
-    const touches = (c, x) => { const a = nbT[c]; for (let i = 0; i < a.length; i++) if (comp[a[i]] === x) return true; return false; };
-    const feasible = (cur, head) => {
+    const nbT = nb.map((a) => Int32Array.from(a));
+    // 칸 c에 맞닿은 빈 요소들 (요소 번호를 비트로: 빈 요소끼리는 맞닿지 않아 64칸 판까지 32개를 넘지 않는다)
+    const meets = (c) => { const a = nbT[c]; let m = 0; for (let i = 0; i < a.length; i++) { const x = comp[a[i]]; if (x >= 0) m |= 1 << x; } return m; };
+    // near1·near2: 앞선 (들어맞던) 상태에서 바뀐 칸 둘의 이웃. 막다른지는 그 칸들만 새로 달라질 수 있다
+    const feasible = (cur, head, near1, near2) => {
       // 막다른 빈칸: 빈칸은 경로 가운데에 놓이므로 열린 이웃이 둘 이상 있어야 한다 (가장 싸고 자주 걸려서 먼저 본다)
-      for (let c = 0; c < N; c++) {
+      for (let q = near1.length + near2.length - 1; q >= 0; q--) {
+        const c = q < near1.length ? near1[q] : near2[q - near1.length];
         if (own[c] !== -1) continue;
         let deg = 0;
         const a = nbT[c];
@@ -63,25 +67,18 @@
         nc++;
       }
       // 각 빈 요소는 남은 쌍 하나가 양 끝 모두 닿아야 채울 수 있다
-      for (let x = 0; x < nc; x++) used[x] = 0;
+      let used = 0;
       for (let k = 0; k < K; k++) {
         if (done[k]) continue;
         const e1 = k === cur ? head : A[k], e2 = B[k], a1 = nbT[e1];
-        let next = false;
+        const both = meets(e1) & meets(e2);
+        used |= both;
+        if (both) continue;
+        let next = false; // 두 끝이 이미 붙어 있으면 빈칸 없이도 이을 수 있다
         for (let i = 0; i < a1.length; i++) if (a1[i] === e2) next = true;
-        if (next) { // 이미 붙어 있음
-          for (let i = 0; i < a1.length; i++) { const x = comp[a1[i]]; if (x >= 0 && touches(e2, x)) used[x] = 1; }
-          continue;
-        }
-        let ok = false;
-        for (let i = 0; i < a1.length; i++) {
-          const x = comp[a1[i]];
-          if (x >= 0 && touches(e2, x)) { ok = true; used[x] = 1; }
-        }
-        if (!ok) return false;
+        if (!next) return false;
       }
-      for (let x = 0; x < nc; x++) if (!used[x]) return false;
-      return true;
+      return used === (nc >= 32 ? -1 : (1 << nc) - 1);
     };
     let count = 0, nodes = 0;
     const order = PZ.range(K).sort((a, b) => {
@@ -102,14 +99,14 @@
         for (const d of nb[head]) {
           if (d === B[k]) {
             done[k] = 1;
-            const stop = (oi + 1 === K || feasible(-1, -1)) && solvePair(oi + 1);
+            const stop = (oi + 1 === K || feasible(-1, -1, nbT[head], nbT[d])) && solvePair(oi + 1);
             done[k] = 0;
             if (stop) return true;
             continue;
           }
           if (own[d] !== -1) continue;
           own[d] = k;
-          const stop = feasible(k, d) && walk(d);
+          const stop = feasible(k, d, nbT[head], nbT[d]) && walk(d);
           own[d] = -1;
           if (stop) return true;
         }
@@ -117,7 +114,7 @@
       };
       return walk(A[k]);
     };
-    if (feasible(-1, -1)) solvePair(0);
+    if (feasible(-1, -1, all, [])) solvePair(0);
     if (stat) stat.nodes = nodes;
     return nodes > budget ? -1 : count;
   }

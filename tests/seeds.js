@@ -1,10 +1,10 @@
-// 판 번호 1~999를 미리 골라 둔 씨앗에 잇습니다 (js/seeds.js를 만듭니다).
+// 판 번호 1~999를 미리 골라 둔 씨앗에 잇습니다 (js/seeds/<퍼즐id>.js를 만듭니다).
 //  bun tests/seeds.js grade <퍼즐id> <단계> <처음 씨앗> <끝 씨앗>
 //      씨앗마다 .cache/seeds/<퍼즐>.<단계>.jsonl에 덧붙입니다 (이미 잰 씨앗은 건너뜀):
 //        - 답 수를 끝까지 세며 만들고(PZ.record), 어림과 어긋난 횟수가 있으면 { miss }만 적는다 (표에 못 쓰는 씨앗)
 //        - 어긋남이 없으면 앱처럼 어림으로 만든 시간(genMs), 퍼즐이 표에 적어 둘 값(hint), 사람 시간 추정(T)
 //  bun tests/seeds.js pick [퍼즐id,...]
-//      잰 씨앗 가운데 단계마다 999개를 골라 js/seeds.js를 다시 씁니다. 고르는 기준:
+//      잰 씨앗 가운데 단계마다 999개를 골라 js/seeds/<퍼즐id>.js를 다시 씁니다. 고르는 기준:
 //        - 어긋남이 있거나 어림으로 만드는 데 SLOW ms(기본 70)가 넘은 씨앗은 뺀다 (같은 판도 잴 때마다 25~45%씩 달라 100ms보다 넉넉히 낮게)
 //        - 단계마다 T 순으로 이어진 999개를 고른다. 이웃 단계 사이 뒤집힘(아래 단계 판이 위 단계 판보다 오래 걸리는 짝)이
 //          5% 이하이고 중간값 비가 1.8~3.2배인 조합 가운데, 단계 안 흩어짐(상위 10% ÷ 하위 10%)이 가장 작은 것
@@ -18,7 +18,7 @@ const { PZ, get, humanT } = require('./grade.js');
 
 const ROOT = path.join(__dirname, '..');
 const CACHE = path.join(ROOT, '.cache', 'seeds');
-const OUT = path.join(ROOT, 'js', 'seeds.js');
+const OUT = path.join(ROOT, 'js', 'seeds'); // 퍼즐마다 한 파일: 퍼즐 하나를 열 때 그 퍼즐의 표만 받게 (느린 네트워크)
 const LV = ['easy', 'normal', 'hard'];
 const COUNT = 999, SLOW = +(process.env.SLOW || 70), LIMIT = 100, MAXINV = 0.05, STEP = [1.8, 3.2];
 const now = () => Number(process.hrtime.bigint()) / 1e6;
@@ -125,32 +125,31 @@ function boardsPrint(id, d, list) {
   return (h >>> 0).toString(36);
 }
 function readOut() {
-  const src = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
-  const m = src.match(/PZ\.SEEDS = (\{[\s\S]*?\});/), h = src.match(/PZ\.HINTS = (\{[\s\S]*?\});/);
-  const table = m ? JSON.parse(m[1]) : {};
+  const copy = (x) => JSON.parse(JSON.stringify(x || {}));
+  const table = copy(PZ.SEEDS); // tests/grade.js가 js/seeds/를 읽어 둔 것
   // 표에 적어 둔 값(PZ.HINTS)은 퍼즐 목록과 섞이지 않게 숨은 칸에
-  Object.defineProperty(table, 'hints', { value: h ? JSON.parse(h[1]) : {}, enumerable: false });
+  Object.defineProperty(table, 'hints', { value: copy(PZ.HINTS), enumerable: false });
   return table;
 }
-function writeOut(table) {
-  const fp = {};
-  for (const id of Object.keys(table)) fp[id] = Object.fromEntries(LV.map((d) => [d, boardsPrint(id, d, decode(table[id][d]))]));
-  const ids = PZ.catalog.map((c) => c.id).filter((id) => table[id]);
-  const body = '{\n' + ids.map((id) => `  ${JSON.stringify(id)}: {\n` + LV.map((d) => `    ${JSON.stringify(d)}: ${JSON.stringify(table[id][d])}`).join(',\n') + '\n  }').join(',\n') + '\n}';
-  fs.writeFileSync(OUT, [
-    '// 판 번호 1~999에 잇는 씨앗 (tests/seeds.js pick이 만듭니다. 손으로 고치지 마십시오)',
-    '// 단계마다 사람 시간 추정이 고르고(이웃 단계와 뒤집힘 5% 이하), 빨리 만들어지는 씨앗만 골라, 어림 시간이 짧은 것부터 스테이지 1~999로 늘어놓았습니다.',
-    '// 글자: 씨앗 하나를 64진 두 글자(4096 이상이 있는 단계는 세 글자)로 이은 것',
-    '(function () {',
-    "  const G = typeof window !== 'undefined' ? window : globalThis;",
-    `  G.PZ.SEEDS = ${body};`,
-    '  // 판마다 미리 재어 둔 값 (64진 한 글자, 스테이지 순). 퍼즐의 hint가 주고 생성기가 PZ.hint로 받는다',
-    `  G.PZ.HINTS = ${JSON.stringify(table.hints || {})};`,
-    '  // 판 1~3번의 지문 (tests/check.js가 생성기가 그대로인지 본다)',
-    `  G.PZ.SEEDS_PRINT = ${JSON.stringify(fp)};`,
-    '})();',
-    '',
-  ].join('\r\n'));
+function writeOut(table, ids) {
+  fs.mkdirSync(OUT, { recursive: true });
+  for (const id of ids) {
+    const print = Object.fromEntries(LV.map((d) => [d, boardsPrint(id, d, decode(table[id][d]))])), k = JSON.stringify(id), hints = table.hints[id];
+    fs.writeFileSync(path.join(OUT, id + '.js'), [
+      '// 스테이지 1~999에 잇는 씨앗 (tests/seeds.js pick이 만듭니다. 손으로 고치지 마십시오. 읽는 법: js/common.js의 PZ.unpack)',
+      '(function () {',
+      "  const PZ = (typeof window !== 'undefined' ? window : globalThis).PZ;",
+      '  const put = (name, v) => { (PZ[name] = PZ[name] || {})[' + k + '] = v; };',
+      "  put('SEEDS', {",
+      LV.map((d) => `    ${JSON.stringify(d)}: ${JSON.stringify(table[id][d])}`).join(',\r\n'),
+      '  });',
+      ...(hints ? ['  // 판마다 미리 재어 둔 값 (스테이지 순). 퍼즐의 hint가 주고 생성기가 PZ.hint로 받는다', `  put('HINTS', ${JSON.stringify(hints)});`] : []),
+      '  // 판 1~3번의 지문 (tests/check.js가 생성기가 그대로인지 본다)',
+      `  put('SEEDS_PRINT', ${JSON.stringify(print)});`,
+      '})();',
+      '',
+    ].join('\r\n'));
+  }
 }
 
 // 표의 모든 스테이지를 앱처럼 만들어 시간을 잰다. 끝까지 세어 만든 판과 다르면 알린다
@@ -211,7 +210,7 @@ else if (cmd === 'pick') {
     });
     if (Object.keys(hints).length) table.hints[id] = hints; else delete table.hints[id];
   }
-  writeOut(table);
+  writeOut(table, idsOf(a1));
   report(table, idsOf(a1));
 } else if (cmd === 'report') report(readOut(), idsOf(a1));
 else if (cmd === 'time') timeAll(idsOf(a1));

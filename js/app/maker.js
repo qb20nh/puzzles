@@ -69,6 +69,8 @@ export function makeAhead(c, p, mode, seed, wanted) {
 }
 
 // 화면이 뜬 뒤 한가할 때 일꾼을 미리 띄워 둔다 (첫 문제를 고를 때 일꾼 파일을 기다리지 않게)
-export function warmUp() {
+/** @param {boolean} now 퍼즐 주소로 바로 열었으면 곧 쓰므로 바로 띄운다 */
+export function warmUp(now) {
+  if (now) { if (!worker && !pending) startWorker(); return; }
   (window.requestIdleCallback || ((f) => setTimeout(f, 800)))(() => { if (!worker && !pending) startWorker(); });
 }

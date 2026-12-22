@@ -8,7 +8,8 @@ const dir = path.join(__dirname, '..', 'js');
 const ctx = vm.createContext({ console, Date, Math, JSON });
 const load = (f) => vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
 // 화면처럼: 공통 도구와 목록을 먼저, 퍼즐 스크립트는 목록에 적힌 대로
-['common.js', 'entry.js', 'catalog.js', 'seeds.js'].filter((f) => fs.existsSync(path.join(dir, f))).forEach(load);
+['common.js', 'entry.js', 'catalog.js'].forEach(load);
+if (fs.existsSync(path.join(dir, 'seeds'))) fs.readdirSync(path.join(dir, 'seeds')).forEach((f) => load('seeds/' + f)); // 스테이지 번호 → 씨앗 표 (퍼즐마다 한 파일)
 const PZ = ctx.PZ;
 let fail = 0;
 for (const c of PZ.catalog) {
@@ -18,10 +19,12 @@ for (const c of PZ.catalog) {
   if (c.file !== c.id + '.js') { console.log(`퍼즐 파일 이름은 <id>.js여야 합니다 (js/boot.js가 미리 받는다): ${c.id}`); fail++; }
   if (!p || p.title !== c.title || sub !== c.sub) { console.log(`목록(catalog.js)과 퍼즐이 다릅니다: ${c.id}`); fail++; }
 }
+const boot = /\^\(([a-z|]+)\)\$/.exec(fs.readFileSync(path.join(dir, 'boot.js'), 'utf8'));
+if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join('|')) { console.log('js/boot.js의 숫자 입력 퍼즐 목록이 js/catalog.js의 entry와 다릅니다'); fail++; }
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }
-// 판 번호 표(js/seeds.js): 퍼즐·단계마다 서로 다른 씨앗 PZ.BOARDS개, 그리고 판 1~3번이 표를 만들 때와 같은지
+// 판 번호 표(js/seeds/<id>.js): 퍼즐·단계마다 서로 다른 씨앗 PZ.BOARDS개, 그리고 판 1~3번이 표를 만들 때와 같은지
 // (생성기를 고쳐 판이 바뀌면 고른 판의 난이도가 더는 맞지 않으므로 bun tests/seeds.js로 다시 골라야 한다)
-if (!PZ.SEEDS) { console.log('js/seeds.js(판 번호 표)가 없습니다'); fail++; }
+if (!PZ.SEEDS) { console.log('js/seeds/(판 번호 표)가 없습니다'); fail++; }
 else for (const p of PZ.puzzles) for (const d of ['easy', 'normal', 'hard']) {
   const t = PZ.SEEDS[p.id] && PZ.SEEDS[p.id][d];
   if (!t) { console.log(`판 번호 표에 없습니다: ${p.id} ${d}`); fail++; continue; }

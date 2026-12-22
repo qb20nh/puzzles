@@ -7,7 +7,7 @@ export const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' 
 const base = new URL('./', location.href).href;
 const checkURL = (u) => {
   const href = new URL(u, base).href, rest = href.slice(base.length);
-  if (!href.startsWith(base) || !/^(js\/[\w-]+\.js|sw\.js)$/.test(rest)) throw new TypeError('허락하지 않은 스크립트 주소: ' + u);
+  if (!href.startsWith(base) || !/^(js\/(seeds\/)?[\w-]+\.js|sw\.js)$/.test(rest)) throw new TypeError('허락하지 않은 스크립트 주소: ' + u);
   return href;
 };
 const tt = /** @type {any} */ (window).trustedTypes; // 아직 lib.dom에 없다

@@ -7,7 +7,8 @@ const vm = require('vm');
 const dir = path.join(__dirname, '..', 'js');
 const ctx = vm.createContext({ console, Date, Math, JSON });
 const load = (f) => vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
-['common.js', 'entry.js', 'catalog.js', 'seeds.js'].filter((f) => fs.existsSync(path.join(dir, f))).forEach(load);
+['common.js', 'entry.js', 'catalog.js'].forEach(load);
+if (fs.existsSync(path.join(dir, 'seeds'))) fs.readdirSync(path.join(dir, 'seeds')).forEach((f) => load('seeds/' + f)); // 스테이지 번호 → 씨앗 표 (퍼즐마다 한 파일)
 const PZ = ctx.PZ;
 for (const c of PZ.catalog) load(c.file);
 const get = (id) => PZ.puzzles.find((x) => x.id === id);

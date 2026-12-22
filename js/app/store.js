@@ -64,7 +64,10 @@ export function firstVisit(id) {
 // 퍼즐·난이도·화면 폭마다 실제로 그려진 판·숫자판 높이 (만드는 동안 그만큼 자리를 잡아 두려고)
 /** @typedef {{ b: number, p: number }} Size  b: 판, p: 숫자판 */
 const sizeKey = (id, mode) => `pz-h-${id}-${mode}-${Math.round(innerWidth / 20)}-${Math.round(innerHeight / 40)}`;
-/** @returns {Size | null} */
-export const readSize = (id, mode) => json(sizeKey(id, mode));
+/** 적어 둔 것이 없으면 화면 크기를 묻지 않는다 (물으면 브라우저가 배치부터 해서 처음 여는 느린 휴대폰이 멈칫한다) @returns {Size | null} */
+export const readSize = (id, mode) => {
+  try { if (!Object.keys(localStorage).some((k) => k.startsWith(`pz-h-${id}-${mode}-`))) return null; } catch (e) { return null; }
+  return json(sizeKey(id, mode));
+};
 /** @param {Size} size */
 export const writeSize = (id, mode, size) => set(sizeKey(id, mode), JSON.stringify(size));

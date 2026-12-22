@@ -2,7 +2,7 @@
 // CSS를 따로 받으면 느린 네트워크에서 한 번 더 오가야 첫 화면이 그려지므로, 첫 화면 것만 HTML에 함께 보낸다.
 // 고르는 법: 목록 화면에서 보이는 태그·클래스·id만으로 된 선택자를 남긴다. 넉넉히 남기고(모르는 꼴은 남김), 다음만 뺀다.
 //  - 목록에 없는 것을 가리키는 선택자, :has(…)(퍼즐·만든 분들 화면용), :hover·:active(그 전에 style.css가 온다)
-//  - 남은 규칙이 쓰지 않는 변수, @keyframes·@starting-style
+//  - 남은 규칙이 쓰지 않는 변수와 @keyframes, @starting-style
 const crypto = require('crypto');
 
 // { … } 덩어리로 나눈다: [{ head, body }], body는 글자 그대로
@@ -66,13 +66,14 @@ function critical(css, html) {
   // 규칙을 고른다: { head, decls } 또는 { head, rules }
   const pick = (text) => blocks(text).map(({ head, body }) => {
     if (/^@(media|supports)\b/.test(head)) { const rules = pick(body); return rules.length ? { head, rules } : null; }
+    if (/^@keyframes\b/.test(head)) return { head, frames: body.replace(/\s+/g, ' ') };
     if (head[0] === '@') return null;
     const sels = split(head, ',').filter(wanted);
     return sels.length ? { head: sels.join(','), decls: split(body, ';') } : null;
   }).filter(Boolean);
   const tree = pick(css.replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, ''));
   // 쓰는 변수만 (변수가 부르는 변수까지)
-  const all = [], walk = (rs) => rs.forEach((r) => (r.rules ? walk(r.rules) : all.push(...r.decls)));
+  const all = [], walk = (rs) => rs.forEach((r) => { if (r.rules) walk(r.rules); else if (r.decls) all.push(...r.decls); });
   walk(tree);
   const used = new Set(), names = (d) => [...d.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]);
   let todo = all.filter((d) => !d.startsWith('--')).flatMap(names);
@@ -83,7 +84,9 @@ function critical(css, html) {
     todo.push(...all.filter((d) => d.startsWith(v + ':')).flatMap(names));
   }
   const keep = (d) => !d.startsWith('--') || used.has(d.slice(0, d.indexOf(':')));
+  const animated = (name) => all.some((d) => /^animation(-name)?:/.test(d) && new RegExp(`(^|[\\s,:])${name}($|[\\s,])`).test(d));
   const print = (rs) => rs.map((r) => {
+    if (r.frames) return animated(r.head.split(/\s+/)[1]) && `${r.head}{${r.frames}}`;
     const inner = r.rules ? print(r.rules) : r.decls.filter(keep).map((d) => d.replace(/\s+/g, ' ').replace(/^([\w-]+): /, '$1:')).join(';');
     return inner && `${r.head.replace(/\s+/g, ' ')}{${inner}}`;
   }).filter(Boolean).join('');

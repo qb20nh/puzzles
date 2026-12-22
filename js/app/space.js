@@ -5,7 +5,13 @@ import { readSize, writeSize } from './store.js';
 
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
 
-const PADDED = new Set(['klotski', 'tilt', 'numberlink', 'masyu']); // 숫자 입력 퍼즐 말고도 아래 단추판이 있는 퍼즐
+// 처음 여는 퍼즐의 숫자판·단추판 자리: 단추 줄 수 (높이는 style.css의 .padph). 틀리면 판이 그려질 때 화면이 밀린다
+const ONE_ROW = new Set(['klotski', 'tilt', 'numberlink', 'masyu', 'chess']);
+const padRows = (c, mode) => {
+  if (c.id === 'sumpath') return mode === 'hard' ? 'sum3' : 'sum';
+  if (c.id === 'chess' && mode === 'normal') return 'two'; // 말 종류가 많다
+  return ONE_ROW.has(c.id) || (c.id === 'futoshiki' && mode === 'easy') ? 'one' : c.entry ? 'two' : '';
+};
 const board = $('board'), pad = $('pad');
 let shownId = null;
 // 새 문제를 만드는 동안 판이 inert가 되면 초점이 빠진다: 판에 초점이 있었으면 새 판에 다시 준다
@@ -34,9 +40,11 @@ export function holdSpace(c, mode) {
   const saved = readSize(c.id, mode);
   const ph = PZ.el('div', { class: 'board boardph' + (c.id === 'klotski' ? ' tall' : c.id === 'nonogram' ? ' wide' : '') }, board);
   if (saved && saved.b) ph.style.height = saved.b + 'px';
-  const padH = saved ? saved.p : c.entry || PADDED.has(c.id) ? 112 : 0;
-  pad.hidden = !padH;
-  if (padH) PZ.el('div', { class: 'padph', style: `height:${padH}px` }, pad);
+  const rows = padRows(c, mode);
+  pad.hidden = saved ? !saved.p : !rows;
+  if (pad.hidden) return;
+  const pp = PZ.el('div', { class: 'padph ' + rows }, pad);
+  if (saved) pp.style.height = saved.p + 'px';
 }
 
 /** 새 판을 그린 뒤: 판에 초점이 있었으면 돌려주고, 높이를 기억한다 @param {SVGElement | null} svg */

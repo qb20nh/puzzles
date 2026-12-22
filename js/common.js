@@ -12,7 +12,7 @@
     PZ.puzzles.push(p);
   };
 
-  // 스테이지 번호(1~BOARDS) → 생성기 씨앗. js/seeds.js의 표(tests/seeds.js가 고른 씨앗, 쉬운 것부터)가 있으면 그것을, 없으면 번호를 그대로 쓴다
+  // 스테이지 번호(1~BOARDS) → 생성기 씨앗. js/seeds/<id>.js의 표(tests/seeds.js가 고른 씨앗, 쉬운 것부터)가 있으면 그것을, 없으면 번호를 그대로 쓴다
   PZ.BOARDS = 999;
   // 표의 글자열 → 수 BOARDS개. 64진 글자를 6비트씩 이어 붙인 비트열을 수마다 같은 비트 수로 나눈다
   // (비트 수 = 글자 수×6 ÷ BOARDS 내림: 씨앗은 보통 12비트 = 두 글자, 맞는 판이 드문 단계만 더 넓다)
@@ -262,7 +262,7 @@
   PZ.solverNodes = 0;
   // ---------- 생성기의 답 수 세기: 미리 확인한 씨앗은 어림으로 ----------
   // 생성기는 답 수를 PZ.counter(solveCount)로 센다. 보통은 끝까지 센다.
-  // PZ.guess를 켜면(앱이 js/seeds.js 표의 씨앗으로 만들 때) 마디를 PZ.GUESS개까지만 보고, 그 안에 끝나지 않으면 "답 하나"로 어림한다.
+  // PZ.guess를 켜면(앱이 js/seeds/ 표의 씨앗으로 만들 때) 마디를 PZ.GUESS개까지만 보고, 그 안에 끝나지 않으면 "답 하나"로 어림한다.
   // 판을 만드는 데 드는 시간은 대부분 답이 하나뿐임을 끝까지 확인하는 데 들기 때문이다.
   // PZ.record를 켜면(tests/seeds.js가 씨앗을 잴 때) 두 방식을 모두 돌려 하나라도 다르면 PZ.misses를 늘리고, 끝까지 센 값을 쓴다.
   // 표에는 어긋남이 한 번도 없던 씨앗만 고르므로, 앱이 어림으로 만든 판은 끝까지 세어 만든 판과 똑같다 (답이 하나뿐)
@@ -338,24 +338,33 @@
     const num = (el, k) => parseFloat(el.getAttribute(k));
     const TR = /^translate\(\s*(-?[\d.]+(?:e-?\d+)?)(?:px)?\s*[, ]\s*(-?[\d.]+(?:e-?\d+)?)(?:px)?\s*\)$/;
     // 판까지 올라가며 평행 이동만 더한다. 돌리기·늘리기가 있으면 null
-    const shift = (el) => {
-      let tx = 0, ty = 0;
-      for (let e = el; e && e !== svg; e = e.parentNode) {
-        for (const t of [e.getAttribute('transform'), e.style && e.style.transform]) {
-          if (!t || t === 'none') continue;
-          const m = TR.exec(t.trim());
-          if (!m) return null;
-          tx += +m[1]; ty += +m[2];
-        }
+    // 묶음마다 한 번만 구한다 (shifts·chains는 한 차례 맞추는 동안만 쓴다: 조각이 많은 판에서 느린 휴대폰이 멈칫하지 않게)
+    const shifts = new Map(), chains = new Map();
+    const shift = (e) => {
+      if (!e || e === svg) return [0, 0];
+      if (shifts.has(e)) return shifts.get(e);
+      const up = shift(e.parentNode);
+      let r = up;
+      if (up) for (const t of [e.getAttribute('transform'), e.hasAttribute('style') && e.style.transform]) {
+        if (!t || t === 'none') continue;
+        const m = TR.exec(t.trim());
+        if (!m) { r = null; break; }
+        r = [r[0] + +m[1], r[1] + +m[2]];
       }
-      return [tx, ty];
+      shifts.set(e, r);
+      return r;
+    };
+    // 자기부터 판까지의 class와 태그
+    const chain = (e) => {
+      if (!e || e === svg) return '';
+      if (!chains.has(e)) chains.set(e, (e.getAttribute('class') || '') + '/' + e.tagName + '|' + chain(e.parentNode));
+      return chains.get(e);
     };
     // 원래 굵기(단위)와 선이 있는지. 같은 class 사슬이면 같으므로 기억해 둔다
     const strokeOf = (el) => {
-      let key = '';
-      for (let e = el; e && e !== svg; e = e.parentNode) key += (e.getAttribute('class') || '') + '/' + e.tagName + '|';
+      const key = chain(el);
       if (!widths.has(key)) {
-        el.style.strokeWidth = '';
+        if (el.style.strokeWidth) el.style.strokeWidth = '';
         const cs = getComputedStyle(el), w = parseFloat(cs.strokeWidth) || 0;
         widths.set(key, cs.stroke && cs.stroke !== 'none' && w > 0 ? w : 0);
       }
@@ -376,9 +385,8 @@
         o = {};
         for (const k of { rect: ['x', 'y', 'width', 'height'], line: ['x1', 'y1', 'x2', 'y2'], path: ['d'], polyline: ['points'] }[tag]) o[k] = el.getAttribute(k);
         orig.set(el, o);
-      }
-      for (const k in o) if (o[k] !== null) el.setAttribute(k, o[k]);
-      el.style.strokeWidth = '';
+      } else for (const k in o) if (o[k] !== null) el.setAttribute(k, o[k]);
+      if (el.style.strokeWidth) el.style.strokeWidth = '';
       const t = shift(el);
       if (!t) return;
       const w = strokeOf(el), dw = w ? Math.max(1, Math.round(w * s)) : 0;
@@ -437,12 +445,23 @@
       if (!(L > 0)) return;
       el.style.strokeDasharray = `0 ${+(L / Math.max(3, Math.round(L / d[1]))).toFixed(4)}`;
     };
-    const snapTree = (n) => {
-      if (n.nodeType !== 1 || !n.isConnected) return;
-      snapEl(n);
-      for (const e of n.querySelectorAll('rect,line,path,polyline')) snapEl(e);
-      if (n.matches(DOTTED)) evenDots(n);
-      for (const e of n.querySelectorAll(DOTTED)) evenDots(e);
+    // 바뀐 것(과 그 안의 것)을 한 번에 맞춘다. 굵기를 먼저 다 읽고 나서 고친다: 번갈아 하면 그때마다 브라우저가 스타일을 다시 계산한다
+    const SHAPES = 'rect,line,path,polyline';
+    const snapAll = (nodes) => {
+      const shapes = new Set(), dotted = new Set();
+      for (const n of nodes) {
+        if (n.nodeType !== 1 || !n.isConnected) continue;
+        if (n.matches(SHAPES)) shapes.add(n);
+        if (n.matches(DOTTED)) dotted.add(n);
+        if (!n.firstChild) continue;
+        for (const e of n.querySelectorAll(SHAPES)) shapes.add(e);
+        for (const e of n.querySelectorAll(DOTTED)) dotted.add(e);
+      }
+      shifts.clear(); chains.clear();
+      shapes.forEach(strokeOf);
+      shapes.forEach(snapEl);
+      shifts.clear(); chains.clear();
+      dotted.forEach(evenDots);
     };
     // 판 상자 자체를 기기 화소 경계로 옮기고 (브라우저는 SVG 상자를 화소에 붙여 그리므로, 보고된 위치가
     // 화소 사이면 그린 위치와 어긋난다), 상자 안에서는 viewBox를 밀어 칸 경계를 화소 경계에 맞춘다
@@ -474,7 +493,7 @@
       svg.style.width = svg.style.height = '';
       const avail = svg.getBoundingClientRect().width;
       if (!(avail > 0)) { svg.style.width = keepW; svg.style.height = keepH; return; }
-      if (avail === lastAvail && dpr === lastDpr) { svg.style.width = keepW; svg.style.height = keepH; if (align()) snapTree(svg); return; }
+      if (avail === lastAvail && dpr === lastDpr) { svg.style.width = keepW; svg.style.height = keepH; if (align()) snapAll([svg]); return; }
       lastAvail = avail; lastDpr = dpr;
       const n = Math.max(1, Math.floor((avail * dpr * step) / W + 1e-6)); // 칸(간격 포함) 하나의 기기 화소 수
       s = n / step;
@@ -484,16 +503,13 @@
       svg.style.height = dH / dpr + 'px';
       vx = vy = -1;
       align();
-      snapTree(svg);
+      snapAll([svg]);
     };
     const mo = new MutationObserver((list) => {
       if (!s) return;
       const changed = align();
-      if (changed) return snapTree(svg);
-      for (const m of list) {
-        if (m.type === 'childList') m.addedNodes.forEach(snapTree);
-        else snapTree(m.target);
-      }
+      if (changed) return snapAll([svg]);
+      snapAll(list.flatMap((m) => (m.type === 'childList' ? [...m.addedNodes] : [m.target])));
     });
     mo.observe(svg, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => requestAnimationFrame(fit)) : null;

@@ -89,7 +89,7 @@ export interface PZNamespace {
   rng(seed: number): () => number;
   /** 판 번호는 1~BOARDS */
   BOARDS: number;
-  /** 판 번호 → 생성기 씨앗 (js/seeds.js의 표) */
+  /** 판 번호 → 생성기 씨앗 (js/seeds/<id>.js의 표) */
   /** 표의 글자열(64진, 같은 비트 수씩 이은 수 BOARDS개)을 수 목록으로 */
   unpack(t: string): number[];
   seedOf(id: string, mode: Mode, n: number): number;

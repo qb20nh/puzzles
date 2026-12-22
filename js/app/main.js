@@ -1,7 +1,7 @@
 // 화면 사이 길찾기와 단추·키 연결. 주소: #퍼즐id/난이도/번호, #credits, 빈 주소는 목록
 import { $, DIFF_NAMES, scriptURL, lightDismiss } from './dom.js';
 import { buildCards, refreshCards, focusCard, fillCredits } from './menu.js';
-import { loadPuzzle, loadSeeds, findPuzzle } from './loader.js';
+import { loadPuzzle, findPuzzle, seedsOf } from './loader.js';
 import { generate, makeAhead, warmUp } from './maker.js';
 import { setGoalOnly, firstRules } from './rules.js';
 import { holdSpace } from './space.js';
@@ -35,6 +35,20 @@ function chooser(p, mode) {
 }
 
 // ---------- 화면 ----------
+// 첫 화면(목록 또는 판)이 다 뜬 때. 급하지 않은 일(서비스 워커)은 이 뒤에 해서 느린 네트워크를 나눠 쓰지 않는다
+let settle = () => {};
+const settled = new Promise((r) => { settle = () => r(undefined); });
+// 지금 바뀐 것이 그려진 다음에. 뒤에 있는 탭처럼 그리지 않는 화면에서는 기다리지 않는다
+const afterPaint = (f) => {
+  let ran = false;
+  const run = () => { if (!ran) { ran = true; f(); } };
+  requestAnimationFrame(() => setTimeout(run));
+  setTimeout(run, 300);
+};
+let booted = false; // 첫 길찾기가 끝났는지. 퍼즐 주소로 바로 열 때는 급하지 않은 일을 뒤로 미룬다 (느린 휴대폰)
+let cardsBuilt = false;
+const readyCards = () => { if (!cardsBuilt) { cardsBuilt = true; buildCards(); } };
+
 // 목록에서 보던 자리. 브라우저는 퍼즐 화면이 아직 보일 때 자리를 되돌려 엉뚱한 곳에 멈추므로, 목록을 다시 그린 뒤 직접 되돌린다.
 // 새로 읽어도 남도록 탭마다 저장해 둔다
 const LIST_Y = 'pz-list-y';
@@ -53,10 +67,12 @@ function showCredits() {
   window.scrollTo(0, 0);
   $('fcredits').setAttribute('aria-current', 'page');
   $('ctitle').focus();
+  settle();
 }
 
 function showMenu(from) {
   const wasPlaying = !play.hidden;
+  readyCards();
   refreshCards();
   menu.hidden = false;
   listShown = true;
@@ -65,18 +81,21 @@ function showMenu(from) {
   document.title = '심심풀이 퍼즐';
   window.scrollTo(0, Number(sessionStorage.getItem(LIST_Y)) || 0);
   if (wasPlaying && from) focusCard(from.c.id);
+  settle();
 }
 
 /** @param {CatalogEntry} c */
 function showPuzzle(c, mode, seed) {
   const entering = play.hidden;
-  if (entering) window.scrollTo(0, 0); // 목록에서 들어올 때는 맨 위부터
+  if (entering && booted) window.scrollTo(0, 0); // 목록에서 들어올 때는 맨 위부터 (처음 열었을 때는 이미 맨 위다)
   menu.hidden = true;
   play.hidden = false;
   document.title = `${c.title} · 심심풀이 퍼즐`;
   const me = session.begin(c, mode, seed);
   $('ptitle').textContent = c.title;
-  if (entering) $('ptitle').focus({ preventScroll: true }); // 화면 읽기 프로그램이 새 화면의 제목부터 읽게
+  // 화면 읽기 프로그램이 새 화면의 제목부터 읽게
+  if (entering && booted) $('ptitle').focus({ preventScroll: true });
+  else if (entering) afterPaint(() => { if (session.current() === me && document.activeElement === document.body) $('ptitle').focus({ preventScroll: true }); });
   holdSpace(c, mode);
   $('msg').textContent = '';
   session.closeDone();
@@ -101,13 +120,19 @@ function showPuzzle(c, mode, seed) {
         if (session.current() !== me) return;
         session.show(p, q, `스테이지 ${seed}`, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
         sessionStorage.removeItem(RELOADED);
-        firstRules(p);
-        // 푸는 동안 다음 스테이지를 미리 만들어 둔다 (깨고 넘어갈 때 기다리지 않게)
-        me.next = seed < PZ.BOARDS ? makeAhead(c, p, mode, seed + 1, (s) => session.current()?.next === s) : null;
+        // 판부터 그린다. 규칙 창까지 한 번에 그리면 느린 휴대폰이 그동안 멈춘다
+        afterPaint(() => {
+          settle();
+          if (session.current() !== me) return;
+          firstRules(p, () => session.current() === me);
+          // 푸는 동안 다음 스테이지를 미리 만들어 둔다 (깨고 넘어갈 때 기다리지 않게)
+          me.next = seed < PZ.BOARDS ? makeAhead(c, p, mode, seed + 1, (s) => session.current()?.next === s) : null;
+        });
       }).catch(() => recover(me));
     },
     () => {
       clearTimeout(slow);
+      settle();
       if (session.current() !== me) return;
       pinfo.textContent = '퍼즐을 받지 못했습니다. 인터넷 연결을 확인하십시오. ';
       PZ.el('button', { type: 'button', class: 'retry' }, pinfo, '다시 받기').addEventListener('click', route);
@@ -212,22 +237,23 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- 시작 ----------
 dropOldSaves();
-buildCards();
 window.addEventListener('hashchange', route);
 route();
-warmUp();
-window.addEventListener('load', () => { loadSeeds().catch(() => {}); });
+booted = true;
+settled.then(readyCards);
+warmUp(!!session.current());
 
 // 한 번 받은 파일을 저장해 두어 느린 네트워크·오프라인에서도 바로 열리게 (sw.js). 저절로 새로 읽지 않는다 (KWCAG 7.2.1)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.updated) updateReady = true; });
   const conn = /** @type {any} */ (navigator).connection;
   const slowNet = !!(conn && (conn.saveData || /2g|3g/.test(conn.effectiveType || '')));
-  window.addEventListener('load', () => {
+  const loaded = new Promise((r) => { if (document.readyState === 'complete') r(undefined); else window.addEventListener('load', r); });
+  Promise.all([loaded, settled]).then(() => {
     navigator.serviceWorker.register(scriptURL('sw.js')).then(() => navigator.serviceWorker.ready).then((reg) => {
-      // 빠른 연결이면 남은 퍼즐 파일도 조용히 받아 두어 어느 퍼즐이든 바로, 오프라인에서도 열리게 한다.
+      // 씨앗 표는 작으므로(모두 85KB) 늘 받아 두고, 빠른 연결이면 남은 퍼즐 파일도 조용히 받아 두어 어느 퍼즐이든 바로, 오프라인에서도 열리게 한다.
       // 데이터 절약 모드나 느린 연결에서는 받지 않는다
-      if (!slowNet && reg.active) reg.active.postMessage({ precache: ['entry.js', ...PZ.catalog.map((c) => c.file)].map((f) => 'js/' + f) });
+      if (reg.active) reg.active.postMessage({ precache: [...PZ.catalog.map(seedsOf), ...(slowNet ? [] : ['entry.js', ...PZ.catalog.map((c) => c.file)])].map((f) => 'js/' + f) });
     }).catch(() => {});
   });
 }

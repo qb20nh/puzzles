@@ -9,11 +9,14 @@
   root.classList.add('deep');
   const m = /^#([a-z]+)\//.exec(location.hash); // 퍼즐 파일 이름은 js/<id>.js (tests/check.js가 확인)
   if (!m) return;
-  for (const f of [m[1], 'seeds']) {
+  const files = [m[1], 'seeds/' + m[1]];
+  if (/^(skyscraper|futoshiki|numbrix|jigsaw|kakuro)$/.test(m[1])) files.push('entry'); // 숫자 입력 퍼즐 (js/catalog.js의 entry, tests/check.js가 확인)
+  for (const f of files) {
     const l = document.createElement('link');
     l.rel = 'preload';
     l.as = 'script';
     l.href = 'js/' + f + '.js';
     document.head.appendChild(l);
   }
+  fetch('js/worker.js').catch(() => {}); // 일꾼 파일은 preload가 이어지지 않으므로 브라우저 캐시에만 넣어 둔다
 })();

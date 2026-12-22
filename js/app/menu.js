@@ -6,14 +6,18 @@ import { savedKeys, readSave, solvedCount } from './store.js';
 const cards = $('cards');
 
 export function buildCards() {
+  // 카드는 index.html에 적혀 있다 (tests/readme.js). 저장해 둔 옛 index.html과 섞여 없으면 여기서 만든다
   for (const c of PZ.catalog) {
-    const a = PZ.el('a', { class: 'card', href: '#' + c.id + '/normal' }, PZ.el('li', null, cards));
-    PZ.el('h2', { class: 'cardtitle' }, a, c.title);
-    PZ.el('span', { class: 'cardsub' }, a, c.sub);
+    let a = cards.querySelector(`a[href^="#${c.id}/"]`);
+    if (!a) {
+      a = PZ.el('a', { class: 'card', href: '#' + c.id + '/normal' }, PZ.el('li', null, cards));
+      PZ.el('h2', { class: 'cardtitle' }, a, c.title);
+      PZ.el('span', { class: 'cardsub' }, a, c.sub);
+    }
     // 누르기 시작하거나 마우스를 올리면 퍼즐 스크립트를 미리 받기 시작한다 (느린 네트워크에서 손을 떼는 사이에 받는다)
     const warm = () => loadPuzzle(c).catch(() => {});
     a.addEventListener('pointerdown', warm);
-    a.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') warm(); });
+    a.addEventListener('pointerenter', (/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') warm(); });
     a.addEventListener('focus', warm);
   }
 }

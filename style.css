@@ -69,6 +69,7 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 /* 사이트 이름 줄은 굴려도 맨 위에 붙어 있다. 키보드로 옮긴 초점이 그 밑에 가리지 않게 그 높이만큼 띄운다 */
 .top { position: sticky; top: 0; z-index: 5; padding: 14px 20px; border-bottom: 2px solid var(--ink); background: var(--paper); }
 html { scroll-padding-top: 72px; }
+.deep #menu { display: none; } /* 퍼즐 주소로 열 때 목록이 비치지 않게 (js/boot.js) */
 .brand { font-size: var(--fs-h3); font-weight: 800; text-decoration: none; letter-spacing: -0.02em; }
 
 /* 메뉴 */

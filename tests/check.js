@@ -15,6 +15,7 @@ for (const c of PZ.catalog) {
   load(c.file);
   const p = PZ.puzzles.find((x) => x.id === c.id);
   const sub = p && p.goal;
+  if (c.file !== c.id + '.js') { console.log(`퍼즐 파일 이름은 <id>.js여야 합니다 (js/boot.js가 미리 받는다): ${c.id}`); fail++; }
   if (!p || p.title !== c.title || sub !== c.sub) { console.log(`목록(catalog.js)과 퍼즐이 다릅니다: ${c.id}`); fail++; }
 }
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }

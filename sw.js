@@ -3,7 +3,7 @@
 // 다음 방문 때 옛 파일과 새 파일이 섞이지 않게 한다. 바뀌었으면 열린 화면에 알린다.
 const CACHE = 'pz';
 const APP = ['main', 'dom', 'store', 'loader', 'maker', 'toast', 'rules', 'menu', 'space', 'session'].map((m) => `js/app/${m}.js`);
-const SHELL = ['./', 'style.css', 'js/common.js', 'js/catalog.js', 'js/seeds.js', ...APP, 'js/worker.js'];
+const SHELL = ['./', 'style.css', 'js/boot.js', 'js/common.js', 'js/catalog.js', 'js/seeds.js', ...APP, 'js/worker.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

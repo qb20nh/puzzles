@@ -1,5 +1,5 @@
-// README.md의 퍼즐 표와 퍼즐 수(N종)를 퍼즐 목록(js/catalog.js)과 각 퍼즐의 난이도 설명(diffs)에서 만든다.
-// bun tests/readme.js          README.md를 고쳐 쓴다 (bun run check가 맨 먼저 돌린다)
+// README.md의 퍼즐 표와 퍼즐 수(N종), index.html의 퍼즐 카드를 퍼즐 목록(js/catalog.js)과 각 퍼즐의 난이도 설명(diffs)에서 만든다.
+// bun tests/readme.js          README.md와 index.html을 고쳐 쓴다 (bun run check가 맨 먼저 돌린다)
 // bun tests/readme.js --check  고칠 것이 있으면 실패한다 (CI)
 const fs = require('fs');
 const path = require('path');
@@ -21,18 +21,21 @@ const rows = PZ.catalog.map((c) => {
 });
 const table = ['| 퍼즐 | 목표 | 쉬움 | 보통 | 어려움 |', '| --- | --- | --- | --- | --- |', ...rows].join('\n');
 
-const file = path.join(root, 'README.md');
-const old = fs.readFileSync(file, 'utf8');
-const nl = old.includes('\r\n') ? '\r\n' : '\n';
-const START = '<!-- 퍼즐 표: tests/readme.js가 js/catalog.js와 각 퍼즐의 diffs에서 만든다. 손으로 고치지 말 것 -->';
-const END = '<!-- /퍼즐 표 -->';
-let md = old.replace(/\r\n/g, '\n');
-const a = md.indexOf(START), b = md.indexOf(END);
-if (a < 0 || b < a) { console.error('README.md에 퍼즐 표 표시(' + START + ' … ' + END + ')가 없습니다'); process.exit(1); }
-md = md.slice(0, a + START.length) + '\n' + table + '\n' + md.slice(b);
-md = md.replace(/(\d+)종/g, `${PZ.catalog.length}종`); // "퍼즐 21종", "21종 모두"
-const out = md.replace(/\n/g, nl);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const cards = PZ.catalog.map((c) => `      <li><a class="card" href="#${esc(c.id)}/normal"><h2 class="cardtitle">${esc(c.title)}</h2><span class="cardsub">${esc(c.sub)}</span></a></li>`).join('\n');
 
-if (out === old) console.log('README 그대로');
-else if (process.argv.includes('--check')) { console.error('README.md가 퍼즐 목록과 다릅니다: bun tests/readme.js 로 고치십시오'); process.exit(1); }
-else { fs.writeFileSync(file, out); console.log('README 고침'); }
+// 파일에서 시작 표시와 끝 표시 사이를 body로 바꾼다. 줄바꿈 방식은 그대로 둔다
+function fill(name, START, END, body, more = (s) => s) {
+  const file = path.join(root, name), old = fs.readFileSync(file, 'utf8');
+  let s = old.replace(/\r\n/g, '\n');
+  const a = s.indexOf(START), b = s.indexOf(END);
+  if (a < 0 || b < a) { console.error(`${name}에 표시(${START} … ${END})가 없습니다`); process.exit(1); }
+  s = more(s.slice(0, a + START.length) + '\n' + body + '\n' + s.slice(b));
+  const out = old.includes('\r\n') ? s.replace(/\n/g, '\r\n') : s;
+  if (out === old) console.log(name + ' 그대로');
+  else if (process.argv.includes('--check')) { console.error(`${name}가 퍼즐 목록과 다릅니다: bun tests/readme.js 로 고치십시오`); process.exitCode = 1; }
+  else { fs.writeFileSync(file, out); console.log(name + ' 고침'); }
+}
+fill('README.md', '<!-- 퍼즐 표: tests/readme.js가 js/catalog.js와 각 퍼즐의 diffs에서 만든다. 손으로 고치지 말 것 -->', '<!-- /퍼즐 표 -->', table,
+  (s) => s.replace(/(\d+)종/g, `${PZ.catalog.length}종`)); // "퍼즐 21종", "21종 모두"
+fill('index.html', '<!-- 퍼즐 카드: tests/readme.js가 js/catalog.js에서 만든다. 손으로 고치지 말 것 -->', '      <!-- /퍼즐 카드 -->', cards);

@@ -1,7 +1,7 @@
 // 화면 사이 길찾기와 단추·키 연결. 주소: #퍼즐id/난이도/번호, #credits, 빈 주소는 목록
 import { $, DIFF_NAMES, scriptURL, lightDismiss } from './dom.js';
 import { buildCards, refreshCards, focusCard, fillCredits } from './menu.js';
-import { loadPuzzle, findPuzzle } from './loader.js';
+import { loadPuzzle, loadSeeds, findPuzzle } from './loader.js';
 import { generate, makeAhead, warmUp } from './maker.js';
 import { setGoalOnly, firstRules } from './rules.js';
 import { holdSpace } from './space.js';
@@ -39,7 +39,8 @@ function chooser(p, mode) {
 // 새로 읽어도 남도록 탭마다 저장해 둔다
 const LIST_Y = 'pz-list-y';
 history.scrollRestoration = 'manual';
-const keepListY = () => { if (!menu.hidden) sessionStorage.setItem(LIST_Y, String(Math.round(window.scrollY))); };
+let listShown = false; // 첫 길찾기 전에는 목록이 보여도 아직 자리를 되돌리기 전이다
+const keepListY = () => { if (listShown) sessionStorage.setItem(LIST_Y, String(Math.round(window.scrollY))); };
 window.addEventListener('pagehide', keepListY);
 
 function showCredits() {
@@ -58,6 +59,7 @@ function showMenu(from) {
   const wasPlaying = !play.hidden;
   refreshCards();
   menu.hidden = false;
+  listShown = true;
   play.hidden = true;
   session.closeDone();
   document.title = '심심풀이 퍼즐';
@@ -140,6 +142,9 @@ function route() {
   const [id, mode, seedStr] = location.hash.slice(1).split('/');
   const from = session.leave();
   keepListY();
+  listShown = false;
+  document.documentElement.classList.remove('deep'); // js/boot.js
+  document.documentElement.classList.add('routed');
   if (updateReady) { location.reload(); return; } // 새 버전은 사용자가 화면을 옮길 때에만, 옮겨 갈 화면으로 읽는다
   if (id === 'credits') { showCredits(); return; }
   credits.hidden = true;
@@ -211,6 +216,7 @@ buildCards();
 window.addEventListener('hashchange', route);
 route();
 warmUp();
+window.addEventListener('load', () => { loadSeeds().catch(() => {}); });
 
 // 한 번 받은 파일을 저장해 두어 느린 네트워크·오프라인에서도 바로 열리게 (sw.js). 저절로 새로 읽지 않는다 (KWCAG 7.2.1)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

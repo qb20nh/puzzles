@@ -23,8 +23,8 @@ export function buildCards() {
   }
 }
 
-// 목록에 돌아올 때마다 카드 아래에 짧은 표시를 새로 붙인다: 푼 문제 수(✓ 12)와 풀던 판(▶ 보통 7). 화면 읽기 프로그램에는 온전한 말로 알린다.
-// 자리는 카드의 안쪽 여백으로 늘 비워 두어, 표시가 생겨도 카드 크기가 그대로다 (style.css의 .cardmarks). 풀던 판이 있으면 카드가 그 판을 연다
+// 목록에 돌아올 때마다 카드 위 테두리에 짧은 꼬리표를 새로 붙인다: 푼 문제 수(✓ 12)와 풀던 판(▶ 보통 7). 화면 읽기 프로그램에는 온전한 말로 알린다.
+// 글 자리를 쓰지 않아 표시가 생겨도 카드 크기가 그대로다 (style.css의 .cardmarks). 풀던 판이 있으면 카드가 그 판을 연다
 export function refreshCards() {
   const saves = savedKeys();
   for (const a of cards.querySelectorAll('.card')) {

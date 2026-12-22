@@ -95,11 +95,11 @@ html { scroll-padding-top: 72px; }
 .foot .copy { font-size: inherit; }
 /* .playing·.crediting: 지금 보이는 화면 (js/boot.js, js/app/main.js가 html에 붙인다). :has()로 알아내면 판에서 무엇이 바뀔 때마다 브라우저가 화면 전체의 모양을 다시 계산한다 */
 .playing .foot { display: none; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; list-style: none; margin: 0; padding: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 26px 14px; list-style: none; margin: 0; padding: 0; }
 .card {
-  position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%;
+  position: relative; display: flex; flex-direction: column; justify-content: center; gap: 6px; height: 100%;
   background: var(--card); border: 1.5px solid var(--ink); border-radius: var(--r);
-  padding: 18px 18px 48px 80px; text-decoration: none; min-height: 148px; /* 아래 48px은 .cardmarks 자리 */
+  padding: 18px 18px 18px 80px; text-decoration: none; min-height: 124px; /* 설명이 두 줄일 때의 높이. 한 줄이면 가운데에 놓여 빈칸이 한쪽에 몰리지 않는다 */
 }
 .card:focus-visible { box-shadow: 4px 4px 0 var(--ink); outline: 3px solid var(--accent); outline-offset: 3px; }
 @media (hover: hover) { .card:hover { box-shadow: 4px 4px 0 var(--ink); } }
@@ -108,14 +108,14 @@ html { scroll-padding-top: 72px; }
   .card:focus-visible { transform: translateY(-2px); }
   @media (hover: hover) { .card:hover { transform: translateY(-2px); } }
 }
-.cardicon { position: absolute; left: 17px; top: 20px; } /* 그림이 늦게 와도 글이 밀리지 않게 자리를 따로 둔다 */
+.cardicon { position: absolute; left: 17px; top: calc(50% - 24px); } /* 그림이 늦게 와도 글이 밀리지 않게 자리를 따로 둔다 */
 .cardtitle { margin: 0; font-size: var(--fs-h3); font-weight: 800; letter-spacing: -0.02em; }
 .cardsub { color: var(--muted); line-height: 1.5; font-size: var(--fs-m); }
-/* 푼 문제 수와 풀던 판: 카드의 빈 아래쪽에 띄워, 있거나 없거나 카드 크기가 같다 */
-.cardmarks { position: absolute; left: 17px; right: 17px; bottom: 14px; display: flex; justify-content: space-between; font-size: var(--fs-s); font-weight: 700; line-height: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cardbadge, .cardresume { padding: 0 10px; border-radius: 12px; }
+/* 푼 문제 수와 풀던 판: 카드 위 테두리에 걸친 꼬리표. 글 자리를 쓰지 않으므로 제목이 길어도 겹치지 않고, 있거나 없거나 카드 크기가 같다 */
+.cardmarks { position: absolute; right: 14px; top: -13px; display: flex; gap: 6px; font-size: var(--fs-s); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cardbadge, .cardresume { padding: 0 9px; border: 1.5px solid var(--ink); border-radius: 14px; line-height: 23px; }
 .cardbadge { color: var(--ink); background: color-mix(in srgb, var(--good) var(--mix-soft), var(--card)); }
-.cardresume { margin-left: auto; color: var(--on-ink); background: var(--accent); }
+.cardresume { color: var(--on-ink); background: var(--accent); }
 .cardresume::before { content: ""; display: inline-block; margin-right: 6px; border: 5px solid transparent; border-left: 8px solid currentColor; border-right-width: 0; vertical-align: -1px; } /* ▶는 글꼴마다 달라 직접 그린다 */
 
 /* 한 줄로 쌓이는 좁은 화면의 첫 장면: 느린 휴대폰은 처음 보는 한글 글자마다 시간이 들어, 카드 글자를 한 번에 다 그리면 첫 화면이

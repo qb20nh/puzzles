@@ -34,7 +34,7 @@ export function richText(el, str) {
   }
 }
 
-/** 열려 있는 창 (규칙, 완료) @returns {HTMLDialogElement | null} */
+/** 열려 있는 창 (규칙, 스테이지 고르기, 완료) @returns {HTMLDialogElement | null} */
 export const openDialog = () => document.querySelector('dialog[open]');
 
 // 창은 showModal이 아니라 show로 연다. showModal은 바깥을 모두 잠그느라 브라우저가 판의 모든 요소를 다시 계산해, 느린 휴대폰이
@@ -49,7 +49,7 @@ export function dialogs() {
     if (!dlg) return;
     if (e.key === 'Escape' && !native) dlg.close();
     if (e.key !== 'Tab') return;
-    const all = dlg.querySelectorAll('button'), i = [...all].indexOf(/** @type {any} */ (document.activeElement));
+    const all = /** @type {NodeListOf<HTMLElement>} */ (dlg.querySelectorAll('button:not(:disabled, [tabindex="-1"])')), i = [...all].indexOf(/** @type {any} */ (document.activeElement));
     e.preventDefault();
     all[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
   });

@@ -6,6 +6,7 @@ import { breathe } from './dom.js';
 import { readSave, writeSave, addSolved, timeHidden, setTimeHidden, stageCleared, clearStage } from './store.js';
 import { setRules, whenAutoClosed, warm, textsIn } from './rules.js';
 import { busy, placed } from './space.js';
+import { showStage } from './stages.js';
 
 /** @typedef {import('../types').Controller} Controller */
 /** @typedef {import('../types').Puzzle} Puzzle */
@@ -117,7 +118,7 @@ window.addEventListener('pointerup', release, true);
 window.addEventListener('pointercancel', release, true);
 
 // ---------- 상태 줄과 완료 ----------
-// 스테이지 번호는 늘 앞에 둔다. 좁은 화면에서는 뒤가 잘리므로 남은 수를 덧붙인 말보다 먼저 적는다
+// 스테이지 번호는 옆의 번호 단추에 있다 (stages.js). 좁은 화면에서는 뒤가 잘리므로 남은 수를 덧붙인 말보다 먼저 적는다
 function setInfo() {
   if (!ctrl) return;
   const r = ctrl.check();
@@ -126,7 +127,7 @@ function setInfo() {
   else if (r.note && r.empty === 0) s = r.note;
   else if (r.empty) s = `남은 ${r.unit || '칸'} ${r.empty}` + (r.note ? ' · ' + r.note : '');
   else s = r.note || (r.errors ? '규칙에 어긋난 곳이 있습니다' : '');
-  $('pinfo').textContent = `스테이지 ${cur.seed}` + (s ? ' · ' + s : '');
+  $('pinfo').textContent = s;
   return r;
 }
 
@@ -162,7 +163,7 @@ export function warmLater() {
   if (warmed) return;
   warmed = true;
   const msg = $('msg'), says = ['다 맞았습니다!', '규칙에 어긋난 곳이 있습니다. 점선 테두리나 밑줄이 붙은 곳을 보십시오.', '지금까지 틀린 곳은 없습니다. 남은 칸 0123456789.', '처음 상태로 돌렸습니다. 되돌리기를 누르면 방금 전으로 돌아갑니다.'];
-  setTimeout(() => warm([...says.map((s) => /** @type {[string, Element]} */ ([s, msg])), ...textsIn(done), ...textsIn($('menu'))]), 1500);
+  setTimeout(() => warm([...says.map((s) => /** @type {[string, Element]} */ ([s, msg])), ...textsIn(done), ...textsIn($('stagedlg')), ...textsIn($('menu'))]), 1500);
 }
 
 // '확인' 단추
@@ -192,6 +193,7 @@ function nextState() {
   const b = /** @type {HTMLButtonElement} */ ($('bnew'));
   b.hidden = !cur || cur.seed >= PZ.BOARDS;
   b.disabled = !cur || stageCleared(cur.c.id, cur.mode) < cur.seed;
+  if (cur) showStage(cur.c.id, cur.mode, cur.seed);
 }
 export function nextStage() {
   if (!cur || cur.seed >= PZ.BOARDS || stageCleared(cur.c.id, cur.mode) < cur.seed) return;
@@ -222,6 +224,7 @@ export function begin(c, mode, seed) {
   b.hidden = OWN_UNDO.has(c.id);
   b.disabled = true;
   setTime(0);
+  $('pstatus').classList.remove('failed');
   $('btime').style.visibility = 'hidden';
   return cur;
 }

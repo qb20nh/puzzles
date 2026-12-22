@@ -71,7 +71,8 @@ main:focus, #ptitle:focus { outline: none; } /* 화면이 바뀔 때 초점만 �
 html { scroll-padding-top: 72px; }
 .deep #menu, .deep .foot { display: none; } /* 퍼즐 주소로 열 때 목록이 비치거나 바닥글이 밀려 올라오지 않게 (js/boot.js) */
 .deep .playfoot .actions { visibility: hidden; } /* 아직 눌러도 듣지 않는 단추는 자리만 */
-.brand { font-size: var(--fs-h3); font-weight: 800; text-decoration: none; letter-spacing: -0.02em; }
+.mark { flex: none; } /* 사이트 아이콘 (icon.svg) */
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: var(--fs-h3); font-weight: 800; text-decoration: none; letter-spacing: -0.02em; }
 
 /* 메뉴 */
 .menu { max-width: 900px; margin: 0 auto; padding: 20px; }
@@ -157,6 +158,21 @@ dialog[open] + .shade { display: block; }
 .rlist li + li { margin-top: 4px; }
 .keyhelp { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--fs-m); line-height: 1.6; }
 .sheetactions { display: flex; justify-content: flex-end; margin-top: 18px; }
+/* 스테이지 고르기 창 */
+.stagesum { margin: 0 0 12px; color: var(--muted); font-size: var(--fs-m); }
+.stagetabs { display: flex; gap: 6px; margin: 0 -4px 12px; padding: 4px; overflow-x: auto; overscroll-behavior-x: contain; }
+.stagetabs[hidden] { display: none; }
+.stagetab, .stageb { font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--card); border: 1.5px solid var(--ink); border-radius: var(--r-m); cursor: pointer; }
+.stagetab { flex: none; min-height: 44px; padding: 0 12px; font-size: var(--fs-s); }
+.stagetab[aria-selected="true"], .stageb.now { background: var(--ink); color: var(--on-ink); }
+.stagegrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.stageb { position: relative; min-height: 48px; padding: 0; font-size: var(--fs-ml); }
+.stageb.cleared:not(.now) { background: color-mix(in srgb, var(--good) var(--mix-soft), var(--card)); }
+.stageb:disabled { color: var(--muted); background: none; border: 1.5px dashed var(--line); font-weight: 400; cursor: default; }
+.tick { position: absolute; top: 2px; right: 5px; font-size: var(--fs-s); line-height: 1.2; color: inherit; }
+@media (max-width: 520px) and (min-height: 561px) { /* 휴대폰: 엄지가 닿는 아래에서 올라온다 */
+  .stagesheet { width: 100%; max-width: none; margin-bottom: 0; border-width: 2px 0 0; border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: none; padding: 18px 16px max(16px, env(safe-area-inset-bottom)); }
+}
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] { transition: transform .2s ease-out, opacity .2s ease-out; }
   @starting-style { .sheet[open] { transform: translateY(12px); opacity: 0; } }
@@ -178,11 +194,26 @@ dialog[open] + .shade { display: block; }
 }
 .chip.on { background: var(--ink); color: var(--on-ink); }
 
-.status { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: var(--fs-m); min-height: 1.5em; margin: 4px 2px 8px; }
+.status { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: var(--fs-m); margin: 0 0 10px; }
+/* 스테이지 옮기기: 앞뒤 화살표와 번호 단추 (js/app/stages.js). 번호 단추는 세 자리까지 너비가 같아 화살표가 움직이지 않는다 */
+.stagenav { display: flex; gap: 4px; flex: none; }
+.stagestep, .stagenow {
+  min-width: 44px; min-height: 44px; padding: 0; font: inherit; font-weight: 700; color: var(--ink); background: var(--card);
+  border: 1.5px solid var(--ink); border-radius: var(--r-m); cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.stagestep > span { display: block; font-size: 1.5em; line-height: 1; translate: 0 -.07em; }
+.stagestep:disabled { opacity: .45; cursor: default; }
+.stagenow { min-width: 7.6em; padding: 0 8px; }
+.stagenow::after { content: ""; display: inline-block; margin-left: .4em; vertical-align: .12em; border: .3em solid transparent; border-top-color: currentColor; border-bottom-width: 0; } /* 세모 글자는 한글 글꼴에 없을 수 있어 직접 그린다 */
+/* 남은 칸과 걸린 시간: 오른쪽에 두 줄 */
+.statusinfo { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.5; }
+.status.failed { flex-wrap: wrap; }
+.status.failed .statusinfo { flex: 1 0 100%; align-items: flex-start; }
 /* 상태 글은 한 줄로 (길어지면 말줄임): 줄이 늘면 판이 아래로 밀린다. 긴 안내는 확인을 누르면 아래 알림에 다 나온다 */
-#pinfo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pinfo { max-width: 100%; min-height: 1lh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 걸린 시간이 곧 숨기기 단추다 (KWCAG 6.2.2: 매초 바뀌는 글자를 멈출 수 있게) */
+.status.failed #pinfo { white-space: normal; }
 .timebtn { font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; padding: 0; cursor: pointer; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; } /* 너비는 시간 글자 그대로 (상태 줄이 두 줄로 넘어가지 않게) */
 .timebtn .timeoff, .status.notime .timebtn .timeon { display: none; }
 .status.notime .timebtn .timeoff { display: inline; }
@@ -247,10 +278,10 @@ dialog[open] + .shade { display: block; }
 }
 /* 누를 수 있는 것은 모두 같은 반응: 마우스를 올리면 카드처럼 그림자, 누르면 살짝 내려앉는다 */
 @media (hover: hover) {
-  .btn:not(:disabled):hover, .back:hover, .rulesbtn:hover, .chip:not(.on):hover, .key:hover { box-shadow: 2px 2px 0 var(--ink); }
+  .btn:not(:disabled):hover, .back:hover, .rulesbtn:hover, .chip:not(.on):hover, .key:hover, :is(.stagestep, .stagenow, .stageb, .stagetab):not(:disabled):hover { box-shadow: 2px 2px 0 var(--ink); }
   .timebtn:hover { text-decoration-style: solid; }
 }
-.btn:not(:disabled):active, .back:active, .rulesbtn:active, .chip:active, .key:active { transform: translateY(1px); box-shadow: none; }
+.btn:not(:disabled):active, .back:active, .rulesbtn:active, .chip:active, .key:active, :is(.stagestep, .stagenow, .stageb, .stagetab):not(:disabled):active { transform: translateY(1px); box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .back, .rulesbtn, .chip, .key { transition: box-shadow .12s, transform .06s; }
 }
@@ -380,7 +411,9 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .choose { flex-wrap: nowrap; }
   .chip { min-width: 0; flex: 1; padding: 6px 4px; }
   /* 상태 줄: 남은 칸, 그 아래 걸린 시간 (좁은 칸에서 둘이 엉켜 줄바꿈되지 않게) */
-  .status { margin: 10px 2px 0; line-height: 1.5; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .status { margin: 10px 0 0; flex-direction: column; align-items: stretch; gap: 8px; }
+  .stagenow { flex: 1; min-width: 0; }
+  .statusinfo { align-items: flex-start; gap: 2px; margin: 0 2px; }
   #pinfo { white-space: normal; } /* 옆 칸에서는 아래에 밀릴 것이 없으므로 줄을 바꿔 다 보인다 */
 
 }
@@ -394,6 +427,11 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .titlebar { gap: 6px; }
   .titlebar h1 { font-size: var(--fs-lg); }
   .back, .rulesbtn { padding: 0 10px; min-height: 40px; font-size: var(--fs-s); }
+  .status { margin-top: 0; gap: 4px; }
+  .stagestep, .stagenow { min-height: 40px; min-width: 40px; font-size: var(--fs-s); }
+  .stagesheet { width: min(700px, calc(100% - 32px)); }
+  .stagegrid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .stageb { min-height: 40px; }
   .playfoot .actions { gap: 6px; }
   .playfoot .actions .btn { padding: 6px 2px; font-size: var(--fs-m); min-height: 40px; }
   .msg { font-size: var(--fs-m); }
@@ -411,7 +449,9 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .titlebar h1 { font-size: var(--fs-h3); }
   .chip { min-width: 0; flex: 1; padding: 6px 4px; font-size: var(--fs-s); white-space: nowrap; }
   .choose { margin-bottom: 6px; }
-  .status { margin: 2px 2px 6px; }
+  .status { margin: 0 0 8px; }
+  .stagenow { min-width: 7em; padding: 0 4px; }
+  .stagenow, #pinfo { font-size: var(--fs-s); }
   .titlebar { margin: 0 0 8px; }
   .pad { margin-top: 10px; }
   /* 단추 네 개를 한 줄에 (두 줄로 넘치면 아래 단추가 화면 밖으로 밀린다) */
@@ -420,6 +460,10 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .keypad { gap: 6px; }
   .key { min-height: 46px; }
   .padph { --key: 46px; --between: 6px; }
+}
+@media (max-width: 380px) { /* 아주 좁으면 번호만: 남은 칸 글이 잘리지 않게 */
+  .stageword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .stagenow { min-width: 3.9em; }
 }
 /* 세로로 쌓는 화면(옆 칸 배치가 아닐 때): 위에는 제목 줄, 판은 남은 자리 한가운데, 단추·숫자판은 엄지가 닿는 아래 */
 @media not (((min-width: 960px) and (min-height: 600px)) or ((max-height: 560px) and (min-width: 600px))) {
@@ -617,6 +661,12 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .pad[data-for="sumpath"] { gap: 8px; }
   .stargets { gap: 6px; }
   .stargets li { min-width: 44px; padding: 4px 8px; font-size: var(--fs-ml); }
+}
+
+/* 고대비 모드: 브라우저가 바탕색을 지워 고른 단추가 다른 단추와 같아 보이므로, 사용자가 고른 강조색으로 칠한다 */
+@media (forced-colors: active) {
+  .chip.on, .stageb.now, .stagetab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .stagenow::after { border-inline-color: Canvas; border-top-color: CanvasText; }
 }
 
 /* ---------- 어두운 화면 ----------

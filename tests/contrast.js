@@ -124,7 +124,8 @@ function splitDark(css) {
   return [css.slice(0, i) + css.slice(k), css.slice(css.indexOf('{', i) + 1, k - 1)];
 }
 function load(at, dark = false) {
-  const [light, darkCss] = splitDark(read('style.css', at).replace(/\/\*[\s\S]*?\*\//g, ''));
+  const [light, darkCss] = splitDark(read('style.css', at).replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/@media \(forced-colors: active\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/, '')); // 고대비 모드의 색은 사용자가 고른다
   const css = dark ? light + darkCss : light;
   const vars = {}, rules = new Map();
   for (const m of css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
@@ -215,6 +216,12 @@ function pairs(C, at, chromeOnly = false) {
   add('규칙 창 키보드 안내 (.keyhelp) / 창', css('.keyhelp', 'color', ink), paper, 'body', C.rem('.keyhelp', 1) * 16, 400);
   add('규칙 단추 (.rulesbtn)', css('.rulesbtn', 'color'), css('.rulesbtn', 'background'), 'text', C.rem('.rulesbtn', 1) * 16, 700);
   add('난이도 단추 / 카드', ink, card, 'text', C.rem('.chip', 0.875) * 16, 700);
+  add('스테이지 단추 (.stagenow)', css('.stagenow', 'color'), css('.stagenow', 'background'), 'text', C.rem('.chip', 0.875) * 16, 700);
+  add('번호 창: 열린 번호', css('.stageb', 'color'), css('.stageb', 'background'), 'text', C.rem('.stageb', 1.0625) * 16, 700);
+  add('번호 창: 깬 번호', css('.stageb', 'color'), css('.stageb.cleared:not(.now)', 'background'), 'text', C.rem('.stageb', 1.0625) * 16, 700);
+  add('번호 창: 깬 표시 ✓', css('.stageb', 'color'), css('.stageb.cleared:not(.now)', 'background'), 'text', C.rem('.tick', 0.875) * 16, 700);
+  add('번호 창: 지금 번호, 고른 구간', css('.stageb.now', 'color'), css('.stageb.now', 'background'), 'text', C.rem('.stagetab', 0.875) * 16, 700);
+  add('번호 창: 요약', css('.stagesum', 'color'), paper, 'text', C.rem('.stagesum', 1) * 16, 400);
   add('고른 난이도 (.chip.on)', css('.chip.on', 'color'), css('.chip.on', 'background'), 'text', C.rem('.chip', 0.875) * 16, 700);
   add('상태 줄 (.status)', css('.status', 'color'), paper, 'text', 16, 400);
   add('단추 (.btn)', css('.btn', 'color'), css('.btn', 'background'), 'text', C.rem('.btn', 1.0625) * 16, 700);

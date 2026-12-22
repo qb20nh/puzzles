@@ -5,6 +5,7 @@
 //   마구 누르기  누르기·끌기·키·단추·난이도·앞뒤로 가기·화면 돌리기 사이 어디서도 오류가 없고 화면이 온전한지
 //   되돌리기     끝까지 되돌리면 처음 상태, 다시 하면 마지막 상태, 새로 읽어도 풀던 상태인지
 //   창           초점이 창 안에서 돌고, 바깥을 눌러도 판이 바뀌지 않고, Esc로 닫히는지. 깬 뒤 다음 스테이지로 가는지
+//   스테이지     앞뒤 화살표와 번호 창으로 옮기면 주소·번호·초점이 맞고, 못 여는 번호는 눌리지 않고, 키로도 고를 수 있는지
 //   앞뒤로       판을 만드는 도중이나 창이 열려 있을 때 뒤로·앞으로 가도 화면이 맞고 풀던 판이 이어지는지
 //   누수         스테이지·화면을 거듭 바꿔도 요소·듣는 이(listener)·메모리가 늘지 않는지
 //   엉터리 값    이상한 주소와 망가진 저장값으로 열어도 오류 없이 열리는지
@@ -86,7 +87,7 @@ const INJECT = `(() => {
   const press = (type, x, y, more) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more });
   const tap = async (x, y) => { await press('mousePressed', x, y); await press('mouseReleased', x, y); };
   const touch = (type, points) => send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
-  const KEYS = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Enter: 13, ' ': 32, Escape: 27, Tab: 9, Backspace: 8, Delete: 46 };
+  const KEYS = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Enter: 13, ' ': 32, Escape: 27, Tab: 9, Backspace: 8, Delete: 46, Home: 36, End: 35 };
   const key = async (k, modifiers = 0) => {
     const vk = KEYS[k] || k.toUpperCase().charCodeAt(0), text = modifiers & 6 ? undefined : k.length === 1 ? k : k === 'Enter' ? '\r' : undefined;
     await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key: k, windowsVirtualKeyCode: vk, text, modifiers });
@@ -135,6 +136,13 @@ const INJECT = `(() => {
     ['목록 카드', 4, () => run(`document.querySelectorAll('.card')[${int(21)}]?.click()`)],
     ['뒤로', 5, () => run('history.back()')],
     ['앞으로', 4, () => run('history.forward()')],
+    ['스테이지 화살표', 4, () => click(pick(['#bprev', '#bnext']))],
+    ['번호 창', 5, async () => {
+      await click('#bstage');
+      for (let i = int(5); i--;) await key(pick([...ARROWS, 'Tab', 'Home', 'End']), rnd() < 0.2 ? 8 : 0);
+      if (rnd() < 0.3) await run(`document.querySelectorAll('#stagetabs button')[${int(4)}]?.click()`);
+      if (rnd() < 0.7) await run(`document.querySelectorAll('#stagedlg[open] #stagegrid button')[${int(25)}]?.click()`); else await key(pick(['Escape', 'Enter', ' ']));
+    }],
     ['시간 숨기기', 1, () => click('#btime')],
     ['빨리 갈아타기', 2, () => run(`for (const m of ['easy', 'hard', 'normal']) location.hash = '${''}' + (location.hash.slice(1).split('/')[0] || 'queens') + '/' + m`)],
   ];
@@ -181,6 +189,8 @@ const INJECT = `(() => {
     home = `#${id}/normal`;
     await resize(412, 823);
     await run('localStorage.clear(); sessionStorage.clear()');
+    // 앞뒤 화살표와 번호 창이 갈 곳이 있게, 난이도마다 다른 데까지 깬 것으로 해 둔다
+    const stages = () => run(`for (const [m, n] of [['easy', 60], ['normal', 24], ['hard', 0]]) localStorage.setItem('pz-stage-${id}-' + m, n)`);
 
     // 되돌리기와 이어 풀기
     const mode = pick(['easy', 'normal', 'hard']);
@@ -252,6 +262,41 @@ const INJECT = `(() => {
     }
     await check();
 
+    // 스테이지 고르기: 60까지 깼으면 61까지 열린다
+    where = `${id} 스테이지`;
+    await stages();
+    const at = async (n, what) => {
+      for (let i = 0; i < 40 && !(await run(`location.hash === '#${id}/easy/${n}' && document.getElementById('stageno').textContent === '${n}'`)); i++) await wait(25);
+      await calm();
+      const got = await run("[location.hash.split('/')[2], document.getElementById('stageno').textContent, !!document.querySelector('dialog[open]'), document.activeElement.id].join()");
+      if (!got.startsWith(`${n},${n},false,`)) fail(`${what}: 바란 것 ${n}, 나온 것 ${got}`);
+      return got.split(',')[3];
+    };
+    await load(`#${id}/easy/60`);
+    await calm();
+    await closeDialogs();
+    await click('#bnext');
+    if ((await at(61, '다음 화살표')) !== 'bstage') fail('끝까지 가서 꺼진 화살표에서 초점이 사라짐');
+    if (!(await run("document.getElementById('bnext').disabled"))) fail('안 열린 스테이지로 가는 화살표가 켜져 있음');
+    await click('#bprev');
+    await at(60, '이전 화살표');
+    await click('#bstage');
+    if ((await run("document.activeElement.dataset.n + document.querySelectorAll('#stagetabs button').length")) !== '603') fail('번호 창을 열었는데 지금 번호에 초점이 없거나 구간 수가 다름');
+    await key('ArrowUp'); await key('ArrowLeft'); await key('ArrowRight'); await key('Enter');
+    if ((await at(55, '화살표 키와 Enter로 고르기')) !== 'bstage') fail('번호를 고른 뒤 초점이 번호 단추로 돌아오지 않음');
+    await click('#bstage');
+    if (!(await run("document.querySelector('[data-n=\"62\"]').disabled && !document.querySelector('[data-n=\"61\"]').disabled"))) fail('열린 번호와 닫힌 번호가 맞지 않음');
+    await click('[data-n="62"]');
+    await wait(40);
+    if (!(await run("!!document.querySelector('#stagedlg[open]')"))) fail('못 여는 번호를 눌렀는데 창이 닫힘');
+    await click('#stagetab0');
+    await click('[data-n="1"]');
+    await at(1, '첫 구간에서 1 고르기');
+    if (!(await run("document.getElementById('bprev').disabled"))) fail('1스테이지에서 이전 화살표가 켜져 있음');
+    await click('#bstage'); await key('Enter'); await wait(40);
+    await at(1, '지금 번호를 다시 고르기');
+    await check();
+
     // 앞뒤로 가기: 목록 → 이 퍼즐 → 다른 난이도로 간 뒤, 아무 때나 뒤로·앞으로
     where = `${id} 앞뒤로`;
     await load('');
@@ -284,6 +329,7 @@ const INJECT = `(() => {
     await check();
 
     // 마구 누르기
+    await stages();
     await load(`#${id}/${mode}`);
     await calm();
     if (LAG) { await slowDown(); }

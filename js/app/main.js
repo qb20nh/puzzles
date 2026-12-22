@@ -109,8 +109,8 @@ function showPuzzle(c, mode, seed) {
   let slow = 0;
   if (!p0) {
     chooser(c, mode);
-    pinfo.textContent = `스테이지 ${seed} · 받는 중…`;
-    slow = setTimeout(() => { if (session.current() === me && !me.p) pinfo.textContent = `스테이지 ${seed} · 받는 중… (연결이 느립니다)`; }, 4000);
+    pinfo.textContent = '받는 중…';
+    slow = setTimeout(() => { if (session.current() === me && !me.p) pinfo.textContent = '받는 중… (연결이 느립니다)'; }, 4000);
   }
   (p0 ? Promise.resolve(p0) : loadPuzzle(c)).then(
     (p) => {
@@ -119,12 +119,11 @@ function showPuzzle(c, mode, seed) {
       me.p = p;
       fillEarly(p);
       chooser(p, mode);
-      // 다 만든 뒤와 같은 꼴로 써서 줄 수가 바뀌지 않게 한다
-      pinfo.textContent = `스테이지 ${seed} · 만드는 중…`;
+      pinfo.textContent = '만드는 중…';
       return generate(c, p, mode, seed).then(async (q) => {
         await breathe();
         if (session.current() !== me) return;
-        await session.show(p, q, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
+        await session.show(p, q, mode); // 난이도·번호는 단추에 보이므로 상태 줄은 한 줄로 짧게
         if (session.current() !== me) return;
         sessionStorage.removeItem(RELOADED);
         // 판부터 그린다. 규칙 창까지 한 번에 그리면 느린 휴대폰이 그동안 멈춘다
@@ -143,6 +142,7 @@ function showPuzzle(c, mode, seed) {
       settle();
       if (session.current() !== me) return;
       stopLoading();
+      $('pstatus').classList.add('failed'); // 긴 안내와 단추가 잘리지 않게 (style.css)
       pinfo.textContent = '퍼즐을 받지 못했습니다. 인터넷 연결을 확인하십시오. ';
       PZ.el('button', { type: 'button', class: 'retry' }, pinfo, '다시 받기').addEventListener('click', route);
     },
@@ -169,6 +169,7 @@ function recover(me) {
     return;
   }
   stopLoading();
+  $('pstatus').classList.add('failed');
   pinfo.textContent = '문제를 열지 못했습니다. ';
   PZ.el('button', { type: 'button', class: 'retry' }, pinfo, '다시 열기').addEventListener('click', () => location.reload());
 }

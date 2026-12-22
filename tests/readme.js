@@ -1,9 +1,10 @@
-// README.md의 퍼즐 표와 퍼즐 수(N종), index.html의 퍼즐 카드를 퍼즐 목록(js/catalog.js)과 각 퍼즐의 난이도 설명(diffs)에서 만든다.
+// README.md의 퍼즐 표와 퍼즐 수(N종), index.html의 퍼즐 카드와 첫 화면 CSS(tests/critical.js)를 퍼즐 목록(js/catalog.js)과 각 퍼즐의 난이도 설명(diffs)에서 만든다.
 // bun tests/readme.js          README.md와 index.html을 고쳐 쓴다 (bun run check가 맨 먼저 돌린다)
 // bun tests/readme.js --check  고칠 것이 있으면 실패한다 (CI)
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { critical } = require('./critical.js');
 
 const root = path.join(__dirname, '..');
 const dir = path.join(root, 'js');
@@ -38,4 +39,9 @@ function fill(name, START, END, body, more = (s) => s) {
 }
 fill('README.md', '<!-- 퍼즐 표: tests/readme.js가 js/catalog.js와 각 퍼즐의 diffs에서 만든다. 손으로 고치지 말 것 -->', '<!-- /퍼즐 표 -->', table,
   (s) => s.replace(/(\d+)종/g, `${PZ.catalog.length}종`)); // "퍼즐 21종", "21종 모두"
-fill('index.html', '<!-- 퍼즐 카드: tests/readme.js가 js/catalog.js에서 만든다. 손으로 고치지 말 것 -->', '      <!-- /퍼즐 카드 -->', cards);
+fill('index.html', '<!-- 퍼즐 카드: tests/readme.js가 js/catalog.js에서 만든다. 손으로 고치지 말 것 -->', '      <!-- /퍼즐 카드 -->', cards, (s) => {
+  const { css, hash } = critical(fs.readFileSync(path.join(root, 'style.css'), 'utf8'), s);
+  const style = /<style>[^<]*<\/style>/, csp = /style-src 'self'( 'sha256-[^']*')?;/;
+  if (!style.test(s) || !csp.test(s)) { console.error('index.html에 <style>이나 CSP의 style-src가 없습니다'); process.exit(1); }
+  return s.replace(style, () => `<style>${css}</style>`).replace(csp, () => `style-src 'self' '${hash}';`);
+});

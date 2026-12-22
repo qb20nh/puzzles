@@ -150,8 +150,8 @@
     const { n, walls } = p, S = 10, M = 1;
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
     const start = () => p.blocks.map(([r, c]) => r * n + c);
-    let pos = start(), moves = 0;
-    const history = [];
+    let pos = start();
+    const steps = PZ.steps();
     for (let r = 0; r < n; r++)
       for (let c = 0; c < n; c++) PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: walls[r][c] ? 'twall' : 'tcell' }, svg);
     // 칸 선은 따로 (이웃한 벽은 한 덩어리로, 벽이 한쪽으로 밀려 보이지 않게)
@@ -181,9 +181,9 @@
     const move = (d) => {
       const q = tilt(pos, d, n, walls);
       if (q.every((x, i) => x === pos[i])) return; // 아무것도 안 움직이면 수로 치지 않음
-      history.push(pos);
+      steps.add(pos);
       pos = q;
-      moves++;
+      steps.cancel(pos);
       draw();
       api.changed();
       tell();
@@ -194,9 +194,8 @@
       PZ.say(pos.map((x, i) => `${i + 1}번 ${((x / n) | 0) + 1}행 ${(x % n) + 1}열${ev.on[i] ? ' 제자리' : ''}`).join(', '), svg);
     };
     const undo = () => {
-      if (!history.length) return;
-      pos = history.pop();
-      moves--;
+      if (!steps.history.length) return;
+      pos = steps.undo();
       draw();
       api.changed();
     };
@@ -217,10 +216,10 @@
     const KEYS = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
     return {
       // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
-      save: () => ({ pos, moves, history }),
-      load: (s) => { pos = s.pos; moves = s.moves; history.splice(0, history.length, ...s.history); draw(); },
+      save: () => ({ pos, ...steps.save() }),
+      load: (s) => { pos = s.pos; steps.load(s); draw(); },
       ownUndo: true,
-      reset: () => { pos = start(); moves = 0; history.length = 0; draw(); api.changed(); },
+      reset: () => { pos = start(); steps.clear(); draw(); api.changed(); },
       key: (e) => {
         if (e.key in KEYS) { move(KEYS[e.key]); e.preventDefault(); return true; }
         if (e.key === 'Backspace' || (e.key === 'z' && (e.ctrlKey || e.metaKey))) { undo(); e.preventDefault(); return true; }
@@ -228,7 +227,7 @@
       },
       check: () => {
         const ev = evaluate(p, pos);
-        return { done: ev.done, errors: 0, empty: 0, note: `${moves}수 · 가장 적게는 ${p.min}수` };
+        return { done: ev.done, errors: 0, empty: 0, note: `${steps.history.length}수 · 가장 적게는 ${p.min}수` };
       },
     };
   }
@@ -242,7 +241,7 @@
     ],
     howto: [
       '판을 쓸어 넘기거나, 화살표 단추나 화살표 키로 기울입니다.',
-      '"한 수 무르기"로 한 수씩 되돌립니다.',
+      '"한 수 무르기"로 한 수씩 되돌립니다. 다시 기울여 바로 앞 자리로 돌아가도 한 수가 줄어듭니다.',
     ],
     diffs: { easy: '6×6 · 블록 2개', normal: '7×7 · 블록 3개', hard: '8×8 · 블록 4개' },
     unique: false,

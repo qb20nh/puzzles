@@ -264,8 +264,8 @@
   function mount(root, p, api) {
     const { w, h } = p, S = 10, M = 2;
     const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M, bottom: M + 2, cls: 'board tall' }), { svg } = board;
-    let pieces = p.pieces.map((x) => ({ ...x })), moves = 0;
-    const history = [];
+    let pieces = p.pieces.map((x) => ({ ...x }));
+    const steps = PZ.steps();
     // 판과 출구
     PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'kbed' }, svg);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'kgrid' }, svg);
@@ -290,13 +290,14 @@
     const pieceAt = ([y, x]) => pieces.findIndex(({ t, r, c }) => { const [ph, pw] = SIZE[t]; return y >= r && y < r + ph && x >= c && x < c + pw; });
     // 고른 블록: 마지막으로 누른 블록. 아래 방향 단추와 키보드가 이 블록을 민다
     let sel = -1, chain = null; // chain: 바로 앞에 단추·키로 민 블록과 방향 (같은 쪽으로 이어 밀면 한 수로 센다)
+    const copy = () => pieces.map((x) => ({ ...x }));
     const select = (i) => { sel = i; els.forEach((g, k) => g.classList.toggle('sel', k === sel)); };
     // 블록 i를 d쪽으로 한 칸 민다. 못 밀면 false
     const push = (i, d) => {
       if (i < 0 || reach(pieces, i, d, w, h) < 1) return false;
-      if (!(chain && chain.i === i && chain.d === d && chain.moves === moves)) { history.push(pieces.map((x) => ({ ...x }))); moves++; }
+      if (!(chain && chain.i === i && chain.d === d)) steps.add(copy());
       pieces[i] = { ...pieces[i], r: pieces[i].r + PZ.DIRS[d][0], c: pieces[i].c + PZ.DIRS[d][1] };
-      chain = { i, d, moves };
+      chain = steps.cancel(pieces) ? null : { i, d };
       place(i);
       api.changed();
       return true;
@@ -321,9 +322,9 @@
       const { i, d, k } = drag;
       if (k <= 0) return;
       const [uy, ux] = PZ.DIRS[d];
-      history.push(pieces.map((x) => ({ ...x })));
+      steps.add(copy());
       pieces[i] = { ...pieces[i], r: pieces[i].r + uy * k, c: pieces[i].c + ux * k };
-      moves++;
+      steps.cancel(pieces);
       drag.x += ux * k * S; drag.y += uy * k * S;
       drag.k = 0;
       api.changed();
@@ -357,9 +358,9 @@
       const { i, d, k } = drag;
       drag = null;
       if (k > 0) {
-        history.push(pieces.map((x) => ({ ...x })));
+        steps.add(copy());
         pieces[i] = { ...pieces[i], r: pieces[i].r + PZ.DIRS[d][0] * k, c: pieces[i].c + PZ.DIRS[d][1] * k };
-        moves++;
+        steps.cancel(pieces);
       }
       place(i);
       api.changed();
@@ -368,9 +369,8 @@
     svg.addEventListener('pointercancel', finish);
 
     const undo = () => {
-      if (!history.length) return;
-      pieces = history.pop();
-      moves--;
+      if (!steps.history.length) return;
+      pieces = steps.undo();
       chain = null;
       drawAll();
       api.changed();
@@ -403,15 +403,15 @@
 
     return {
       // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
-      save: () => ({ pieces, moves, history }),
-      load: (s) => { pieces = s.pieces; moves = s.moves; history.splice(0, history.length, ...s.history); chain = null; select(-1); drawAll(); },
+      save: () => ({ pieces, ...steps.save() }),
+      load: (s) => { pieces = s.pieces; steps.load(s); chain = null; select(-1); drawAll(); },
       ownUndo: true,
-      reset: () => { pieces = p.pieces.map((x) => ({ ...x })); moves = 0; history.length = 0; chain = null; drawAll(); api.changed(); },
+      reset: () => { pieces = p.pieces.map((x) => ({ ...x })); steps.clear(); chain = null; drawAll(); api.changed(); },
       key: (e) => {
         if ((e.key === 'z' && (e.ctrlKey || e.metaKey)) || e.key === 'Backspace') { undo(); e.preventDefault(); return true; }
         return board.key(e);
       },
-      check: () => ({ ...evaluate(p, pieces), errors: 0, empty: 0, note: `${moves}수 · 가장 적게는 ${p.min}수` }),
+      check: () => ({ ...evaluate(p, pieces), errors: 0, empty: 0, note: `${steps.history.length}수 · 가장 적게는 ${p.min}수` }),
     };
   }
 
@@ -426,7 +426,7 @@
     howto: [
       '블록을 누른 채 끕니다. 끄는 중 방향을 꺾으면 한 수가 더해집니다.',
       '블록을 누른 뒤 화살표 단추로 한 칸씩 밀어도 됩니다.',
-      '"한 수 무르기"로 한 수씩 되돌립니다.',
+      '"한 수 무르기"로 한 수씩 되돌립니다. 바로 앞에 민 것을 제자리로 도로 밀어도 한 수가 줄어듭니다.',
     ],
     diffs: { easy: '4×5 · 8~16수', normal: '4×5 · 22~40수', hard: '4×5 · 55~75수' },
     unique: false,

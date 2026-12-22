@@ -8,6 +8,7 @@
 - `bun run dev`: 개발 서버를 `http://localhost:8093`에서 띄웁니다. `.claude/launch.json`의 `puzzles`와 같습니다.
 - `bun run check`: 커밋 전에 꼭 돌립니다. README 표와 `index.html` 퍼즐 카드·첫 화면 CSS·첫 화면 스크립트 만들기(`tests/readme.js`), 타입 검사(`tsc`), 퍼즐 검사(`tests/check.js`), 명도 대비 검사(`tests/contrast.js`)를 차례로 돌립니다.
 - README는 늘 지금 상태에 맞게 고쳐 둡니다. 퍼즐 표와 퍼즐 수는 `tests/readme.js`가 `js/catalog.js`와 각 퍼즐의 `diffs`에서 만들므로 손으로 고치지 않습니다(CI가 `--check`로 확인). 그 밖의 설명(기능, 구조, 명령)은 바꿀 때마다 같은 커밋에서 같이 고칩니다.
+- 화면 쪽(`js/app/`, `js/common.js`, 퍼즐의 `mount`)을 고치면 `bun run monkey <퍼즐,…> 60`을 돌립니다. 진짜 크롬에서 마구 조작하며 오류·되돌리기·창·앞뒤로 가기·누수·망가진 저장값을 봅니다(`tests/monkey.js`). 크롬은 `tests/browser.js`로만 띄웁니다(빈 프로필로 띄우면 Windows 계정이 잠길 수 있음).
 - 퍼즐 하나만 볼 때는 `bun tests/check.js <퍼즐> <횟수>`, 난이도를 잴 때는 `bun tests/difficulty.js`를 씁니다.
 - 스테이지 1~999는 `js/seeds/<퍼즐>.js`의 미리 고른 씨앗으로 만듭니다. 생성기를 고쳐 판이 바뀌면 그 퍼즐을 `bun tests/seeds.js grade`로 다시 재고 `pick`으로 다시 고른 뒤 `time`으로 모든 스테이지가 0.1초 안인지 봅니다. 시간은 Windows 절전 모드에 터보를 끈 채 잽니다 (몇 시간 걸릴 수 있음).
 - 생성기의 "답이 하나뿐인가" 확인은 `PZ.counter`/`PZ.uniq`로 감쌉니다 (앱은 표의 씨앗을 어림으로 빨리 만들고, 고를 때 어림이 끝까지 센 답과 다른 씨앗을 뺍니다). 만드는 데 오래 걸리는 값 하나는 퍼즐의 `hint`로 표에 적을 수 있습니다 (`PZ.hint`).
@@ -30,6 +31,8 @@
 - 그리기와 배터리: 판은 `board.clear()`로 시작해 처음부터 다 그리듯 적습니다. 지난번과 똑같은 요소는 `PZ.redraw`가 그대로 두고 달라진 것만 바꿉니다.
   - 그래서 `clear`를 쓰는 퍼즐은 그린 요소를 변수에 쥐고 있다가 고치지 않습니다. 그린 직후 판에서 요소를 찾을 때는 먼저 `board.flush()`를 부릅니다.
   - 새 판은 빈 판 뒤에서 조각조각 놓습니다(`js/app/session.js`의 `behind`). 한 번에 놓는 양은 걸린 시간을 보고 정합니다. `mount`는 나눌 수 없으므로 칸마다 요소를 만들지 말고 바탕 하나와 `PZ.cellLines`로 그려 짧게 둡니다.
+  - 창(`dialog`)은 `showModal()` 대신 `show()`와 가림막(`.shade`)으로 엽니다. `showModal()`과 판에 거는 `inert`는 판의 모든 요소를 다시 계산하게 해 느린 휴대폰이 멈춥니다. 초점 가두기·Esc·바깥 누르기는 `js/app/dom.js`의 `dialogs`가 맡습니다. 누르는 동안에는 창을 열지 않습니다(손을 뗄 때 브라우저가 닫습니다).
+  - 판을 통째로 바꾸기 전에는(되돌리기 등) `js/app/session.js`의 `settle`로 하던 끌기를 끝맺습니다.
   - `:has()`는 쓰지 않습니다. 판에서 무엇이 바뀔 때마다 브라우저가 화면 전체의 모양을 다시 계산합니다. 지금 보이는 화면은 `<html>`의 `.playing`·`.crediting`, 빈 판은 `#board.blank`로 압니다.
   - 끝없이 도는 애니메이션은 "불러오는 중" 표지에만 씁니다. 매초 바뀌는 글자는 글자 마디의 내용(`data`)만 고칩니다.
 - `js/catalog.js`: 퍼즐 목록입니다.

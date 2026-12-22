@@ -59,29 +59,43 @@
   if (!card) return; // 없는 퍼즐이면 목록을 보인다
   const mode = MODES.includes(at[1]) ? at[1] : 'normal';
   root.classList.add('deep', 'playing');
-  play.hidden = false;
-  get('ptitle').textContent = card.querySelector('.cardtitle').textContent;
-  get('btime').style.visibility = 'hidden';
-  MODES.forEach((m, i) => {
-    add(get('choose'), m === mode ? 'chip on' : 'chip', ['쉬움', '보통', '어려움'][i], 'a').href = '#' + id + '/' + m;
-  });
-  window.pzBlank(id, mode);
-  // 처음 여는 퍼즐이면 규칙 창도 바로 연다: 기다리는 동안 목표를 읽는다. 규칙 글은 퍼즐 파일이 오면 채운다 (js/app/rules.js)
+  const title = card.querySelector('.cardtitle').textContent;
+  const screen = () => {
+    if (root.classList.contains('routed')) return; // 그사이 main.js가 화면을 놓았다
+    play.hidden = false;
+    get('ptitle').textContent = title;
+    get('btime').style.visibility = 'hidden';
+    MODES.forEach((m, i) => {
+      add(get('choose'), m === mode ? 'chip on' : 'chip', ['쉬움', '보통', '어려움'][i], 'a').href = '#' + id + '/' + m;
+    });
+    window.pzBlank(id, mode);
+  };
+  // 처음 여는 퍼즐이면 규칙 창부터 연다: 기다리는 동안 목표를 읽는다. 규칙 글은 퍼즐 파일이 오면 채운다 (js/app/rules.js)
+  // 창 뒤의 퍼즐 화면은 창을 그린 다음에 놓는다. 한 번에 하면 느린 휴대폰은 첫 장면이 그만큼 늦고, 그동안 멈춘다
   const dlg = document.querySelector('dialog'), seen = 'pz-rules-' + id; // 첫 번째 dialog가 규칙 창이다. 이름은 js/app/store.js의 firstVisit과 같다
+  let first = false;
   try {
-    if (!localStorage.getItem(seen) && dlg.showModal) {
-      localStorage.setItem(seen, '1');
-      get('rtitle').textContent = get('ptitle').textContent;
-      get('pgoal').textContent = card.querySelector('.cardsub').textContent;
-      dlg.classList.add('early', 'wait');
-      root.classList.add('veil'); // 창 뒤에 가린 글은 한 박자 뒤에 놓는다 (style.css)
-      const box = document.createElement('div');
-      box.className = 'rwait';
-      get('pgoal').after(box);
+    first = !localStorage.getItem(seen) && !!dlg.show;
+    if (first) localStorage.setItem(seen, '1');
+  } catch (e) { first = false; /* 저장소를 쓸 수 없으면 판이 나온 뒤에 연다 */ }
+  if (first) {
+    get('pgoal').textContent = card.querySelector('.cardsub').textContent;
+    dlg.classList.add('early', 'wait');
+    const box = document.createElement('div');
+    box.className = 'rwait';
+    get('pgoal').after(box);
+    // 첫 장면에는 목표 한 줄과 단추만 놓는다. show()는 단추에 초점을 주느라 그 자리에서 배치까지 하므로, 먼저 열린 모습만 그려 둔다
+    dlg.setAttribute('open', '');
+    requestAnimationFrame(() => setTimeout(() => {
+      if (dlg.open && !dlg.contains(document.activeElement)) {
+        dlg.removeAttribute('open');
+        dlg.show(); // showModal이 아닌 까닭은 js/app/dom.js의 dialogs에
+      }
+      get('rtitle').textContent = title;
       loading(box);
-      dlg.showModal();
-    }
-  } catch (e) { /* 저장소를 쓸 수 없으면 판이 나온 뒤에 연다 */ }
+      setTimeout(screen);
+    }));
+  } else screen();
   // 그 퍼즐의 파일을 미리 받는다 (main.js가 돌 때까지 기다리면 느린 네트워크에서 한 번 더 오간다)
   const js = document.querySelector('script[src$="js/common.js"]').getAttribute('src').slice(0, -9); // 배포한 사이트에서는 버전 폴더 안이다
   for (const f of [id, 'seeds/' + id].concat(entry(id) ? 'entry' : [])) {

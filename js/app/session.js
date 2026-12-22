@@ -4,7 +4,7 @@ import { $ } from './dom.js';
 import { toast } from './toast.js';
 import { breathe } from './dom.js';
 import { readSave, writeSave, addSolved, timeHidden, setTimeHidden, stageCleared, clearStage } from './store.js';
-import { setRules, whenAutoClosed } from './rules.js';
+import { setRules, whenAutoClosed, warm, textsIn } from './rules.js';
 import { busy, placed } from './space.js';
 
 /** @typedef {import('../types').Controller} Controller */
@@ -97,19 +97,22 @@ function restore(s) {
   persist();
   undoState();
 }
+// 끄는 도중에 판을 통째로 바꾸면, 그 끌기가 끝나면서 바뀐 판에 옛 끌기를 얹고 다시 하기 목록도 지운다.
+// 그래서 키로 끌던 것은 먼저 끝맺어 한 수로 쌓고, 손가락·마우스로 누르고 있는 동안은 판을 바꾸지 않는다
+const settle = () => { if (PZ.settle) PZ.settle(); return !pressing; };
 export function undo() {
-  if (!controller() || !hist.length) return;
+  if (!controller() || !settle() || !hist.length) return;
   future.push(last);
   restore(hist.pop());
 }
 export function redo() {
-  if (!controller() || !future.length) return;
+  if (!controller() || !settle() || !future.length) return;
   hist.push(last);
   restore(future.pop());
 }
 // 끄는 동안 바뀐 것은 손을 뗄 때 한 번에 쌓는다 (선 하나를 긋는 것이 되돌리기 한 번)
 $('board').addEventListener('pointerdown', () => { pressing = true; }, true);
-const release = () => { if (!pressing) return; pressing = false; setTimeout(commit); };
+const release = () => { if (!pressing) return; pressing = false; setTimeout(() => { commit(); openDone(); }); };
 window.addEventListener('pointerup', release, true);
 window.addEventListener('pointercancel', release, true);
 
@@ -140,10 +143,26 @@ function changed() {
     nextState();
     $('donetime').textContent = `스테이지 ${cur.seed} 완료 · 걸린 시간 ${fmt(spent)}`;
     $('donenext').textContent = cur.seed < PZ.BOARDS ? '다음 스테이지' : '닫기';
-    if (!done.open) done.showModal();
+    doneDue = true;
     if (!solvedOnce) { solvedOnce = true; addSolved(cur.p.id); }
   }
-  if (!pressing) commit();
+  if (!pressing) { commit(); openDone(); }
+}
+// 누르고 있는 동안 풀렸으면 손을 뗀 뒤에 완료 창을 연다. 바로 열면 브라우저가 떼는 것을 '창 바깥 누르기'로 여겨 창을 도로 닫는다
+let doneDue = false;
+function openDone() {
+  if (!doneDue) return;
+  doneDue = false;
+  if (finished && ctrl && !done.open) done.show();
+}
+
+// 확인 글·완료 창·목록의 글자를 한가할 때 미리 익혀 둔다. 처음 보는 한글 글자마다 배치 시간이 들어, 느린 휴대폰은 처음 보일 때 0.1초 넘게 멈춘다
+let warmed = false;
+export function warmLater() {
+  if (warmed) return;
+  warmed = true;
+  const msg = $('msg'), says = ['다 맞았습니다!', '규칙에 어긋난 곳이 있습니다. 점선 테두리나 밑줄이 붙은 곳을 보십시오.', '지금까지 틀린 곳은 없습니다. 남은 칸 0123456789.', '처음 상태로 돌렸습니다. 되돌리기를 누르면 방금 전으로 돌아갑니다.'];
+  setTimeout(() => warm([...says.map((s) => /** @type {[string, Element]} */ ([s, msg])), ...textsIn(done), ...textsIn($('menu'))]), 1500);
 }
 
 // '확인' 단추
@@ -159,7 +178,7 @@ export function check() {
 
 // '처음부터' 단추. 되돌리기로 무를 수 있으므로 묻지 않는다. 다 푼 판을 다시 풀 때만 시간을 새로 잰다
 export function reset() {
-  if (!controller()) return;
+  if (!controller() || !settle()) return;
   const was = last;
   ctrl.reset();
   if (finished) { finished = false; startClock(); runClock(); tick(); }
@@ -182,6 +201,7 @@ export function nextStage() {
 // ---------- 판 열고 닫기 ----------
 /** 지금 판을 저장하고 닫는다 @returns {Game | null} 닫은 판 */
 export function leave() {
+  if (ctrl) settle();
   persist();
   clearInterval(timer);
   ctrl = null;
@@ -209,12 +229,11 @@ export function begin(c, mode, seed) {
 // 빈 판 뒤에 보이지 않게 판을 놓는다: 크기부터 맞추고, 그린 것을 조금씩 넣으며 그때마다 배치까지 끝낸다. 그래서 바꿔 끼울 때는 그리기만 남는다
 async function behind(svg, height) {
   await breathe();
-  // 초점과 키는 다 놓을 때까지 막아 둔다 (placing). inert를 다 놓은 뒤에 풀면 판 전체의 모양을 한 번 더 계산한다
+  // 초점과 키는 다 놓을 때까지 막아 둔다 (placing)
   const tab = svg.getAttribute('tabindex'), parts = [...svg.children].filter((e) => !e.classList.contains('errline')); // 밑줄은 글자가 들어올 때 다시 그어진다 (PZ.errUnderline)
   svg.textContent = '';
   svg.removeAttribute('tabindex');
   const board = $('board');
-  board.inert = false;
   // 놓는 동안 판 자리의 크기를 못박는다: 판 안에서 크기가 바뀌어도 브라우저가 화면 전체를 다시 배치하지 않게
   board.style.height = height + 'px';
   board.style.contain = 'size layout';
@@ -261,7 +280,11 @@ export async function show(p, q, mode) {
   solvedOnce = false;
   $('ptitle').textContent = p.title;
   boardId = fingerprint(q); // mount 전에 (퍼즐이 q를 고쳐 쓰더라도 같은 지문이 나오게)
-  ctrl = p.mount(board, q, { pad, changed, toast });
+  const made = p.mount(board, q, { pad, changed, toast });
+  // 풀던 상태를 되살리는 일은 한 박자 뒤에. 그 전에 떠나면 ctrl이 없으므로 저장해 둔 것을 건드리지 않는다
+  placing = !!blank;
+  if (blank) { await breathe(); if (cur !== me) return; }
+  ctrl = made;
   pad.hidden = !pad.childElementCount;
   // 판 이름과 조작법 (화면 읽기 프로그램이 판에 들어갈 때 읽는다)
   const svg = board.querySelector('svg');
@@ -283,15 +306,14 @@ export async function show(p, q, mode) {
     } catch (e) { ctrl.load(JSON.parse(initial)); last = initial; }
   }
   if (blank && svg) {
-    placing = true;
     await behind(svg, height);
     if (cur !== me) return;
-    placing = false;
     blank.remove();
     board.classList.remove('blank');
     board.style.height = board.style.contain = '';
     delete svg.dataset.behind;
   }
+  placing = false;
   busy(false);
   placed(p.id, mode, svg);
   clearInterval(timer);

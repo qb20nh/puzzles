@@ -34,15 +34,24 @@ export function richText(el, str) {
   }
 }
 
-// closedby="any"를 모르는 브라우저(사파리)에서도 창 바깥을 누르면 닫히게
-export function lightDismiss() {
-  if ('closedBy' in HTMLDialogElement.prototype) return;
-  for (const dlg of document.querySelectorAll('dialog[closedby="any"]')) {
-    dlg.addEventListener('click', (/** @type {MouseEvent} */ e) => {
-      if (e.target !== dlg) return; // 창 안의 글·단추를 누른 것
-      const r = dlg.getBoundingClientRect();
-      if (r.top <= e.clientY && e.clientY <= r.bottom && r.left <= e.clientX && e.clientX <= r.right) return; // 창의 여백
-      /** @type {HTMLDialogElement} */ (dlg).close();
-    });
-  }
+/** 열려 있는 창 (규칙, 완료) @returns {HTMLDialogElement | null} */
+export const openDialog = () => document.querySelector('dialog[open]');
+
+// 창은 showModal이 아니라 show로 연다. showModal은 바깥을 모두 잠그느라 브라우저가 판의 모든 요소를 다시 계산해, 느린 휴대폰이
+// 여닫을 때마다 0.2~0.6초 멈춘다. 모달이 하던 일은 이렇게 나눠 맡는다:
+// - 바깥을 누르지 못하게: 창 바로 뒤의 .shade가 화면을 덮는다 (index.html, style.css)
+// - 화면 읽기 프로그램: aria-modal
+// - 초점이 창 밖으로 나가지 않게, Esc·바깥 누르기로 닫기: 여기
+export function dialogs() {
+  const native = 'closedBy' in HTMLDialogElement.prototype; // 모르는 브라우저(사파리)에서는 Esc와 바깥 누르기를 직접 받는다
+  document.addEventListener('keydown', (e) => {
+    const dlg = openDialog();
+    if (!dlg) return;
+    if (e.key === 'Escape' && !native) dlg.close();
+    if (e.key !== 'Tab') return;
+    const all = dlg.querySelectorAll('button'), i = [...all].indexOf(/** @type {any} */ (document.activeElement));
+    e.preventDefault();
+    all[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+  });
+  if (!native) for (const s of document.querySelectorAll('.shade')) s.addEventListener('click', () => openDialog()?.close());
 }

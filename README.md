@@ -72,9 +72,11 @@ bun tests/check.js            # 21종 모두, 3번씩: 앱처럼 만든 스테�
 bun tests/check.js all 1      # 21종 모두, 1번씩 (bun run test)
 bun tests/check.js hashi 10   # 한 종류만, 10번씩
 bun tests/contrast.js         # 글자·그림 대비 (APCA)
+bun run monkey                # 설치된 크롬에서 21종을 마구 조작하며 오류·메모리 누수를 찾음 (10분쯤)
+bun run monkey pipes 300 7    # 한 종류만, 동작 300번, 씨앗 7 (실패하면 알려 주는 씨앗으로 똑같이 다시)
 ```
 
-`main`에 푸시하면 배포 전에 CI가 `bun run check`를 돌립니다.
+`main`에 푸시하면 배포 전에 CI가 `bun run check`를 돌립니다. `bun run monkey`는 오래 걸리고 크롬이 있어야 하므로 CI에서는 돌리지 않습니다. 화면 쪽(`js/app/`, `js/common.js`)을 고치면 직접 돌립니다. `LAG=1`을 주면 느린 휴대폰만큼 늦춰 0.1초 넘게 멈추는 동작도 찾습니다.
 
 ## 배포
 

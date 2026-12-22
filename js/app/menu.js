@@ -1,5 +1,5 @@
 // 퍼즐 목록과 '퍼즐을 처음 만든 분들' 화면
-import { $, DIFF_NAMES } from './dom.js';
+import { $, DIFF_NAMES, breathe } from './dom.js';
 import { loadPuzzle } from './loader.js';
 import { savedKeys, readSave, solvedCount } from './store.js';
 
@@ -37,6 +37,25 @@ export function refreshCards() {
     const n = solvedCount(id);
     if (n) PZ.el('span', { class: 'cardbadge' }, a, `${n}문제 풂`);
   }
+}
+
+// 감춰 두었던 목록을 한 번에 보이면 카드 글자를 다 배치하느라 느린 휴대폰이 1~3초 멈춘다. 카드 글을 덮어 두고(자리는 min-height가
+// 지킨다) 화면에 보이는 카드부터 한 장씩 배치한다. 빠른 기기에서는 한 장면 안에 끝난다
+let unfolding = 0;
+/** 목록을 보이기 직전에 부른다. 돌려준 함수를 목록이 자리 잡은 뒤에 부르면 펴기 시작한다 */
+export function unfoldCards() {
+  if (!$('menu').hidden && !document.documentElement.classList.contains('playing')) return () => {}; // 이미 보고 있다
+  const me = ++unfolding, items = [...cards.children];
+  for (const li of items) li.classList.add('folded');
+  return async () => {
+    const far = new Map(items.map((li) => { const r = li.getBoundingClientRect(); return [li, r.bottom < 0 ? innerHeight - r.bottom : r.top]; }));
+    for (const li of items.sort((a, b) => far.get(a) - far.get(b))) {
+      await breathe();
+      if (me !== unfolding) return;
+      li.classList.remove('folded');
+      li.getBoundingClientRect(); // 이 카드만 지금 배치한다
+    }
+  };
 }
 
 /** 퍼즐에서 목록으로 돌아오면 방금 하던 퍼즐 카드에 초점을 둔다 (초점이 사라지지 않게) */

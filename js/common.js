@@ -657,11 +657,11 @@
   };
 
   // 화면 읽기 프로그램에 조용히(polite) 알린다. 화살표를 누르고 있어도 쏟아지지 않게 마지막 것만 잠깐 뒤에 알린다
-  // from: 소식을 낸 판. 그 판이 없어졌거나 만드는 중(inert)이면 버린다
+  // from: 소식을 낸 판. 그 판이 없어졌거나 만드는 중(aria-busy)이면 버린다
   PZ.say = (text, from) => {
     clearTimeout(PZ.say.t);
     PZ.say.t = setTimeout(() => {
-      if (from && (!from.isConnected || from.closest('[inert]'))) return;
+      if (from && (!from.isConnected || from.closest('[aria-busy]'))) return;
       const a = document.getElementById('boardsay');
       if (document.ariaNotify) document.ariaNotify(text);
       else if (a) { a.textContent = ''; requestAnimationFrame(() => (a.textContent = text)); }
@@ -672,6 +672,8 @@
   // 퍼즐은 board.keyboard({ tap(cell), drag: { down(cell), over(cell), up(moved, cancelled) }, shift(cell, [dr, dc]) })로
   // 동작을 알려 주고 (PZ.dragCells를 쓰면 저절로), board.describe(cell)로 칸 상태를 글로 알려 준다.
   // mount가 key: board.key를 돌려주면 app.js의 keydown이 여기로 온다
+  // 키로 끄는 중이면 그 끌기를 끝맺는 함수 (js/app/session.js가 판을 통째로 바꾸기 전에 부른다)
+  PZ.settle = null;
   PZ.cursor = (board, { rows, cols, x, y, cell }) => {
     const { svg } = board;
     const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
@@ -691,7 +693,7 @@
     const endDrag = (cancelled) => {
       if (!drag) return;
       const { moved } = drag;
-      drag = null;
+      drag = PZ.settle = null;
       hooks.drag.up(moved, cancelled);
       place();
       board.say(at);
@@ -736,7 +738,7 @@
       // 판 끝에서는 막지 않는다 (브라우저가 화면을 굴릴 수 있게)
       if (!inside) return false;
       if (drag && !ev.shiftKey) endDrag(false); // Shift를 뗀 것을 놓쳤으면 (다른 창에서 뗌 등)
-      if (ev.shiftKey && hooks.drag && !drag && hooks.drag.down(at) !== false) drag = { moved: false };
+      if (ev.shiftKey && hooks.drag && !drag && hooks.drag.down(at) !== false) { drag = { moved: false }; PZ.settle = () => endDrag(false); }
       at = next;
       if (drag) { drag.moved = true; hooks.drag.over(at); }
       place();
@@ -777,6 +779,29 @@
     svg.addEventListener('pointercancel', finish(true));
     // 키보드: Enter·Space는 누르고 바로 뗀 것, Shift+화살표는 끄는 것
     board.keyboard({ tap: (c) => { if (down(c) !== false) up(false, false); }, drag: { down, over, up } });
+  };
+
+  // 수를 세는 퍼즐의 기록. history: 수마다 두기 전 상태 (길이가 곧 수의 개수).
+  // 방금 둔 수가 바로 앞 수를 그대로 되돌린 것이면 두 수를 함께 지워, 수가 늘지 않고 하나 줄어든다.
+  // 바로 앞 수 하나만 기억한다: 한 번 지웠거나 무른 뒤에는 새로 한 수를 두어야 다시 지울 수 있다 (run: 그 뒤로 이어서 둔 수)
+  PZ.steps = () => {
+    const history = [];
+    let run = 0;
+    return {
+      history,
+      add: (before) => { history.push(before); run++; },
+      cancel: (now) => {
+        const at = history.length - 2;
+        if (run < 2 || JSON.stringify(history[at]) !== JSON.stringify(now)) return false;
+        history.length = at;
+        run = 0;
+        return true;
+      },
+      undo: () => { run = 0; return history.pop(); },
+      save: () => ({ moves: history.length, history, run }),
+      load: (s) => { history.splice(0, history.length, ...s.history); run = s.run || 0; }, // run이 없으면 예전 저장
+      clear: () => { history.length = run = 0; },
+    };
   };
 
   // 끄는 동안 다시 그리기를 한 프레임에 한 번으로 모은다 (빨리 끌면 pointermove가 프레임보다 자주 온다: 느린 휴대폰).

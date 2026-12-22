@@ -42,6 +42,13 @@ else for (const p of PZ.puzzles) for (const d of ['easy', 'normal', 'hard']) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   if ((h >>> 0).toString(36) !== PZ.SEEDS_PRINT[p.id][d]) { console.log(`판이 표를 만들 때와 다릅니다 (생성기가 바뀜): ${p.id} ${d}. bun tests/seeds.js로 다시 고르십시오`); fail++; }
 }
+// 수 세기(PZ.steps): 바로 앞 수를 되돌리면 하나 줄고, 하나만 기억한다
+{
+  const s = PZ.steps();
+  let at = 'A';
+  const seen = [...'BACBAB'].map((to) => { s.add(at); at = to; s.cancel(at); return s.history.length; }); // A→B 1, →A 0(취소), →C 1, →B 2, →A 3, →B 2(취소)
+  if (seen.join() !== '1,0,1,2,3,2') { console.log('수 세기(PZ.steps)가 다릅니다: ' + seen); fail++; }
+}
 const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : null;
 // 없는 퍼즐 이름이면 아무것도 검사하지 않고 통과해 버리므로 멈춘다
 if (only && !PZ.puzzles.some((p) => p.id === only)) { console.log(`그런 퍼즐이 없습니다: ${only} (반복수만 주려면 all을 먼저: bun tests/check.js all 2)`); process.exit(1); }

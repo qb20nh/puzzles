@@ -7,6 +7,7 @@
     "dev": "bun tests/serve.js 8093",
     "typecheck": "bun --bun tsc -p .",
     "test": "bun tests/check.js all 1",
+    "monkey": "bun tests/monkey.js",
     "contrast": "bun tests/contrast.js --quiet",
     "readme": "bun tests/readme.js",
     "check": "bun run readme && bun run typecheck && bun run test && bun run contrast"

@@ -8,9 +8,12 @@ const json = (k) => { try { return JSON.parse(get(k)); } catch (e) { return null
 /** @typedef {{ s: string, t: number, done: boolean, b?: string }} Save  s: 퍼즐 상태(JSON), t: 걸린 시간(ms), b: 판 지문 (같은 번호라도 생성기가 바뀌어 판이 달라졌으면 버린다) */
 const SAVE_MAX = 30, LIST = 'pz-saves';
 /** @returns {string[]} 최근에 푼 판 주소, 새것부터 */
-export const savedKeys = () => json(LIST) || [];
-/** @returns {Save | null} */
-export const readSave = (k) => json('pz-save-' + k);
+export const savedKeys = () => { const l = json(LIST); return Array.isArray(l) ? l.filter((k) => typeof k === 'string') : []; };
+/** 꼴이 맞지 않는 저장은 없는 것으로 친다 @returns {Save | null} */
+export function readSave(k) {
+  const v = json('pz-save-' + k);
+  return v && typeof v.s === 'string' ? { ...v, t: v.t >= 0 && v.t < 1e12 ? +v.t : 0 } : null;
+}
 /** @param {Save | null} save  null이면 지운다 (손대지 않은 판) */
 export function writeSave(k, save) {
   try {
@@ -67,7 +70,8 @@ const sizeKey = (id, mode) => `pz-h-${id}-${mode}-${Math.round(innerWidth / 20)}
 /** 적어 둔 것이 없으면 화면 크기를 묻지 않는다 (물으면 브라우저가 배치부터 해서 처음 여는 느린 휴대폰이 멈칫한다) @returns {Size | null} */
 export const readSize = (id, mode) => {
   try { if (!Object.keys(localStorage).some((k) => k.startsWith(`pz-h-${id}-${mode}-`))) return null; } catch (e) { return null; }
-  return json(sizeKey(id, mode));
+  const v = json(sizeKey(id, mode));
+  return v && v.b > 0 ? { b: +v.b, p: +v.p || 0 } : null;
 };
 /** @param {Size} size */
 export const writeSize = (id, mode, size) => set(sizeKey(id, mode), JSON.stringify(size));

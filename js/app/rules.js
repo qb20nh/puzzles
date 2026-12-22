@@ -19,7 +19,7 @@ dlg.addEventListener('close', () => {
   if (dlg.classList.contains('early') && document.activeElement === document.body) $('ptitle').focus();
   dlg.classList.remove('early');
 });
-$('brules').addEventListener('click', () => { if (!dlg.open) dlg.showModal(); });
+$('brules').addEventListener('click', () => { if (!dlg.open) dlg.show(); });
 
 /** @param {Puzzle} p */
 export function setRules(p) {
@@ -46,7 +46,7 @@ export function setGoalOnly(c) {
 // 창을 열면 규칙 글을 한 번에 배치하느라 느린 휴대폰이 잠깐 멈춘다 (처음 보는 한글 글자마다 시간이 든다).
 // 열기 전에 글 조각을 하나씩 재어 글자를 미리 익혀 둔다. 조각 사이에는 화면이 다른 일을 할 수 있다
 /** @param {[string, Element][]} parts 글과, 그 글꼴로 보일 요소. 글 안의 <b>…</b>는 굵은 글씨로 잰다 */
-async function warm(parts) {
+export async function warm(parts) {
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return;
   for (const [text, el] of parts) {
@@ -62,7 +62,7 @@ async function warm(parts) {
     }
   }
 }
-const textsIn = (box) => {
+export const textsIn = (box) => {
   const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), out = /** @type {[string, Element][]} */ ([]);
   while (walk.nextNode()) out.push([walk.currentNode.nodeValue, walk.currentNode.parentElement]);
   return out;
@@ -81,5 +81,5 @@ export async function fillEarly(p) {
 export async function firstRules(p, here) {
   if (!firstVisit(p.id)) return;
   await warm(textsIn(dlg));
-  if (here() && !dlg.open && !(/** @type {HTMLDialogElement} */ ($('done')).open) && !$('play').hidden) { dlg.showModal(); auto = true; }
+  if (here() && !dlg.open && !(/** @type {HTMLDialogElement} */ ($('done')).open) && !$('play').hidden) { dlg.show(); auto = true; }
 }

@@ -1,6 +1,6 @@
 // 화면 사이 길찾기와 단추·키 연결. 주소: #퍼즐id/난이도/번호, #credits, 빈 주소는 목록
-import { $, DIFF_NAMES, scriptURL, lightDismiss, breathe } from './dom.js';
-import { buildCards, refreshCards, focusCard, fillCredits } from './menu.js';
+import { $, DIFF_NAMES, scriptURL, dialogs, openDialog, breathe } from './dom.js';
+import { buildCards, refreshCards, unfoldCards, focusCard, fillCredits } from './menu.js';
 import { loadPuzzle, findPuzzle, seedsOf, urlOf } from './loader.js';
 import { generate, makeAhead, warmUp } from './maker.js';
 import { setGoalOnly, firstRules, fillEarly } from './rules.js';
@@ -78,13 +78,15 @@ function showCredits() {
 function showMenu(from) {
   const wasPlaying = !play.hidden;
   readyCards();
-  refreshCards();
+  const unfold = unfoldCards();
   only(menu);
   listShown = true;
   session.closeDone();
   document.title = '심심풀이 퍼즐';
   window.scrollTo(0, Number(sessionStorage.getItem(LIST_Y)) || 0);
   if (wasPlaying && from) focusCard(from.c.id);
+  // 카드 글은 접힌 채로 한 박자 뒤에 고친다 (화면 바꾸기와 한 번에 하지 않게)
+  breathe().then(() => { refreshCards(); return unfold(); });
   settle();
 }
 
@@ -96,9 +98,8 @@ function showPuzzle(c, mode, seed) {
   document.title = `${c.title} · 심심풀이 퍼즐`;
   const me = session.begin(c, mode, seed);
   $('ptitle').textContent = c.title;
-  // 화면 읽기 프로그램이 새 화면의 제목부터 읽게
-  if (entering && booted) $('ptitle').focus({ preventScroll: true });
-  else if (entering) afterPaint(() => { if (session.current() === me && document.activeElement === document.body) $('ptitle').focus({ preventScroll: true }); });
+  // 화면 읽기 프로그램이 새 화면의 제목부터 읽게. 초점을 주면 브라우저가 그 자리에서 배치까지 하므로, 새 화면을 그린 다음에 준다
+  if (entering) afterPaint(() => { if (session.current() === me && document.activeElement === document.body) $('ptitle').focus({ preventScroll: true }); });
   holdSpace(c, mode);
   $('msg').textContent = '';
   session.closeDone();
@@ -131,10 +132,11 @@ function showPuzzle(c, mode, seed) {
           settle();
           if (session.current() !== me) return;
           firstRules(p, () => session.current() === me);
+          session.warmLater();
           // 푸는 동안 다음 스테이지를 미리 만들어 둔다 (깨고 넘어갈 때 기다리지 않게)
           me.next = seed < PZ.BOARDS ? makeAhead(c, p, mode, seed + 1, (s) => session.current()?.next === s) : null;
         });
-      }).catch(() => recover(me));
+      }).catch((e) => { console.error(e); recover(me); });
     },
     () => {
       clearTimeout(slow);
@@ -174,6 +176,7 @@ function recover(me) {
 function route() {
   const [id, mode, seedStr] = location.hash.slice(1).split('/');
   const from = session.leave();
+  if (booted) openDialog()?.close(); // 앞 화면의 창이 따라오지 않게 (처음 열 때 js/boot.js가 연 규칙 창은 둔다)
   hideToast();
   keepListY();
   listShown = false;
@@ -185,11 +188,12 @@ function route() {
   const c = PZ.catalog.find((x) => x.id === id);
   if (!c) showMenu(from);
   else {
-    const n = +seedStr, m = DIFF_NAMES[mode] ? mode : 'normal';
+    const n = /^[1-9]\d*$/.test(seedStr) ? +seedStr : 0; // 숫자로만 적은 것만 번호로 읽는다 ('1e2'나 '0x64'는 100이 아니다)
+    const m = Object.keys(DIFF_NAMES).includes(mode) ? mode : 'normal'; // 'constructor' 같은 이름에 속지 않게
     // 스테이지는 차례로 연다: 깬 스테이지 다음 하나까지. 번호가 없으면 아직 안 깬 스테이지, 안 열린 번호면 열린 데까지
     const open = stageOpen(c.id, m);
-    const seed = Number.isInteger(n) && n >= 1 && n <= open ? n : open;
-    if (Number.isInteger(n) && n > open) toast(`아직 열리지 않은 스테이지입니다. 스테이지 ${open}부터 깨십시오.`);
+    const seed = n && n <= open ? n : open;
+    if (n > open) toast(`아직 열리지 않은 스테이지입니다. 스테이지 ${open}부터 깨십시오.`);
     // 고친 번호로 주소를 바꿔 둔다 (방문 기록은 그대로)
     const want = `#${c.id}/${m}/${seed}`;
     if (location.hash !== want) history.replaceState(history.state, '', want);
@@ -213,7 +217,7 @@ $('skip').addEventListener('click', (e) => {
   e.preventDefault();
   (!play.hidden ? $('ptitle') : $('main')).focus();
 });
-lightDismiss();
+dialogs();
 
 // ---------- 키 ----------
 // 판 조작 키는 판(또는 아무 곳도 고르지 않은 상태)과 숫자판에서만 받는다. 다른 단추·링크에 초점이 있으면
@@ -232,7 +236,7 @@ const boardKeys = (e) => {
 };
 document.addEventListener('keydown', (e) => {
   const ctrl = session.controller();
-  if (!ctrl || done.open || play.hidden) return;
+  if (!ctrl || openDialog() || play.hidden) return;
   // Ctrl+Z 되돌리기, Ctrl+Y·Ctrl+Shift+Z 다시 하기 (스스로 무르기가 있는 퍼즐은 그 퍼즐이 받는다)
   if (!ctrl.ownUndo && (e.ctrlKey || e.metaKey) && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(/** @type {Element} */ (e.target).tagName)) {
     const k = e.key.toLowerCase();

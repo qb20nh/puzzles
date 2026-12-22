@@ -1,19 +1,21 @@
-// 스테이지 고르기: 앞뒤 화살표와, 번호를 누르면 열리는 번호 창
+// 스테이지 고르기: 앞뒤 화살표와, 가운데 단추("보통 7")를 누르면 열리는 번호 창. 난이도도 이 창에서 고른다
 import { $, DIFF_NAMES } from './dom.js';
 import { stageCleared, stageOpen } from './store.js';
 
 const dlg = /** @type {HTMLDialogElement} */ ($('stagedlg'));
 const prev = /** @type {HTMLButtonElement} */ ($('bprev')), next = /** @type {HTMLButtonElement} */ ($('bnext')), open = $('bstage');
-const tabs = $('stagetabs'), grid = $('stagegrid');
+const tabs = $('stagetabs'), grid = $('stagegrid'), modes = $('choose');
 const PAGE = 25; // 한 구간에 보이는 스테이지 수
 
 /** @type {{ id: string, mode: string, seed: number } | null} */
 let at = null;
-const go = (n) => { if (at) location.hash = `${at.id}/${at.mode}/${n}`; };
+let view = ''; // 번호 창에 보이는 난이도. 번호를 골라야 옮겨 간다
+const go = (n, mode = at.mode) => { location.hash = `${at.id}/${mode}/${n}`; };
 
 /** 지금 스테이지를 적고, 갈 수 있는 화살표만 켠다 (깬 스테이지 다음 하나까지 열린다) */
 export function showStage(id, mode, seed) {
   at = { id, mode, seed };
+  $('stagemode').textContent = DIFF_NAMES[mode];
   $('stageno').textContent = String(seed);
   const was = document.activeElement;
   prev.disabled = seed <= 1;
@@ -25,9 +27,11 @@ prev.addEventListener('click', () => { if (at) go(at.seed - 1); });
 next.addEventListener('click', () => { if (at) go(at.seed + 1); });
 
 // ---------- 번호 창 ----------
+/** 보이는 난이도에서 지금 푸는 번호 (다른 난이도를 보고 있으면 0) */
+const here = () => (view === at.mode ? at.seed : 0);
 /** 구간 하나의 번호를 그린다 @param {number} page 0부터 */
 function showPage(page) {
-  const { id, mode, seed } = at, cleared = stageCleared(id, mode), last = stageOpen(id, mode);
+  const { id } = at, seed = here(), cleared = stageCleared(id, view), last = stageOpen(id, view);
   for (const t of tabs.children) {
     const on = +(/** @type {HTMLElement} */ (t).dataset.page) === page;
     t.setAttribute('aria-selected', String(on));
@@ -45,17 +49,34 @@ function showPage(page) {
   }
 }
 
-open.addEventListener('click', () => {
-  if (!at || dlg.open) return;
-  const { id, mode, seed } = at, last = stageOpen(id, mode), page = Math.floor((seed - 1) / PAGE);
+/** 난이도 하나를 창에 펼친다: 지금 푸는 번호가 있는 구간, 다른 난이도면 아직 안 깬 번호가 있는 구간 */
+function showMode(mode) {
+  view = mode;
+  const { id } = at, last = stageOpen(id, mode), page = Math.floor(((here() || last) - 1) / PAGE);
+  for (const b of modes.querySelectorAll('.chip')) {
+    const on = b.getAttribute('data-mode') === mode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
   $('stagesum').textContent = `${DIFF_NAMES[mode]} ${PZ.BOARDS}개 가운데 ${stageCleared(id, mode)}개 깸`;
   // 구간은 열린 데까지만 (못 여는 번호만 있는 구간은 볼 것이 없다)
   tabs.textContent = '';
   for (let p = 0; p * PAGE < last; p++) PZ.el('button', { type: 'button', role: 'tab', id: 'stagetab' + p, class: 'stagetab', 'aria-controls': 'stagegrid', 'data-page': p }, tabs, `${p * PAGE + 1}–${Math.min(PZ.BOARDS, (p + 1) * PAGE)}`);
   tabs.hidden = last <= PAGE;
   showPage(page);
+  if (dlg.open) showTab(page);
+}
+const showTab = (page) => { if (page) tabs.children[page].scrollIntoView({ block: 'nearest', inline: 'center' }); };
+
+open.addEventListener('click', () => {
+  if (!at || dlg.open) return;
+  showMode(at.mode);
   dlg.show(); // showModal이 아닌 까닭은 dom.js의 dialogs에
-  if (page) tabs.children[page].scrollIntoView({ block: 'nearest', inline: 'center' });
+  showTab(Math.floor((at.seed - 1) / PAGE));
+});
+modes.addEventListener('click', (e) => {
+  const b = /** @type {Element} */ (e.target).closest('[data-mode]');
+  if (b) showMode(b.getAttribute('data-mode'));
 });
 tabs.addEventListener('click', (e) => {
   const t = /** @type {HTMLElement} */ (/** @type {Element} */ (e.target).closest('[role=tab]'));
@@ -65,7 +86,7 @@ grid.addEventListener('click', (e) => {
   const b = /** @type {HTMLElement} */ (/** @type {Element} */ (e.target).closest('[data-n]'));
   if (!b) return;
   dlg.close(); // 먼저 닫아 초점을 번호 단추로 돌려놓는다. 지금 스테이지를 골랐으면 닫기만 한다
-  if (+b.dataset.n !== at.seed) go(b.dataset.n);
+  if (+b.dataset.n !== here()) go(b.dataset.n, view);
 });
 
 // 화살표 키: 구간 탭은 좌우로, 번호는 줄과 칸으로 옮긴다. 갈 곳이 없으면 브라우저에 맡긴다 (굴리기)

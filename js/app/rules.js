@@ -1,5 +1,5 @@
 // 규칙 창. 규칙은 판 위를 차지하지 않고 창으로 본다. 처음 여는 퍼즐이면 문제를 다 만든 뒤 저절로 한 번 연다
-import { $, richText, breathe } from './dom.js';
+import { $, richText, breathe, openDialog } from './dom.js';
 import { firstVisit } from './store.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
@@ -79,7 +79,7 @@ export async function fillEarly(p) {
 
 /** 처음 여는 퍼즐이면 규칙 창을 연다 (다른 창이 열려 있거나 그 퍼즐 화면이 아니면 그냥 넘어간다) @param {Puzzle} p @param {() => boolean} here 아직 그 판을 보고 있는지 */
 export async function firstRules(p, here) {
-  if (!firstVisit(p.id)) return;
+  if (openDialog() || !firstVisit(p.id)) return; // 판이 오기 전에 번호 창을 열었으면 규칙은 다음에 이 퍼즐을 열 때 보인다
   await warm(textsIn(dlg));
-  if (here() && !dlg.open && !(/** @type {HTMLDialogElement} */ ($('done')).open) && !$('play').hidden) { dlg.show(); auto = true; }
+  if (here() && !openDialog() && !$('play').hidden) { dlg.show(); auto = true; }
 }

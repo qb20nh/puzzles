@@ -17,23 +17,6 @@ const play = $('play'), menu = $('menu'), credits = $('credits');
 // 새 버전 파일을 받았으면, 사용자가 다른 화면으로 옮길 때 그 화면을 새 버전으로 연다 (푸는 중이면 목록으로 갈 때)
 let updateReady = false;
 
-// ---------- 난이도 단추 ----------
-// 난이도 단추를 눌러 왔으면 다시 그린 뒤에도 그 단추에 초점을 둔다 (초점이 사라지지 않게)
-let chipPressed = false;
-$('choose').addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest('.chip')) chipPressed = true; });
-/** 난이도 단추 셋: 쉬움·보통·어려움 (판 크기 같은 다른 정보는 적지 않는다). 누르면 그 난이도에서 아직 안 깬 스테이지로 @param {CatalogEntry | Puzzle} p */
-function chooser(p, mode) {
-  const box = $('choose');
-  const refocus = box.contains(document.activeElement) || chipPressed;
-  chipPressed = false;
-  box.textContent = '';
-  for (const d of ['easy', 'normal', 'hard']) {
-    const a = PZ.el('a', { class: 'chip' + (mode === d ? ' on' : ''), href: `#${p.id}/${d}` }, box, DIFF_NAMES[d]);
-    if (mode === d) a.setAttribute('aria-current', 'true');
-    if (mode === d && refocus) a.focus({ preventScroll: true });
-  }
-}
-
 // ---------- 화면 ----------
 // 첫 화면(목록 또는 판)이 다 뜬 때. 급하지 않은 일(서비스 워커)은 이 뒤에 해서 느린 네트워크를 나눠 쓰지 않는다
 let settle = () => {};
@@ -108,7 +91,6 @@ function showPuzzle(c, mode, seed) {
   const p0 = findPuzzle(c.id);
   let slow = 0;
   if (!p0) {
-    chooser(c, mode);
     pinfo.textContent = '받는 중…';
     slow = setTimeout(() => { if (session.current() === me && !me.p) pinfo.textContent = '받는 중… (연결이 느립니다)'; }, 4000);
   }
@@ -118,7 +100,6 @@ function showPuzzle(c, mode, seed) {
       if (session.current() !== me) return;
       me.p = p;
       fillEarly(p);
-      chooser(p, mode);
       pinfo.textContent = '만드는 중…';
       return generate(c, p, mode, seed).then(async (q) => {
         await breathe();

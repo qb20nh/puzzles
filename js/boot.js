@@ -65,9 +65,7 @@
     play.hidden = false;
     get('ptitle').textContent = title;
     get('btime').style.visibility = 'hidden';
-    MODES.forEach((m, i) => {
-      add(get('choose'), m === mode ? 'chip on' : 'chip', ['쉬움', '보통', '어려움'][i], 'a').href = '#' + id + '/' + m;
-    });
+    get('stagemode').textContent = ['쉬움', '보통', '어려움'][MODES.indexOf(mode)];
     window.pzBlank(id, mode);
   };
   // 처음 여는 퍼즐이면 규칙 창부터 연다: 기다리는 동안 목표를 읽는다. 규칙 글은 퍼즐 파일이 오면 채운다 (js/app/rules.js)

@@ -36,7 +36,7 @@ function split(s, sep) {
 
 // 첫 화면에 보이는 태그·클래스·id. 퍼즐 화면 말고 hidden인 화면과, 규칙 창 말고 닫힌 창(dialog)은 뺀다
 function present(html) {
-  const seen = new Set(['html', '.deep', '.playing', '.blank', '.chip', '.on', '.board', '.boardph', '.tall', '.wide', '.loading', '.go', '.lines', 'i', '.v', '.h', '.padph', '.two', '.sum', '.sum3', '.early', '.wait', '.rwait', '.veil']); // js/boot.js가 붙이는 것
+  const seen = new Set(['html', '.deep', '.playing', '.blank', '.board', '.boardph', '.tall', '.wide', '.loading', '.go', '.lines', 'i', '.v', '.h', '.padph', '.two', '.sum', '.sum3', '.early', '.wait', '.rwait', '.veil']); // js/boot.js가 붙이는 것
   const body = html.slice(html.indexOf('<body')).replace(/<!--[\s\S]*?-->/g, '');
   const VOID = /^(br|hr|img|input|link|meta)$/, stack = [];
   let hidden = 0;

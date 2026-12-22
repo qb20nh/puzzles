@@ -129,7 +129,11 @@ const INJECT = `(() => {
     ['처음부터', 1, () => click('#breset')],
   ];
   const ROAM = [
-    ['난이도', 3, () => run(`document.querySelectorAll('#choose a')[${int(3)}]?.click()`)],
+    ['난이도', 3, async () => {
+      await click('#bstage');
+      await run(`document.querySelectorAll('#stagedlg[open] #choose button')[${int(3)}]?.click()`);
+      if (rnd() < 0.8) await run("[...document.querySelectorAll('#stagedlg[open] #stagegrid button:enabled')].pop()?.click()");
+    }],
     ['규칙 창', 3, async () => { await click('#brules'); await wait(int(60)); await key(pick(['Escape', 'Enter', 'Tab'])); }],
     ['화면 돌리기', 2, () => resize(...pick([[412, 823], [823, 412], [320, 568], [1280, 800], [768, 1024]]))],
     ['목록', 2, () => run("location.hash = ''")],
@@ -295,6 +299,13 @@ const INJECT = `(() => {
     if (!(await run("document.getElementById('bprev').disabled"))) fail('1스테이지에서 이전 화살표가 켜져 있음');
     await click('#bstage'); await key('Enter'); await wait(40);
     await at(1, '지금 번호를 다시 고르기');
+    // 난이도는 창에서 고르고, 번호를 눌러야 옮겨 간다
+    await click('#bstage'); await click('#choose [data-mode="hard"]');
+    if (!(await run(`location.hash === '#${id}/easy/1' && !document.querySelector('#stagegrid [aria-current]') && document.querySelector('#choose [aria-pressed="true"]').dataset.mode === 'hard'`))) fail('난이도를 눌렀는데 창에 그 난이도가 보이지 않거나 판이 바뀜');
+    await click('[data-n="1"]');
+    for (let i = 0; i < 40 && (await run("document.getElementById('stagemode').textContent")) !== '어려움'; i++) await wait(25);
+    await calm();
+    if ((await run("location.hash + document.getElementById('stagemode').textContent")) !== `#${id}/hard/1어려움`) fail('다른 난이도의 번호를 골랐는데 옮겨 가지 않음');
     await check();
 
     // 앞뒤로 가기: 목록 → 이 퍼즐 → 다른 난이도로 간 뒤, 아무 때나 뒤로·앞으로

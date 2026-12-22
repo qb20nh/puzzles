@@ -2,6 +2,7 @@
 // 퍼즐과는 mount가 돌려준 손잡이(Controller)로만 이야기한다 (js/types.d.ts)
 import { $ } from './dom.js';
 import { toast } from './toast.js';
+import { breathe } from './dom.js';
 import { readSave, writeSave, addSolved, timeHidden, setTimeHidden, stageCleared, clearStage } from './store.js';
 import { setRules, whenAutoClosed } from './rules.js';
 import { busy, placed } from './space.js';
@@ -20,7 +21,8 @@ let ctrl = null;
 let cur = null;
 
 export const current = () => cur;
-export const controller = () => ctrl;
+let placing = false; // 새 판을 빈 판 뒤에서 놓는 중 (behind): 그동안은 누르기·키를 받지 않는다
+export const controller = () => (placing ? null : ctrl);
 export const closeDone = () => { if (done.open) done.close(); };
 
 // ---------- 걸린 시간 ----------
@@ -34,10 +36,14 @@ const fmt = (ms) => {
 const elapsed = () => (pausedAt || Date.now()) - started;
 const startClock = (from = 0) => { started = Date.now() - from; pausedAt = 0; };
 const runClock = () => { clearInterval(timer); timer = setInterval(tick, 1000); };
-function tick() { if (!finished && !document.hidden && !$('pstatus').classList.contains('notime')) $('ptime').textContent = fmt(elapsed()); }
+// 글자 마디의 내용만 고친다. textContent로 마디를 갈아 끼우면 :has() 규칙 때문에 브라우저가 판 전체의 모양을 매초 다시 계산한다
+const clockText = $('ptime').appendChild(document.createTextNode(''));
+const setTime = (ms) => { const s = fmt(ms); if (clockText.data !== s) clockText.data = s; };
+function tick() { if (!finished && !document.hidden && !$('pstatus').classList.contains('notime')) setTime(elapsed()); }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (!pausedAt) pausedAt = Date.now(); persist(); }
   else if (pausedAt) { started += Date.now() - pausedAt; pausedAt = 0; }
+  if (ctrl && !finished && !document.hidden) runClock(); else clearInterval(timer); // 보이지 않는 동안은 매초 깨어나지 않는다
   tick();
 });
 window.addEventListener('pagehide', () => persist());
@@ -92,12 +98,12 @@ function restore(s) {
   undoState();
 }
 export function undo() {
-  if (!ctrl || !hist.length) return;
+  if (!controller() || !hist.length) return;
   future.push(last);
   restore(hist.pop());
 }
 export function redo() {
-  if (!ctrl || !future.length) return;
+  if (!controller() || !future.length) return;
   hist.push(last);
   restore(future.pop());
 }
@@ -129,7 +135,7 @@ function changed() {
     finished = true;
     clearInterval(timer);
     spent = elapsed();
-    $('ptime').textContent = fmt(spent);
+    setTime(spent);
     clearStage(cur.c.id, cur.mode, cur.seed);
     nextState();
     $('donetime').textContent = `스테이지 ${cur.seed} 완료 · 걸린 시간 ${fmt(spent)}`;
@@ -142,7 +148,7 @@ function changed() {
 
 // '확인' 단추
 export function check() {
-  if (!ctrl) return;
+  if (!controller()) return;
   const r = ctrl.check();
   const m = $('msg');
   if (r.done) m.textContent = '다 맞았습니다!';
@@ -153,7 +159,7 @@ export function check() {
 
 // '처음부터' 단추. 되돌리기로 무를 수 있으므로 묻지 않는다. 다 푼 판을 다시 풀 때만 시간을 새로 잰다
 export function reset() {
-  if (!ctrl) return;
+  if (!controller()) return;
   const was = last;
   ctrl.reset();
   if (finished) { finished = false; startClock(); runClock(); tick(); }
@@ -187,41 +193,72 @@ export function leave() {
 /** 새 판을 기다리기 시작한다. 만드는 동안에도 시간·되돌리기 자리를 미리 잡아 둔다 @returns {Game} */
 export function begin(c, mode, seed) {
   cur = { c, p: null, mode, seed, next: null };
+  placing = false;
+  $('board').style.height = $('board').style.contain = '';
   nextState();
   // 시간 자리는 보이지 않게 남겨 둔다 (나중에 시간이 나타나며 상태 줄이 두 줄로 바뀌지 않게)
   // 스스로 무르기 단추가 있는 퍼즐은 되돌리기 단추를 감춘다
   const b = /** @type {HTMLButtonElement} */ ($('bundo'));
   b.hidden = OWN_UNDO.has(c.id);
   b.disabled = true;
-  $('ptime').textContent = '0분 00초';
+  setTime(0);
   $('btime').style.visibility = 'hidden';
   return cur;
 }
 
+// 빈 판 뒤에 보이지 않게 판을 놓는다: 크기부터 맞추고, 그린 것을 조금씩 넣으며 그때마다 배치까지 끝낸다. 그래서 바꿔 끼울 때는 그리기만 남는다
+async function behind(svg, height) {
+  await breathe();
+  // 초점과 키는 다 놓을 때까지 막아 둔다 (placing). inert를 다 놓은 뒤에 풀면 판 전체의 모양을 한 번 더 계산한다
+  const tab = svg.getAttribute('tabindex'), parts = [...svg.children].filter((e) => !e.classList.contains('errline')); // 밑줄은 글자가 들어올 때 다시 그어진다 (PZ.errUnderline)
+  svg.textContent = '';
+  svg.removeAttribute('tabindex');
+  const board = $('board');
+  board.inert = false;
+  // 놓는 동안 판 자리의 크기를 못박는다: 판 안에서 크기가 바뀌어도 브라우저가 화면 전체를 다시 배치하지 않게
+  board.style.height = height + 'px';
+  board.style.contain = 'size layout';
+  svg.dataset.behind = ''; // style.css
+  svg.getBoundingClientRect(); // 판이 들어올 자리를 먼저 배치한다
+  await breathe();
+  window.dispatchEvent(new Event('resize')); // 자리가 생겼으니 크기를 맞춘다 (PZ.crisp)
+  for (let i = 0; i < parts.length; i += 50) {
+    await breathe();
+    svg.append(...parts.slice(i, i + 50)); // PZ.crisp가 바로 뒤에 화소에 맞춘다
+    await null;
+    svg.getBoundingClientRect();
+  }
+  if (tab !== null) svg.setAttribute('tabindex', tab);
+  await breathe();
+}
+
 /** 만든 문제를 판에 그리고, 이 판을 풀던 적이 있으면 그 상태와 시간에서 잇는다 @param {Puzzle} p */
-export function show(p, q, mode) {
+export async function show(p, q, mode) {
+  const me = cur;
   // 판·숫자판을 비우고 새로 그리는 동안 그 자리 높이를 붙잡아 둔다. 판 크기를 재는 사이 문서가 잠깐
   // 짧아지면 브라우저가 스크롤을 끌어올리고 되돌리지 않는다. 새 판이 자리 잡은 다음 장면에 놓는다
   const board = $('board'), pad = $('pad');
   const stage = /** @type {HTMLElement} */ (board.parentNode);
   stage.style.minHeight = stage.getBoundingClientRect().height + 'px';
+  const height = board.getBoundingClientRect().height;
   requestAnimationFrame(() => requestAnimationFrame(() => { stage.style.minHeight = ''; }));
-  board.textContent = '';
+  // 빈 판(js/boot.js)이 있으면 새 판을 그 뒤에서 만들어 조각조각 놓은 뒤 바꿔 끼운다 (한 번에 하면 느린 휴대폰이 0.2~0.5초 멈춘다)
+  const blank = board.querySelector('.boardph');
+  for (const e of [...board.children]) if (e !== blank) e.remove(); // 놓다가 그만둔 판도
   pad.textContent = '';
+  pad.dataset.for = p.id; // style.css
   $('msg').textContent = '';
   closeDone();
   finished = false;
   solvedOnce = false;
   $('ptitle').textContent = p.title;
   setRules(p);
-  busy(false);
   boardId = fingerprint(q); // mount 전에 (퍼즐이 q를 고쳐 쓰더라도 같은 지문이 나오게)
   ctrl = p.mount(board, q, { pad, changed, toast });
   pad.hidden = !pad.childElementCount;
   // 판 이름과 조작법 (화면 읽기 프로그램이 판에 들어갈 때 읽는다)
   const svg = board.querySelector('svg');
   if (svg) { svg.setAttribute('aria-label', p.title); svg.setAttribute('aria-describedby', 'phowto'); }
-  placed(p.id, mode, svg);
   startClock();
   hist = []; future = [];
   initial = last = snap();
@@ -238,10 +275,22 @@ export function show(p, q, mode) {
       if (saved.done) { finished = solvedOnce = true; spent = saved.t || 0; clearStage(cur.c.id, cur.mode, cur.seed); nextState(); }
     } catch (e) { ctrl.load(JSON.parse(initial)); last = initial; }
   }
+  if (blank && svg) {
+    placing = true;
+    await behind(svg, height);
+    if (cur !== me) return;
+    placing = false;
+    blank.remove();
+    board.classList.remove('blank');
+    board.style.height = board.style.contain = '';
+    delete svg.dataset.behind;
+  }
+  busy(false);
+  placed(p.id, mode, svg);
   clearInterval(timer);
   if (!finished) runClock();
   $('btime').style.visibility = '';
-  $('ptime').textContent = fmt(finished ? spent : elapsed());
+  setTime(finished ? spent : elapsed());
   tick();
   setInfo();
   undoState();

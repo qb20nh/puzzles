@@ -307,6 +307,8 @@
   // ---------- 화면 도구 ----------
   const NS = 'http://www.w3.org/2000/svg';
   PZ.el = (tag, attrs, parent, text) => {
+    const redraw = parent && /** @type {any} */ (parent).pzRedraw; // PZ.redraw
+    if (redraw) return redraw(tag, attrs, text);
     const svgTags = PZ.svgTags;
     const e = svgTags.has(tag) ? document.createElementNS(NS, tag) : document.createElement(tag);
     // style은 속성 문자열 대신 CSSOM으로 넣는다 (style-src 'self' 보안 정책에서도 동작)
@@ -315,6 +317,42 @@
     if (parent) parent.appendChild(e);
     return e;
   };
+  // 바뀐 것만 다시 그리기. 퍼즐은 판을 지우고(clear) 처음부터 다 그리듯 적지만, 지난번과 똑같은 요소는 새로 만들지 않고 그대로 둔다.
+  // 다 지우고 다시 만들면 칸 하나만 바뀌어도 브라우저가 판 전체의 모양·배치·화소 맞추기를 다시 해, 느린 휴대폰이 멈칫하고 배터리를 쓴다.
+  // 그래서 clear로 그리는 퍼즐은 svg에 그린 요소를 쥐고 있다가 고치지 않는다 (묶음 g는 안이 바뀌므로 늘 새로 만든다)
+  PZ.redraw = (svg) => {
+    let shown = []; // [요소, 글로 적은 내용]: 지금 판에 있는 것, 그린 차례대로
+    let next = null, old = new Map();
+    const flush = () => {
+      if (!next) return;
+      svg.pzRedraw = null;
+      for (const list of old.values()) for (const e of list) e.remove();
+      const ours = new Set(next.map(([e]) => e));
+      // 그대로 둔 것은 건드리지 않고 새것만 제자리에 끼운다. 오류 밑줄·커서처럼 따로 붙은 것은 건너뛴다
+      let at = svg.firstChild;
+      for (const [e] of next) {
+        while (at && !ours.has(at)) at = at.nextSibling;
+        if (e === at) at = at.nextSibling; else svg.insertBefore(e, at);
+      }
+      shown = next; next = null; old = new Map();
+    };
+    const clear = () => {
+      flush();
+      for (const [e, key] of shown) { const l = old.get(key); if (l) l.push(e); else old.set(key, [e]); }
+      const first = !shown.length;
+      next = [];
+      svg.pzRedraw = (tag, attrs, text) => {
+        const key = tag + JSON.stringify(attrs) + text, same = tag !== 'g' && old.get(key);
+        const e = same && same.length ? same.shift() : PZ.el(tag, attrs, null, text);
+        next.push([e, key]);
+        if (first) svg.appendChild(e);
+        return e;
+      };
+      queueMicrotask(flush); // 다 그린 다음, 화면에 나오기 전에
+    };
+    return { clear, flush };
+  };
+
   PZ.svgTags = new Set(['svg', 'g', 'rect', 'line', 'circle', 'text', 'path', 'polyline', 'polygon']);
 
   // 이벤트의 SVG 좌표
@@ -335,7 +373,9 @@
   PZ.crisp = (svg, { W, H, step, left, top }) => {
     const orig = new WeakMap(), widths = new Map();
     let s = 0, baseX = 0, baseY = 0, vx = 0, vy = 0, VW = W, VH = H; // s: 단위당 기기 화소, base: 단위 0의 기기 화소 위치
-    const num = (el, k) => parseFloat(el.getAttribute(k));
+    // 값이 그대로면 건드리지 않는다 (고칠 때마다 브라우저가 그 요소를 다시 계산한다)
+    const put = (el, k, v) => { v = String(v); if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
+    const thick = (el, v) => { if (el.style.strokeWidth !== v) el.style.strokeWidth = v; };
     const TR = /^translate\(\s*(-?[\d.]+(?:e-?\d+)?)(?:px)?\s*[, ]\s*(-?[\d.]+(?:e-?\d+)?)(?:px)?\s*\)$/;
     // 판까지 올라가며 평행 이동만 더한다. 돌리기·늘리기가 있으면 null
     // 묶음마다 한 번만 구한다 (shifts·chains는 한 차례 맞추는 동안만 쓴다: 조각이 많은 판에서 느린 휴대폰이 멈칫하지 않게)
@@ -385,36 +425,43 @@
         o = {};
         for (const k of { rect: ['x', 'y', 'width', 'height'], line: ['x1', 'y1', 'x2', 'y2'], path: ['d'], polyline: ['points'] }[tag]) o[k] = el.getAttribute(k);
         orig.set(el, o);
-      } else for (const k in o) if (o[k] !== null) el.setAttribute(k, o[k]);
-      if (el.style.strokeWidth) el.style.strokeWidth = '';
+      }
+      if (!fitEl(el, tag, o)) { // 맞출 수 없는 모양은 원래대로
+        for (const k in o) if (o[k] !== null) put(el, k, o[k]);
+        thick(el, '');
+      }
+    };
+    /** @returns {boolean} 맞췄는지 */
+    const fitEl = (el, tag, o) => {
+      const num = (k) => parseFloat(o[k]);
       const t = shift(el);
-      if (!t) return;
+      if (!t) return false;
       const w = strokeOf(el), dw = w ? Math.max(1, Math.round(w * s)) : 0;
       const X = (c, d = dw) => fitAt(c, t[0], baseX, d), Y = (c, d = dw) => fitAt(c, t[1], baseY, d);
       let pts = null;
       if (tag === 'rect') {
-        const x = num(el, 'x') || 0, y = num(el, 'y') || 0, wd = num(el, 'width'), ht = num(el, 'height');
-        if (!(wd > 0 && ht > 0)) return;
+        const x = num('x') || 0, y = num('y') || 0, wd = num('width'), ht = num('height');
+        if (!(wd > 0 && ht > 0)) return false;
         const x1 = X(x), x2 = X(x + wd), y1 = Y(y), y2 = Y(y + ht);
-        if (x2 <= x1 || y2 <= y1) return;
-        el.setAttribute('x', x1); el.setAttribute('y', y1); el.setAttribute('width', +(x2 - x1).toFixed(4)); el.setAttribute('height', +(y2 - y1).toFixed(4));
+        if (x2 <= x1 || y2 <= y1) return false;
+        put(el, 'x', x1); put(el, 'y', y1); put(el, 'width', +(x2 - x1).toFixed(4)); put(el, 'height', +(y2 - y1).toFixed(4));
       } else if (tag === 'line') {
-        const x1 = num(el, 'x1'), y1 = num(el, 'y1'), x2 = num(el, 'x2'), y2 = num(el, 'y2');
+        const x1 = num('x1'), y1 = num('y1'), x2 = num('x2'), y2 = num('y2');
         // 끝점도 같은 굵기 선의 가운데 자리에 둔다. 그래야 다른 선과 L·T자로 만날 때 끝 모양(square cap)이 그 선 바깥 경계에 딱 맞는다
-        if (y1 === y2) { el.setAttribute('y1', Y(y1)); el.setAttribute('y2', Y(y1)); el.setAttribute('x1', X(x1)); el.setAttribute('x2', X(x2)); }
-        else if (x1 === x2) { el.setAttribute('x1', X(x1)); el.setAttribute('x2', X(x1)); el.setAttribute('y1', Y(y1)); el.setAttribute('y2', Y(y2)); }
-        else return;
+        if (y1 === y2) { put(el, 'y1', Y(y1)); put(el, 'y2', Y(y1)); put(el, 'x1', X(x1)); put(el, 'x2', X(x2)); }
+        else if (x1 === x2) { put(el, 'x1', X(x1)); put(el, 'x2', X(x1)); put(el, 'y1', Y(y1)); put(el, 'y2', Y(y2)); }
+        else return false;
       } else if (tag === 'polyline') {
         pts = (o.points || '').trim().split(/[\s,]+/).map(Number);
-        if (pts.length < 4 || pts.some(isNaN)) return;
-        for (let i = 2; i < pts.length; i += 2) if (pts[i] !== pts[i - 2] && pts[i + 1] !== pts[i - 1]) return;
+        if (pts.length < 4 || pts.some(isNaN)) return false;
+        for (let i = 2; i < pts.length; i += 2) if (pts[i] !== pts[i - 2] && pts[i + 1] !== pts[i - 1]) return false;
         const out = [];
         for (let i = 0; i < pts.length; i += 2) out.push(X(pts[i]) + ',' + Y(pts[i + 1]));
-        el.setAttribute('points', out.join(' '));
+        put(el, 'points', out.join(' '));
       } else {
         // 절대 좌표 M·L·H·V·Z만 있고 모두 가로·세로인 경로
         const tok = (o.d || '').match(/[A-Za-z]|-?[\d.]+(?:e-?\d+)?/g);
-        if (!tok) return;
+        if (!tok) return false;
         const out = [];
         let i = 0, cx = 0, cy = 0, sx = 0, sy = 0;
         while (i < tok.length) {
@@ -422,17 +469,18 @@
           if (cmd === 'Z') { out.push('Z'); cx = sx; cy = sy; continue; }
           if (cmd === 'H') { cx = +tok[i++]; out.push('H' + X(cx)); continue; }
           if (cmd === 'V') { cy = +tok[i++]; out.push('V' + Y(cy)); continue; }
-          if (cmd !== 'M' && cmd !== 'L') return;
+          if (cmd !== 'M' && cmd !== 'L') return false;
           const nx = +tok[i++], ny = +tok[i++];
-          if (isNaN(nx) || isNaN(ny)) return;
-          if (cmd === 'L' && nx !== cx && ny !== cy) return;
+          if (isNaN(nx) || isNaN(ny)) return false;
+          if (cmd === 'L' && nx !== cx && ny !== cy) return false;
           cx = nx; cy = ny;
           if (cmd === 'M') { sx = nx; sy = ny; }
           out.push(cmd + X(nx) + ',' + Y(ny));
         }
-        el.setAttribute('d', out.join(''));
+        put(el, 'd', out.join(''));
       }
-      if (dw) el.style.strokeWidth = +(dw / s).toFixed(4);
+      thick(el, dw ? String(+(dw / s).toFixed(4)) : '');
+      return true;
     };
     // 점선(틀린 곳 표시: 길이 0 대시 + 간격)은 둘레를 같은 간격으로 나누어 이음매에서 점이 몰리거나 벌어지지 않게 한다
     const DOTTED = '.err, .errbox';
@@ -465,11 +513,13 @@
     };
     // 판 상자 자체를 기기 화소 경계로 옮기고 (브라우저는 SVG 상자를 화소에 붙여 그리므로, 보고된 위치가
     // 화소 사이면 그린 위치와 어긋난다), 상자 안에서는 viewBox를 밀어 칸 경계를 화소 경계에 맞춘다
-    let nudgeX = 0, nudgeY = 0;
+    let nudgeX = 0, nudgeY = 0, atX = NaN, atY = NaN;
+    // 자리가 두 화소의 한가운데쯤이면 잴 때마다 반올림이 달라져 판이 1화소씩 떨린다: 거의 같은 자리면 앞서 고른 화소를 지킨다
+    const settle = (v, was) => (Math.abs(v - was) < 0.6 ? was : Math.round(v));
     const align = () => {
       const dpr = window.devicePixelRatio || 1, r = svg.getBoundingClientRect();
       const ox0 = (r.left + window.scrollX - nudgeX) * dpr, oy0 = (r.top + window.scrollY - nudgeY) * dpr;
-      const ox = Math.round(ox0), oy = Math.round(oy0);
+      const ox = atX = settle(ox0, atX), oy = atY = settle(oy0, atY);
       const nx = (ox - ox0) / dpr, ny = (oy - oy0) / dpr;
       if (Math.abs(nx - nudgeX) > 1e-3 || Math.abs(ny - nudgeY) > 1e-3) {
         nudgeX = nx; nudgeY = ny;
@@ -485,14 +535,18 @@
       if (changed) svg.setAttribute('viewBox', `${+vx.toFixed(4)} ${+vy.toFixed(4)} ${VW} ${VH}`);
       return changed;
     };
-    let lastAvail = -1, lastDpr = 0;
+    let lastAvail = -1, lastDpr = 0, lastRoom = '';
     const fit = () => {
       if (!svg.isConnected) return stop();
       const dpr = window.devicePixelRatio || 1;
+      // 판이 놓일 자리와 창 크기, 받은 CSS가 그대로면 판 크기도 그대로다: 자리만 다시 맞춘다
+      const room = [svg.parentNode.clientWidth, window.innerWidth, window.innerHeight, dpr, document.styleSheets.length].join();
+      if (s && room === lastRoom) { if (align()) snapAll([svg]); return; }
       const keepW = svg.style.width, keepH = svg.style.height;
       svg.style.width = svg.style.height = '';
       const avail = svg.getBoundingClientRect().width;
       if (!(avail > 0)) { svg.style.width = keepW; svg.style.height = keepH; return; }
+      lastRoom = room;
       if (avail === lastAvail && dpr === lastDpr) { svg.style.width = keepW; svg.style.height = keepH; if (align()) snapAll([svg]); return; }
       lastAvail = avail; lastDpr = dpr;
       const n = Math.max(1, Math.floor((avail * dpr * step) / W + 1e-6)); // 칸(간격 포함) 하나의 기기 화소 수
@@ -505,6 +559,8 @@
       align();
       snapAll([svg]);
     };
+    let soon = false;
+    const fitSoon = () => { if (!soon) { soon = true; requestAnimationFrame(() => { soon = false; fit(); }); } };
     const mo = new MutationObserver((list) => {
       if (!s) return;
       const changed = align();
@@ -512,7 +568,7 @@
       snapAll(list.flatMap((m) => (m.type === 'childList' ? [...m.addedNodes] : [m.target])));
     });
     mo.observe(svg, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => requestAnimationFrame(fit)) : null;
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fitSoon()) : null;
     if (ro) { ro.observe(document.body); if (svg.parentNode) ro.observe(svg.parentNode); }
     let mq = null;
     const watchDpr = () => {
@@ -525,8 +581,8 @@
     window.addEventListener('resize', fit);
     function stop() { mo.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); if (mq) mq.removeEventListener('change', onDpr); }
     // 판이 이미 화면에 붙어 있으면 바로 크기를 맞춘다 (다음 장면까지 미루면 한 번 다른 크기로 그려졌다가 바뀐다)
-    if (svg.isConnected) fit();
-    requestAnimationFrame(fit);
+    // 빈 판 뒤에서 만드는 중이면 자리가 생긴 뒤에 맞춘다 (js/app/session.js의 behind)
+    if (svg.isConnected && !svg.parentNode.querySelector('.boardph')) { fit(); fitSoon(); }
   };
 
   // 격자 판: SVG를 만들고 포인터 위치를 칸으로 바꿔 준다.
@@ -546,6 +602,7 @@
     svg.setAttribute('tabindex', '0');
     svg.setAttribute('role', 'application');
     svg.setAttribute('aria-roledescription', '퍼즐 판');
+    const redraw = PZ.redraw(svg);
     const board = {
       svg,
       point: (ev) => PZ.svgPoint(svg, ev),
@@ -556,7 +613,8 @@
         if (clamp) { c = Math.max(0, Math.min(cols - 1, c)); r = Math.max(0, Math.min(rows - 1, r)); }
         return r >= 0 && r < rows && c >= 0 && c < cols ? [r, c] : null;
       },
-      clear: () => { svg.textContent = ''; },
+      clear: redraw.clear, // 판을 새로 그리기 시작한다. 똑같은 요소는 그대로 남는다
+      flush: redraw.flush, // 그린 것을 지금 판에 넣는다 (그린 직후 판에서 무엇을 찾아볼 때)
       // 판 바깥 테두리 (칸 위에 그리도록 다른 것을 다 그린 뒤에 부른다)
       frame: () => PZ.el('rect', { x: left, y: top, width: cols * step - gap, height: rows * step - gap, class: 'frame' }, svg),
       key: () => false,
@@ -566,6 +624,7 @@
     // 그 칸 안에 오류 표시(.err)가 있는지: 화면 읽기 프로그램에도 틀린 곳을 알린다 (KWCAG 7.3.1)
     const errAt = ([r, c]) => {
       const x0 = left + c * step, y0 = top + r * step;
+      board.flush();
       for (const e of svg.querySelectorAll('.err')) {
         const b = e.getBBox(), mx = b.x + b.width / 2, my = b.y + b.height / 2;
         if (mx >= x0 && mx < x0 + cell && my >= y0 && my < y0 + cell) return true;
@@ -619,6 +678,7 @@
     // 다시 그리기(board.clear)로 지워져도 늘 맨 위에 다시 붙인다
     const place = () => {
       if (!at) return;
+      board.flush();
       if (mark) mark.remove();
       mark = PZ.el('rect', { class: 'kcur' + (drag ? ' drag' : ''), x: x(at[1]), y: y(at[0]), width: cell, height: cell }, svg);
     };
@@ -739,20 +799,24 @@
     });
   };
 
-  // 칸 선을 칸 바탕과 따로, 칸 사이마다 한 토막씩 그린다. kind(k1, k2): true면 그 사이는 비워 한 덩어리로 보이게,
+  // 칸 선을 칸 바탕과 따로 그린다. 같은 class의 선은 이어지는 토막끼리 합쳐 path 하나로 (칸마다 요소를 만들면 큰 판에서 느린 휴대폰이 멈칫한다).
+  // class를 더한 선은 나중에 그려 만나는 자리에서 위에 온다. kind(k1, k2): true면 그 사이는 비워 한 덩어리로 보이게,
   // 글자면 그 class를 더한다 (둘 다 칠한 칸 사이의 선 색 따위). 판 왼쪽 위가 (X, Y)
   // 칸 네모에 선을 두르면 나중에 그린 칸의 선이 먼저 그린 칠한 칸을 덮어, 칠한 칸이 왼쪽·위로 조금 밀려 보인다
   PZ.cellLines = (svg, rows, cols, S, X, Y = X, kind = (/** @type {number} */ _a, /** @type {number} */ _b) => /** @type {boolean | string} */ (false)) => {
-    const seg = (a, b, attrs) => {
-      const t = kind(a, b);
-      if (t !== true) PZ.el('line', { ...attrs, class: 'gline' + (t ? ' ' + t : '') }, svg);
-    };
-    for (let r = 0; r < rows; r++)
-      for (let c = 0; c < cols; c++) {
-        const x = X + c * S, y = Y + r * S, k = r * cols + c;
-        if (c < cols - 1) seg(k, k + 1, { x1: x + S, y1: y, x2: x + S, y2: y + S });
-        if (r < rows - 1) seg(k, k + cols, { x1: x, y1: y + S, x2: x + S, y2: y + S });
+    const paths = /** @type {Map<string, string>} */ (new Map([['', '']]));
+    // 선 하나를 따라 n토막: at(i)는 i번째 토막 양쪽 두 칸, from(i)는 그 토막이 시작하는 자리
+    const line = (n, at, from, to) => {
+      const kindAt = (i) => { const [a, b] = at(i); return kind(a, b); };
+      for (let i = 0, j; i < n; i = j) {
+        const t = kindAt(i);
+        for (j = i + 1; j < n && kindAt(j) === t; j++);
+        if (t !== true) paths.set(t || '', (paths.get(t || '') || '') + from(i) + to(j));
       }
+    };
+    for (let c = 1; c < cols; c++) line(rows, (r) => [r * cols + c - 1, r * cols + c], (r) => `M${X + c * S},${Y + r * S}`, (r) => `V${Y + r * S}`);
+    for (let r = 1; r < rows; r++) line(cols, (c) => [(r - 1) * cols + c, r * cols + c], (c) => `M${X + c * S},${Y + r * S}`, (c) => `H${X + c * S}`);
+    for (const [t, d] of [...paths].sort(([a], [b]) => (a < b ? -1 : 1))) if (d) PZ.el('path', { d, class: 'gline' + (t ? ' ' + t : '') }, svg);
   };
 
   // 구역 경계를 굵은 선으로 (조각 스도쿠·왕관 놓기)

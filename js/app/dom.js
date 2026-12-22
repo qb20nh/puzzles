@@ -1,6 +1,12 @@
 // 화면 공통: 요소 찾기, 스크립트 주소 규칙, 규칙 글 그리기, 창 바깥 누르기
 export const $ = (id) => document.getElementById(id);
 
+/** 긴 일을 나눌 때: 화면이 다른 일(그리기, 누르기)을 할 틈을 준다 @returns {Promise<void>} */
+export const breathe = () => {
+  const s = /** @type {any} */ (window).scheduler; // 없는 브라우저도 있다 (사파리)
+  return s?.yield ? s.yield() : new Promise((r) => setTimeout(r));
+};
+
 export const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
 
 // 보안 정책(Trusted Types)이 스크립트 주소에 요구하는 규칙: 이 사이트의 js/ 파일과 sw.js만 허락한다

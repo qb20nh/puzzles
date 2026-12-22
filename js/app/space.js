@@ -38,8 +38,8 @@ export function holdSpace(c, mode) {
   if (saved.p) PZ.el('div', { class: 'padph' }, pad).style.height = saved.p + 'px';
 }
 
-/** 받거나 만들지 못했을 때: 빈 판에서 '불러오는 중' 표지를 뗀다 */
-export const stopLoading = () => board.querySelector('.loading')?.remove();
+/** 받거나 만들지 못했을 때: 빈 판과 규칙 창에서 '불러오는 중' 표지를 뗀다 */
+export const stopLoading = () => document.querySelectorAll('.loading, .rwait').forEach((e) => e.remove());
 
 /** 새 판을 그린 뒤: 판에 초점이 있었으면 돌려주고, 높이를 기억한다 @param {SVGElement | null} svg */
 export function placed(id, mode, svg) {

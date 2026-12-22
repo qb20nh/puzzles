@@ -1,5 +1,5 @@
 // 규칙 창. 규칙은 판 위를 차지하지 않고 창으로 본다. 처음 여는 퍼즐이면 문제를 다 만든 뒤 저절로 한 번 연다
-import { $, richText } from './dom.js';
+import { $, richText, breathe } from './dom.js';
 import { firstVisit } from './store.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
@@ -7,13 +7,17 @@ import { firstVisit } from './store.js';
 
 const dlg = /** @type {HTMLDialogElement} */ ($('rulesdlg'));
 const rules = $('prules');
-let auto = false;
+let auto = dlg.open; // 퍼즐 주소로 처음 열었으면 js/boot.js가 이미 열어 두었다
+if (!auto) dlg.classList.remove('early'); // 이 파일이 오기 전에 닫았다
 let onAutoClose = () => {};
 /** 저절로 연 규칙 창을 닫을 때 부를 것 (읽는 동안은 걸린 시간에 넣지 않으려고) */
 export const whenAutoClosed = (f) => { onAutoClose = f; };
 dlg.addEventListener('close', () => {
   if (auto) onAutoClose();
   auto = false;
+  // 화면과 함께 연 창은 닫을 때 돌아갈 초점이 없다: 퍼즐에 들어올 때와 같이 제목으로
+  if (dlg.classList.contains('early') && document.activeElement === document.body) $('ptitle').focus();
+  dlg.classList.remove('early');
 });
 $('brules').addEventListener('click', () => { if (!dlg.open) dlg.showModal(); });
 
@@ -41,22 +45,41 @@ export function setGoalOnly(c) {
 
 // 창을 열면 규칙 글을 한 번에 배치하느라 느린 휴대폰이 잠깐 멈춘다 (처음 보는 한글 글자마다 시간이 든다).
 // 열기 전에 글 조각을 하나씩 재어 글자를 미리 익혀 둔다. 조각 사이에는 화면이 다른 일을 할 수 있다
-async function warmText() {
+/** @param {[string, Element][]} parts 글과, 그 글꼴로 보일 요소. 글 안의 <b>…</b>는 굵은 글씨로 잰다 */
+async function warm(parts) {
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return;
-  const walk = document.createTreeWalker(dlg, NodeFilter.SHOW_TEXT);
-  while (walk.nextNode()) {
-    const text = walk.currentNode.nodeValue.trim();
-    if (!text) continue;
-    ctx.font = getComputedStyle(walk.currentNode.parentElement).font;
-    ctx.measureText(text);
-    await new Promise((r) => setTimeout(r));
+  for (const [text, el] of parts) {
+    ctx.font = getComputedStyle(el).font;
+    const plain = ctx.font;
+    for (const [i, part] of text.split(/<\/?b>/).entries()) {
+      ctx.font = (i % 2 ? 'bold ' : '') + plain;
+      // 브라우저는 낱말마다 잰 것을 기억하므로 낱말 사이에서만 끊는다
+      for (const bit of part.replace(/<br>/g, ' ').match(/\S+/g) || []) {
+        await breathe();
+        ctx.measureText(bit);
+      }
+    }
   }
+}
+const textsIn = (box) => {
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), out = /** @type {[string, Element][]} */ ([]);
+  while (walk.nextNode()) out.push([walk.currentNode.nodeValue, walk.currentNode.parentElement]);
+  return out;
+};
+
+/** 퍼즐 파일이 왔을 때: 미리 열어 둔 규칙 창(js/boot.js)에 규칙 글을 채운다 @param {Puzzle} p */
+export async function fillEarly(p) {
+  if (!dlg.classList.contains('wait')) return;
+  await warm([...p.rules, ...p.howto].map((s) => /** @type {[string, Element]} */ ([s, rules])).concat(textsIn(dlg)));
+  setRules(p);
+  dlg.querySelector('.rwait')?.remove();
+  dlg.classList.remove('wait');
 }
 
 /** 처음 여는 퍼즐이면 규칙 창을 연다 (다른 창이 열려 있거나 그 퍼즐 화면이 아니면 그냥 넘어간다) @param {Puzzle} p @param {() => boolean} here 아직 그 판을 보고 있는지 */
 export async function firstRules(p, here) {
   if (!firstVisit(p.id)) return;
-  await warmText();
+  await warm(textsIn(dlg));
   if (here() && !dlg.open && !(/** @type {HTMLDialogElement} */ ($('done')).open) && !$('play').hidden) { dlg.showModal(); auto = true; }
 }

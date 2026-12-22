@@ -1,9 +1,9 @@
 // 화면 사이 길찾기와 단추·키 연결. 주소: #퍼즐id/난이도/번호, #credits, 빈 주소는 목록
-import { $, DIFF_NAMES, scriptURL, lightDismiss } from './dom.js';
+import { $, DIFF_NAMES, scriptURL, lightDismiss, breathe } from './dom.js';
 import { buildCards, refreshCards, focusCard, fillCredits } from './menu.js';
 import { loadPuzzle, findPuzzle, seedsOf } from './loader.js';
 import { generate, makeAhead, warmUp } from './maker.js';
-import { setGoalOnly, firstRules } from './rules.js';
+import { setGoalOnly, firstRules, fillEarly } from './rules.js';
 import { holdSpace, stopLoading } from './space.js';
 import * as session from './session.js';
 import { dropOldSaves, stageOpen } from './store.js';
@@ -57,11 +57,16 @@ let listShown = false; // 첫 길찾기 전에는 목록이 보여도 아직 자
 const keepListY = () => { if (listShown) sessionStorage.setItem(LIST_Y, String(Math.round(window.scrollY))); };
 window.addEventListener('pagehide', keepListY);
 
+/** 화면 하나만 보인다. 어느 화면인지 html의 class로도 알린다 (style.css) @param {HTMLElement} view */
+function only(view) {
+  for (const v of [menu, play, credits]) v.hidden = v !== view;
+  document.documentElement.classList.toggle('playing', view === play);
+  document.documentElement.classList.toggle('crediting', view === credits);
+}
+
 function showCredits() {
   session.closeDone();
-  menu.hidden = true;
-  play.hidden = true;
-  credits.hidden = false;
+  only(credits);
   fillCredits();
   document.title = '퍼즐을 처음 만든 분들 · 심심풀이 퍼즐';
   window.scrollTo(0, 0);
@@ -74,9 +79,8 @@ function showMenu(from) {
   const wasPlaying = !play.hidden;
   readyCards();
   refreshCards();
-  menu.hidden = false;
+  only(menu);
   listShown = true;
-  play.hidden = true;
   session.closeDone();
   document.title = '심심풀이 퍼즐';
   window.scrollTo(0, Number(sessionStorage.getItem(LIST_Y)) || 0);
@@ -88,8 +92,7 @@ function showMenu(from) {
 function showPuzzle(c, mode, seed) {
   const entering = play.hidden || !booted; // 퍼즐 주소로 열면 js/boot.js가 이미 화면을 보여 두었다
   if (entering && booted) window.scrollTo(0, 0); // 목록에서 들어올 때는 맨 위부터 (처음 열었을 때는 이미 맨 위다)
-  menu.hidden = true;
-  play.hidden = false;
+  only(play);
   document.title = `${c.title} · 심심풀이 퍼즐`;
   const me = session.begin(c, mode, seed);
   $('ptitle').textContent = c.title;
@@ -113,12 +116,15 @@ function showPuzzle(c, mode, seed) {
       clearTimeout(slow);
       if (session.current() !== me) return;
       me.p = p;
+      fillEarly(p);
       chooser(p, mode);
       // 다 만든 뒤와 같은 꼴로 써서 줄 수가 바뀌지 않게 한다
       pinfo.textContent = `스테이지 ${seed} · 만드는 중…`;
-      return generate(c, p, mode, seed).then((q) => {
+      return generate(c, p, mode, seed).then(async (q) => {
+        await breathe();
         if (session.current() !== me) return;
-        session.show(p, q, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
+        await session.show(p, q, mode); // 난이도·크기는 고른 단추에 보이므로 상태 줄은 한 줄로 짧게
+        if (session.current() !== me) return;
         sessionStorage.removeItem(RELOADED);
         // 판부터 그린다. 규칙 창까지 한 번에 그리면 느린 휴대폰이 그동안 멈춘다
         afterPaint(() => {
@@ -175,7 +181,6 @@ function route() {
   document.documentElement.classList.add('routed');
   if (updateReady) { location.reload(); return; } // 새 버전은 사용자가 화면을 옮길 때에만, 옮겨 갈 화면으로 읽는다
   if (id === 'credits') { showCredits(); return; }
-  credits.hidden = true;
   $('fcredits').removeAttribute('aria-current');
   const c = PZ.catalog.find((x) => x.id === id);
   if (!c) showMenu(from);
@@ -250,13 +255,13 @@ warmUp(!!session.current());
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.updated) updateReady = true; });
   const conn = /** @type {any} */ (navigator).connection;
-  const slowNet = !!(conn && (conn.saveData || /2g|3g/.test(conn.effectiveType || '')));
+  const saving = !!(conn && conn.saveData), slowNet = !!(conn && /2g|3g/.test(conn.effectiveType || ''));
   const loaded = new Promise((r) => { if (document.readyState === 'complete') r(undefined); else window.addEventListener('load', r); });
   Promise.all([loaded, settled]).then(() => {
     navigator.serviceWorker.register(scriptURL('sw.js')).then(() => navigator.serviceWorker.ready).then((reg) => {
-      // 씨앗 표는 작으므로(모두 85KB) 늘 받아 두고, 빠른 연결이면 남은 퍼즐 파일도 조용히 받아 두어 어느 퍼즐이든 바로, 오프라인에서도 열리게 한다.
-      // 데이터 절약 모드나 느린 연결에서는 받지 않는다
-      if (reg.active) reg.active.postMessage({ precache: [...PZ.catalog.map(seedsOf), ...(slowNet ? [] : ['entry.js', ...PZ.catalog.map((c) => c.file)])].map((f) => 'js/' + f) });
+      // 씨앗 표는 작으므로(모두 85KB) 받아 두고, 빠른 연결이면 남은 퍼즐 파일도 조용히 받아 두어 어느 퍼즐이든 바로, 오프라인에서도 열리게 한다.
+      // 데이터 절약 모드에서는 아무것도 미리 받지 않는다 (열어 본 퍼즐만 저장된다)
+      if (reg.active && !saving) reg.active.postMessage({ precache: [...PZ.catalog.map(seedsOf), ...(slowNet ? [] : ['entry.js', ...PZ.catalog.map((c) => c.file)])].map((f) => 'js/' + f) });
     }).catch(() => {});
   });
 }

@@ -232,7 +232,9 @@
           PZ.el('text', { x: OX + j * S + S / 2, y: OY - 2 - (list.length - t - 0.5) * F * LINE, class: cls(t), ...(wide && { textLength: fit, lengthAdjust: 'spacingAndGlyphs' }) }, svg, v);
         });
       });
-      for (let k = 0; k < w * h; k++) PZ.el('rect', { x: OX + (k % w) * S, y: OY + ((k / w) | 0) * S, width: S, height: S, class: 'ncell' + (g[k] === 1 ? ' on' : '') }, svg);
+      // 빈 칸은 바탕 하나로, 칠한 칸만 따로 그린다 (칸이 225개라 하나씩 만들면 느린 휴대폰이 멈칫한다)
+      PZ.el('rect', { x: OX, y: OY, width: w * S, height: h * S, class: 'ncell' }, svg);
+      g.forEach((v, k) => { if (v === 1) PZ.el('rect', { x: OX + (k % w) * S, y: OY + ((k / w) | 0) * S, width: S, height: S, class: 'ncell on' }, svg); });
       // 칠한 칸끼리도 칸 수를 셀 수 있게 선을 남기되, 칠한 칸 사이 선은 어둡게
       PZ.cellLines(svg, h, w, S, OX, OY, (a, b) => (g[a] === 1 && g[b] === 1 ? 'on' : false));
       for (let r = 0; r < h; r++)

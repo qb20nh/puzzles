@@ -25,11 +25,17 @@
     if (id === 'chess' && mode === 'normal') return 'two'; // 말 종류가 많다
     return /^(klotski|tilt|numberlink|masyu|chess)$/.test(id) || (id === 'futoshiki' && mode === 'easy') ? 'one' : entry(id) ? 'two' : '';
   };
+  const loading = (box) => {
+    const sign = add(box, 'loading', '불러오는 중…');
+    requestAnimationFrame(() => setTimeout(() => sign.classList.add('go'), 100));
+  };
   window.pzBlank = (id, mode) => {
     const board = get('board'), pad = get('pad'), key = id + '/' + mode;
     const old = board.querySelector('.boardph');
     if (old && old.getAttribute('data-for') === key) return null; // 이미 그려 두었다
     board.textContent = pad.textContent = '';
+    pad.removeAttribute('data-for');
+    board.classList.add('blank');
     const box = add(board, 'board boardph' + (id === 'klotski' ? ' tall' : id === 'nonogram' ? ' wide' : ''));
     box.setAttribute('data-for', key);
     const n = CELLS[id] ? CELLS[id][MODES.indexOf(mode)] : 0, edge = n ? EDGE[id] || .1 : 0;
@@ -39,8 +45,7 @@
       add(lines, 'v', '', 'i').style.left = 100 * i / n + '%';
       add(lines, 'h', '', 'i').style.top = 100 * i / n + '%';
     }
-    const sign = add(box, 'loading', '불러오는 중…');
-    requestAnimationFrame(() => setTimeout(() => sign.classList.add('go'), 100));
+    loading(box);
     const rows = padRows(id, mode);
     pad.hidden = !rows;
     if (rows) add(pad, 'padph ' + rows);
@@ -53,7 +58,7 @@
   const card = document.querySelector('.card[href^="#' + CSS.escape(id) + '/"]');
   if (!card) return; // 없는 퍼즐이면 목록을 보인다
   const mode = MODES.includes(at[1]) ? at[1] : 'normal';
-  root.classList.add('deep');
+  root.classList.add('deep', 'playing');
   play.hidden = false;
   get('ptitle').textContent = card.querySelector('.cardtitle').textContent;
   get('btime').style.visibility = 'hidden';
@@ -61,6 +66,21 @@
     add(get('choose'), m === mode ? 'chip on' : 'chip', ['쉬움', '보통', '어려움'][i], 'a').href = '#' + id + '/' + m;
   });
   window.pzBlank(id, mode);
+  // 처음 여는 퍼즐이면 규칙 창도 바로 연다: 기다리는 동안 목표를 읽는다. 규칙 글은 퍼즐 파일이 오면 채운다 (js/app/rules.js)
+  const dlg = document.querySelector('dialog'), seen = 'pz-rules-' + id; // 첫 번째 dialog가 규칙 창이다. 이름은 js/app/store.js의 firstVisit과 같다
+  try {
+    if (!localStorage.getItem(seen) && dlg.showModal) {
+      localStorage.setItem(seen, '1');
+      get('rtitle').textContent = get('ptitle').textContent;
+      get('pgoal').textContent = card.querySelector('.cardsub').textContent;
+      dlg.classList.add('early', 'wait');
+      const box = document.createElement('div');
+      box.className = 'rwait';
+      get('pgoal').after(box);
+      loading(box);
+      dlg.showModal();
+    }
+  } catch (e) { /* 저장소를 쓸 수 없으면 판이 나온 뒤에 연다 */ }
   // 그 퍼즐의 파일을 미리 받는다 (main.js가 돌 때까지 기다리면 느린 네트워크에서 한 번 더 오간다)
   for (const f of [id, 'seeds/' + id].concat(entry(id) ? 'entry' : [])) {
     const l = document.createElement('link');

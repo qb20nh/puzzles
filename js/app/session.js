@@ -222,11 +222,16 @@ async function behind(svg, height) {
   svg.getBoundingClientRect(); // 판이 들어올 자리를 먼저 배치한다
   await breathe();
   window.dispatchEvent(new Event('resize')); // 자리가 생겼으니 크기를 맞춘다 (PZ.crisp)
-  for (let i = 0; i < parts.length; i += 50) {
+  // 한 번에 놓는 양은 걸린 시간을 보고 정한다: 느린 기기에서도 한 번이 50ms(멈칫함이 느껴지는 길이)를 넘지 않게
+  for (let i = 0, many = 24; i < parts.length;) {
     await breathe();
-    svg.append(...parts.slice(i, i + 50)); // PZ.crisp가 바로 뒤에 화소에 맞춘다
+    const t0 = performance.now(), from = i;
+    for (let n = 0; i < parts.length && n < many; i++) n += 1 + parts[i].getElementsByTagName('*').length; // 묶음(g)은 안의 것까지 센다
+    svg.append(...parts.slice(from, i)); // PZ.crisp가 바로 뒤에 화소에 맞춘다
     await null;
     svg.getBoundingClientRect();
+    const ms = performance.now() - t0;
+    many = Math.max(12, Math.min(many * 2, Math.round(many * 25 / Math.max(ms, 1))));
   }
   if (tab !== null) svg.setAttribute('tabindex', tab);
   await breathe();
@@ -235,6 +240,9 @@ async function behind(svg, height) {
 /** 만든 문제를 판에 그리고, 이 판을 풀던 적이 있으면 그 상태와 시간에서 잇는다 @param {Puzzle} p */
 export async function show(p, q, mode) {
   const me = cur;
+  // 처음 여는 판이면 규칙 글을 넣고 한 박자 쉰다 (판 만들기와 한 번에 하지 않게)
+  setRules(p);
+  if ($('board').querySelector('.boardph')) { await breathe(); if (cur !== me) return; }
   // 판·숫자판을 비우고 새로 그리는 동안 그 자리 높이를 붙잡아 둔다. 판 크기를 재는 사이 문서가 잠깐
   // 짧아지면 브라우저가 스크롤을 끌어올리고 되돌리지 않는다. 새 판이 자리 잡은 다음 장면에 놓는다
   const board = $('board'), pad = $('pad');
@@ -252,7 +260,6 @@ export async function show(p, q, mode) {
   finished = false;
   solvedOnce = false;
   $('ptitle').textContent = p.title;
-  setRules(p);
   boardId = fingerprint(q); // mount 전에 (퍼즐이 q를 고쳐 쓰더라도 같은 지문이 나오게)
   ctrl = p.mount(board, q, { pad, changed, toast });
   pad.hidden = !pad.childElementCount;

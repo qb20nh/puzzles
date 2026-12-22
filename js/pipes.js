@@ -173,12 +173,14 @@
     const tiles = [];
     // 집·수도꼭지 칸: 그 표시가 관 끝을 덮는다
     const covered = new Set([p.src, ...p.houses].map(([r, c]) => r * n + c));
+    // 바탕은 하나로 깔고 칸 선만 긋는다 (칸마다 만들면 느린 휴대폰이 멈칫한다)
+    PZ.el('rect', { x: M, y: M, width: n * S, height: n * S, class: 'pcell' }, svg);
+    PZ.cellLines(svg, n, n, S, M, M, () => 'thin');
     for (let r = 0; r < n; r++)
       for (let c = 0; c < n; c++) {
         const x = M + c * S, y = M + r * S, m = p.tiles[r][c];
-        PZ.el('rect', { x, y, width: S, height: S, class: 'pcell' }, svg);
-        const g = PZ.el('g', { class: 'ptile' }, svg);
-        g.style.transformOrigin = `${x + S / 2}px ${y + S / 2}px`;
+        // rotate(0): 돌릴 관이라고 미리 알린다. PZ.crisp가 화소에 맞춰 두면 처음 돌릴 때 관이 살짝 튄다
+        const g = PZ.el('g', { class: 'ptile', transform: 'rotate(0)' }, svg);
         const d = [0, 1, 2, 3].filter((k) => m & (1 << k)).map((k) => `M${x + S / 2},${y + S / 2}L${x + S / 2 + PZ.DIRS[k][1] * S / 2},${y + S / 2 + PZ.DIRS[k][0] * S / 2}`).join('');
         PZ.el('path', { d, class: 'pipe' }, g);
         // 관 끝은 빈 동그라미로 막는다. 집·수도꼭지 밑의 끝에는 그리지 않는다
@@ -203,12 +205,17 @@
     const SPRAY = [[2.1, 0, 0.7], [1.6, -50, 0.5], [1.6, 50, 0.5]];
     const DRIP = 0.6; // 물방울이 제 방향으로 흘러 나가며 사라지는 거리 (옆 원이 칸 경계에 닿을 즈음엔 거의 투명하다)
     const shown = new Map(); // 지금 그린 새는 곳 (칸×4+방향 → 물방울 묶음): 계속 새는 곳은 다시 그리지 않아 나타나는 효과가 되풀이되지 않는다
+    // 달라진 관만 고친다. 처음에는 돌린 관이 없으므로 모양을 하나도 적지 않는다 (느린 휴대폰에서 판이 빨리 나온다)
+    const drawn = tiles.map(() => ({ turn: 0, cls: 'ptile' }));
     const draw = () => {
       const ev = evaluate(p, turns);
       tiles.forEach((g, c) => {
-        g.style.transform = `rotate(${turns[c] * 90}deg)`;
-        g.classList.toggle('lit', !!ev.lit[c]);
-        g.classList.toggle('done', ev.done && !!ev.lit[c]); // 쓰지 않은 관은 다 풀어도 회색으로 남는다
+        const was = drawn[c], cls = 'ptile' + (ev.lit[c] ? (ev.done ? ' lit done' : ' lit') : ''); // 쓰지 않은 관은 다 풀어도 회색으로 남는다
+        if (was.turn !== turns[c]) {
+          g.style.transformOrigin = `${M + (c % n) * S + S / 2}px ${M + Math.floor(c / n) * S + S / 2}px`;
+          g.style.transform = `rotate(${(was.turn = turns[c]) * 90}deg)`;
+        }
+        if (was.cls !== cls) g.setAttribute('class', was.cls = cls);
       });
       p.houses.forEach(([r, c], i) => houses[i].classList.toggle('lit', !!ev.lit[r * n + c]));
       const now = new Set();

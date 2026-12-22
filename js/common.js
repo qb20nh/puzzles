@@ -321,7 +321,8 @@
   // 다 지우고 다시 만들면 칸 하나만 바뀌어도 브라우저가 판 전체의 모양·배치·화소 맞추기를 다시 해, 느린 휴대폰이 멈칫하고 배터리를 쓴다.
   // 그래서 clear로 그리는 퍼즐은 svg에 그린 요소를 쥐고 있다가 고치지 않는다 (묶음 g는 안이 바뀌므로 늘 새로 만든다)
   PZ.redraw = (svg) => {
-    let shown = []; // [요소, 글로 적은 내용]: 지금 판에 있는 것, 그린 차례대로
+    let shown = []; // [요소, 이름, 속성, 글]: 지금 판에 있는 것, 그린 차례대로
+    const keyOf = (tag, attrs, text) => tag + JSON.stringify(attrs) + text;
     let next = null, old = new Map();
     const flush = () => {
       if (!next) return;
@@ -338,13 +339,14 @@
     };
     const clear = () => {
       flush();
-      for (const [e, key] of shown) { const l = old.get(key); if (l) l.push(e); else old.set(key, [e]); }
+      // 내용을 글로 적는 일은 다시 그릴 때로 미룬다: 처음 여는 판에서는 견줄 것이 없다
+      for (const [e, ...was] of shown) { const key = keyOf(...was), l = old.get(key); if (l) l.push(e); else old.set(key, [e]); }
       const first = !shown.length;
       next = [];
       svg.pzRedraw = (tag, attrs, text) => {
-        const key = tag + JSON.stringify(attrs) + text, same = tag !== 'g' && old.get(key);
+        const same = tag !== 'g' && old.size && old.get(keyOf(tag, attrs, text));
         const e = same && same.length ? same.shift() : PZ.el(tag, attrs, null, text);
-        next.push([e, key]);
+        next.push([e, tag, attrs, text]);
         if (first) svg.appendChild(e);
         return e;
       };

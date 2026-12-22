@@ -583,6 +583,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 /* 어두운 칸은 회색, 밝힌 칸은 연한 노랑: 색이 아니라 밝기로도 구분된다 (APCA Lc 31) */
 .ccell { fill: color-mix(in srgb, var(--line) var(--mix-unlit), var(--card)); }
 .gline.c { stroke: var(--cline); stroke-width: .3; }
+.gline.thin { stroke-width: .3; } /* 배관 */
 .ccell.lit { fill: color-mix(in srgb, var(--lit-to) var(--mix-lit), var(--sel)); } /* 밝힌 칸: 고른 칸 색을 더 밝게 */
 .cwall { fill: var(--wall); }
 .cpiece { fill: var(--ink); fill-rule: evenodd; pointer-events: none; }

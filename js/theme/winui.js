@@ -6,7 +6,7 @@ import { SHAPE, smooth, clamp, ready as prepare, start as run } from './theme.js
 
 const panes = [
   { css: ['.playhead .back'] }, { css: ['.creditbar .back'] }, { css: ['#brules'] },
-  { css: ['#bprev'] }, { css: ['#bstage'] }, { css: ['#bnext'] }, { css: ['.statusinfo'], bare: 1 },
+  { css: ['#bprev'] }, { css: ['#bstage'] }, { css: ['#bnext'] },
   { css: ['#bundo'] }, { css: ['#breset'] }, { css: ['#bnew'] }, { css: ['#bcheck'] },
   { css: ['#rulesdlg'], deep: 1 }, { css: ['#themedlg'], deep: 1 }, { css: ['#done'], deep: 1 }, { css: ['#stagedlg'], deep: 1, hang: 1, clear: 1 },
   { css: ['#rulesdlg .btn'], over: '#rulesdlg' }, { css: ['#themedlg .sheetactions .btn'], over: '#themedlg' },
@@ -27,7 +27,7 @@ const frag = (SCENE) => ({
     void main() {
       float up = edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0., low = edge.y > 0. ? clamp(at.y - view.y + edge.y + .5, 0., 1.) * fade.y : 0., a = max(up, low); if (a <= 0.) discard;
       float line = max(up * step(edge.x - px, at.y), low * step(at.y, view.y - edge.y + px));
-      o = vec4(mix(field(at), rule.rgb, rule.a * line), 1) * a;
+      o = vec4(mix(ground(at), rule.rgb, rule.a * line), 1) * a;
     }`,
   // 단추, 카드, 창, 비치는 판 한 장. rim: 테두리(색, 옅은 쪽 세기, 짙은 쪽 세기), lit: 짙은 쪽이 아래(1)인지 위(0)인지, foot: 창의 아래 단추 줄이 시작하는 높이, glass: 아크릴 [색 세기, 명도 세기]
   sheet: SCENE + SHAPE + `uniform vec4 rect, rule, near, far; uniform vec3 body, base, label; uniform vec2 rim, glass; uniform vec3 tone, shadow; uniform float r, on, veil, lit, foot, shift, fall; uniform sampler2D soft;
@@ -54,7 +54,7 @@ const skin = {
   name: 'winui', panes, inside, field, frag, pop: 1.05, enter: 40, pace: { hot: 83, came: 167, left: 83, sheet: 83 },
   drops: [['#board.blank > .boardph, #board:not(.blank) > .board', { ring: 8, body: 'card', near: [0, .5, 9, .06] }]],
   still: (all) => !all.some((p) => (p.hang || (p.deep && p.deep !== 1)) && (p.on > 0 || p.want)), // 비치는 판이 떠 있을 때만 뒤를 흐린다
-  colors: (rgb, { solid, sharp }) => ({ mica: rgb('var(--mica)'), main: rgb('var(--main)'), soaked: solid || sharp ? 0 : .045, rule: [...rgb('var(--tone)'), .09] }),
+  colors: (rgb, { solid, sharp }) => ({ mica: rgb('var(--mica)'), main: rgb('var(--main)'), soaked: solid || sharp ? 0 : .045, dusty: solid || sharp ? 0 : 1, rule: [...rgb('var(--tone)'), .09] }),
   press: { size: 0, px: 0, lean: 0 },
   springs: { press: [5200, 144], open: [900, 60], close: [1900, 87], view: [420, 41] }, // 모두 튀지 않는다. 열기 0.25초, 닫기 0.167초
   dim: () => .3, // SmokeFillColorDefault

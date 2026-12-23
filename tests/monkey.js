@@ -125,7 +125,7 @@ const INJECT = `(() => {
   };
   const check = async () => { for (const s of await run('T.look()')) fail(s); };
   const load = async (hash) => { await send('Page.navigate', { url: 'about:blank' }); await send('Page.navigate', { url: HOME + hash }); for (let i = 0; i < 200 && !(await run("!!window.T && document.documentElement?.classList.contains('routed')")); i++) await wait(25);
-    if (THEME) for (let i = 0; i < 200 && !(await run(`document.documentElement?.classList.contains('${THEME}')`)); i++) await wait(25); // 테마가 켜진 다음부터 본다. 켜지는 도중은 ROAM의 켜고 끄기가 본다
+    if (THEME) for (let i = 0; i < 200 && !(await run(`document.documentElement?.classList.contains('${THEME}') && ![...document.body.children].some((e) => e.style.zIndex === '99')`)); i++) await wait(25); // 테마가 다 켜지고 덮은 막(js/app/theme.js의 blend)까지 걷힌 다음부터 본다: 막이 있는 동안에는 누른 것을 일부러 막는다. 켜지는 도중은 ROAM의 켜고 끄기가 본다
   };
   const inBoard = async () => { const r = await boxOf('#board > svg'); return r && (() => [Math.min(size[0] - 1, Math.max(0, r[0] + rnd() * r[2])), Math.min(size[1] - 1, Math.max(0, r[1] + rnd() * r[3]))]); };
 

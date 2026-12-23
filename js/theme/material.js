@@ -27,7 +27,7 @@ export const TONES = [...new Set(Object.values(HUES))];
 
 const panes = [
   { css: ['.playhead .back'], soft: 1 }, { css: ['.creditbar .back'], soft: 1 }, { css: ['#brules'], soft: 1 },
-  { css: ['#bprev'] }, { css: ['#bstage'] }, { css: ['#bnext'] }, { css: ['.statusinfo'], bare: 1 },
+  { css: ['#bprev'] }, { css: ['#bstage'] }, { css: ['#bnext'] },
   { css: ['#bundo'] }, { css: ['#breset'] }, { css: ['#bnew'] }, { css: ['#bcheck'], main: true, lift: 1 },
   { css: ['#rulesdlg'], deep: 1, slide: 1 }, { css: ['#stagedlg'], deep: 1, slide: 1 }, { css: ['#themedlg'], deep: 1, slide: 1 }, { css: ['#done'], deep: 1 },
   { css: ['#rulesdlg .btn'], over: '#rulesdlg', main: true },

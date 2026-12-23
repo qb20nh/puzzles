@@ -133,7 +133,7 @@ function themeCss(name) {
     return split(sel.slice(i + 4, k - 1), /,/).flatMap((x) => plain(sel.slice(0, i) + x + sel.slice(k)));
   };
   return ['theme', name].map((f) => read('js/theme/' + f + '.css', null)).join('\n').replace(/@font-face[^}]*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/([^{}@]+)\{([^{}]*)\}/g, (_, sel, decl) =>
-    split(sel, /,/).flatMap(plain).map((x) => x.trim().replace(/^:root\.(themed|glass|material)/, ':root').replace(/^\.(themed|glass|material) (dialog |\.tray |\.choose |:root )*/, '')).join(', ') + ' {' + decl + '}');
+    split(sel, /,/).flatMap(plain).map((x) => x.trim().replace(/^:root\.(themed|glass|material|winui)/, ':root').replace(/^\.(themed|glass|material|winui) (dialog |#stagedlg |\.tray |\.choose |:root )*/, '')).join(', ') + ' {' + decl + '}');
 }
 /** theme: 테마 이름, own: 테마가 <html>에 적는 변수 */
 function load(at, dark = false, theme = '', own = {}) {
@@ -231,6 +231,7 @@ function pairs(C, at, chromeOnly = false) {
   const add = (name, fg, bg, kind, px = 0, w = 400) => out.push({ name, fg: over(fg, bg), bg, kind, px, w });
   if (C.glass) glassPairs();
   if (C.theme === 'material') for (const [n, b] of Object.entries({ 목록: '--low', 막대: '--band', 단추: '--tonal', '푼 수': '--ter', '퍼즐 색 카드': '--pc' })) { add(`머티리얼: ${n} 바탕의 글`, ink, v(b), 'text', 16, 700); if (b !== '--ter') add(`머티리얼: ${n} 바탕의 흐린 글`, v('--muted'), v(b), 'text', 16, 400); }
+  if (C.theme === 'winui') for (const [n, b] of Object.entries({ 카드: '--pane', '올린 카드': '--pane-over', 단추: '--ctl', '올린 단추': '--ctl-over', 창: '--layer', '비치는 판': '--fly', '푼 수': '--done' })) { add(`WinUI: ${n} 바탕의 글`, ink, v(b), 'text', 16, 400); if (b !== '--done') add(`WinUI: ${n} 바탕의 흐린 글`, v('--muted'), v(b), 'text', 16, 400); }
   // 화면 글자
   add('본문 글자 / 바탕', ink, paper, 'body', 16, 400);
   add('목록 안내문 (.lead)', css('.lead', 'color'), paper, 'body', C.rem('.lead', 1.1) * 16, 400);
@@ -258,7 +259,7 @@ function pairs(C, at, chromeOnly = false) {
   add('알림 (.toast)', css('.toast', 'color'), css('.toast', 'background'), 'text', 16, 400);
   add('초점 테두리 / 바탕', v('--accent'), paper, 'fine');
   add('초점 테두리 / 카드', v('--accent'), card, 'fine');
-  add('알림 닫기 초점 / 알림', C.glass ? ink : C.theme ? paper : v('--on-ink'), css('.toast', 'background'), 'fine');
+  add('알림 닫기 초점 / 알림', C.glass || C.theme === 'winui' ? ink : C.theme ? paper : v('--on-ink'), css('.toast', 'background'), 'fine');
   if (chromeOnly) return out;
   // 판 공통
   add('주어진 수 / 칸', ink, css('.cell', 'fill'), 'text', 22.8, 800);
@@ -528,7 +529,7 @@ function pairs(C, at, chromeOnly = false) {
 
 function run(at) {
   const dark = splitDark(read('style.css', at))[1] ? pairs(load(at, true), at).map((p) => ({ ...p, name: '어두운 화면: ' + p.name })) : [];
-  const looks = at ? [] : [['유리 테마', 'glass', {}], ...TONES.map((tone) => [`머티리얼 테마 ${tone}`, 'material', vars({ tone })])];
+  const looks = at ? [] : [['유리 테마', 'glass', {}], ['WinUI 테마', 'winui', {}], ...TONES.map((tone) => [`머티리얼 테마 ${tone}`, 'material', vars({ tone })])];
   const themed = looks.flatMap(([title, theme, own]) => [false, true].flatMap((d) => pairs(load(at, d, theme, own), at).map((p) => ({ ...p, name: `${title}, ${d ? '어두운' : '밝은'} 화면: ${p.name}` }))));
   return [...pairs(load(at), at), ...dark, ...themed].map((p) => {
     // 보통 눈과 세 가지 색약 가운데 가장 나쁜 값

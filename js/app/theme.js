@@ -4,10 +4,11 @@ import { $, HOME } from './dom.js';
 import { themeOf, setTheme, themesGot, addTheme, glassClear, setGlassClear, tone, setTone } from './store.js';
 import { toast } from './toast.js';
 
-/** 테마 목록. kb: 이 테마만의 크기. 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 @type {Record<string, { title: string, note: string, kb: number }>} */
+/** 테마 목록. kb: 이 테마만의 크기. font: 윈도우가 아닌 기기에서 함께 받는 글꼴(유리 테마의 것). 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 @type {Record<string, { title: string, note: string, font?: number, kb: number }>} */
 const THEMES = {
   glass: { title: '유리', note: '뒤가 비치고 휘어 보이는 단추', kb: 91 },
   material: { title: '머티리얼', note: '고른 색으로 물드는 둥근 모양', kb: 95 },
+  winui: { title: 'WinUI', note: '반듯한 네모와 은은한 색', font: 81, kb: 10 },
 };
 const SHARED = 44; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
 /** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */
@@ -18,6 +19,7 @@ const forced = matchMedia('(forced-colors: active)'), solid = matchMedia('(prefe
 /** @type {{ name: string, off(): void, set(options: any): void } | null} 켜져 있는 테마 */
 let live = null;
 let busy = '';
+const windows = /** @type {any} */ (navigator).userAgentData?.platform === 'Windows';
 
 const supported = () => {
   const c = /** @type {any} */ (document.createElement('canvas'));
@@ -38,7 +40,7 @@ function build() {
     redo.push(() => {
       const on = (live ? live.name : '') === name, t = THEMES[name], got = themesGot();
       b.setAttribute('aria-pressed', String(on));
-      state.textContent = busy === name && busy ? '받는 중…' : on ? '켜짐' : !t || got.includes(name) ? '' : `받기 ${t.kb + (got.length ? 0 : SHARED)}KB`;
+      state.textContent = busy === name && busy ? '받는 중…' : on ? '켜짐' : !t || got.includes(name) ? '' : `받기 ${t.kb + (windows || got.includes('glass') ? 0 : t.font || 0) + (got.length ? 0 : SHARED)}KB`;
     });
     list.append(b);
   };

@@ -78,7 +78,7 @@ let n = 0;
 const html = fs.readFileSync(page, 'utf8').replace(/^\s*<!--[\s\S]*?-->\n/gm, '').replace('"js/app/main.js"', '"js/app/all.js"').replace(/^\s*<link rel="modulepreload".*\n/gm, '').replace(/(\s(?:src|href)=")((?:js\/|icons\/|style\.css)[^"]*")/g, (_, a, b) => { n++; return `${a}v/${version}/${b}`; });
 fs.writeFileSync(page, html);
 // 가리키는 파일이 모두 있는지
-for (const [, f] of html.matchAll(/\s(?:src|href)="(v\/[^"]+)"/g)) if (!fs.existsSync(path.join(out, f))) throw new Error('없는 파일: ' + f);
+for (const [, f] of html.matchAll(/\s(?:src|href)="(v\/[^"#]+)/g)) if (!fs.existsSync(path.join(out, f))) throw new Error('없는 파일: ' + f);
 if (!n) throw new Error('index.html에서 바꾼 주소가 없다');
 console.log(`버전 ${version}: 주소 ${n}개를 바꿈, 버전 폴더 ${seen.size}개`);
 })();

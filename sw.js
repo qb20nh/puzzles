@@ -9,7 +9,7 @@ const fresh = (url) => fetch(url, { cache: 'no-cache' }); // HTTP 캐시를 건�
 const homeOf = (path) => (HOME.exec(path) || [''])[0];
 /** index.html이 쓰는 파일들 (버전 폴더째). 일꾼은 화면이 뜬 뒤에 부르므로 더한다 */
 const shellOf = (html) => {
-  const list = [...html.matchAll(/(?:src|href)="((?:v\/[0-9a-f]+\/)?(?:js\/[\w/-]+\.js|style\.css))"/g)].map((m) => m[1]);
+  const list = [...html.matchAll(/(?:src|href)="((?:v\/[0-9a-f]+\/)?(?:js\/[\w/-]+\.js|style\.css|icons\/[\w-]+\.svg))(?:#[\w-]*)?"/g)].map((m) => m[1]);
   return [...new Set([...list, homeOf(list[0] || '') + 'js/worker.js'])];
 };
 

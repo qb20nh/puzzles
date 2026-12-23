@@ -11,7 +11,7 @@ export function buildCards() {
     let a = cards.querySelector(`a[href^="#${c.id}/"]`);
     if (!a) {
       a = PZ.el('a', { class: 'card', href: '#' + c.id + '/normal' }, PZ.el('li', null, cards));
-      PZ.el('img', { class: 'cardicon', src: HOME + 'icons/' + c.id + '.svg', width: 48, height: 48, alt: '' }, a);
+      PZ.el('img', { class: 'cardicon', src: HOME + 'icons/all.svg#' + c.id, width: 48, height: 48, alt: '' }, a);
       PZ.el('h2', { class: 'cardtitle' }, a, c.title);
       PZ.el('span', { class: 'cardsub' }, a, c.sub);
     }

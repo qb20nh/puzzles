@@ -21,6 +21,7 @@
  * @property {(luma: number, old: boolean, night: boolean) => boolean} flip  뒤가 이 밝기면 글자색을 뒤집을지
  * @property {(rgb: (css: string) => number[], pane: any, el: HTMLElement) => void} [read]  자리를 잴 때 CSS에서 색과 모서리를 읽어 둔다 (pane.tint에 적으면 바뀔 때 스며든다)
  * @property {(options: any, puzzle: string) => Record<string, string>} [vars]  고른 것과 지금 퍼즐에 따라 <html>에 적는 CSS 변수
+ * @property {(options: any, puzzle: string) => Record<string, string> | null} [cardVars]  목록의 카드마다 따로 줄 변수. 있으면 카드에 .hued가 붙는다
  * @property {boolean} [grow]  화면을 바꿀 때 누른 카드가 커져 판이 된다 (없으면 옆으로 밀려 들어온다)
  * @property {boolean} [rise]  화면 아래에 붙는 창은 단추에서 자라지 않고 아래에서 밀려 올라온다
  * @property {boolean} [wave]  누른 자리에서 물결이 번진다 (pane.wave)
@@ -79,7 +80,8 @@ const shared = (SCENE) => ({
       vec4 c = vec4(tone * a, a) * (1. - band) + vec4(body * band, band);
       float line = halo * clamp(2. - abs(d - ring - 3.5 * px) / px, 0., 1.); c = c * (1. - line) + vec4(focus * line, line);
       float up = edge.x > 0. ? smoothstep(edge.x * 1.25, edge.x * .55, at.y) * fade.x : 0., low = edge.y > 0. ? smoothstep(edge.y * 1.25, edge.y * .4, view.y - at.y) * .7 * fade.y : 0.;
-      o = c * clamp(d + .5, 0., 1.) * (1. - max(up, low)) * on;
+      // 받침은 판의 가장자리에 1픽셀 겹친다: 맞대기만 하면 화면 배율에 따라 둘 사이로 바탕이 비친다
+      o = c * clamp(d + (ring > 0. ? 1.5 : .5), 0., 1.) * (1. - max(up, low)) * on;
     }`,
   dark: GLSL + 'in vec2 at; out vec4 o; uniform float dim; void main() { o = vec4(0, 0, 0, dim + at.x * 0.); }',
   // 작게 줄이기 (네 곳을 이웃과 함께 읽어 고르게)
@@ -165,8 +167,8 @@ export const rounds = (s) => {
   return [a, b, c, d].map((v) => parseFloat(v) || 0);
 };
 
-/** 켠다. 한 장면에 다 하면 0.5초 멈추므로 옮기기, 재기, 카드를 몇 장씩 드러내기를 여러 장면에 나눈다 (그동안은 js/app/theme.js가 화면을 덮는다). made: ready가 준비한 것, options: 테마마다 고를 수 있는 것 (skin.colors가 읽는다), lost: 그래픽 연결이 끊기면 부른다 @param {Skin} skin @param {{ made: any, options: any, lost: () => void }} how */
-export async function start(skin, { made, options, lost }) {
+/** 켠다. 한 장면에 다 하면 0.5초 멈추므로 옮기기, 재기, 카드를 몇 장씩 드러내기를 여러 장면에 나눈다 (그동안은 js/app/theme.js가 화면을 덮는다). made: ready가 준비한 것, options: 테마마다 고를 수 있는 것 (skin.colors가 읽는다), lost: 그래픽 연결이 끊기면 부른다, keep: 다 펼친 다음 보던 자리로 굴린다 (없으면 픽셀 그대로), from: 지금 열려 있는 창을 연 단추 @param {Skin} skin @param {{ made: any, options: any, lost: () => void, keep?: () => void, from?: HTMLElement }} how */
+export async function start(skin, { made, options, lost, keep, from }) {
   const doc = document, root = doc.documentElement, $ = (id) => /** @type {any} */ (doc.getElementById(id));
   const make = (tag, name) => { const e = doc.createElement(tag); e.className = name; return e; };
   const { canvas, gl, prog, deepColor, dot, veil0 } = made, world = make('div', 'themeworld'), tall = make('div', 'themetall'), foot = make('div', 'playfoot themefoot'), cbar = make('div', 'creditbar'), probe = make('i', ''), thumb = make('div', 'themebar');
@@ -189,10 +191,15 @@ export async function start(skin, { made, options, lost }) {
   const unfold = (n) => { for (const { el } of folds.splice(0, n)) { el.style.contentVisibility = ''; el.style.containIntrinsicHeight = ''; } };
   // 색도 함께 적는다: 나중에 적으면 모든 요소의 모양을 한 번 더 계산한다
   let ownVars = /** @type {string[]} */ ([]);
+  const clearCard = (el) => { if (el.classList.contains('hued')) { el.classList.remove('hued'); for (const k of ownVars) el.style.removeProperty(k); } };
   const writeVars = () => {
     const vars = skin.vars ? skin.vars(options, root.classList.contains('playing') ? location.hash.slice(1).split('/')[0] : '') : {};
     for (const [k, v] of Object.entries(vars)) if (root.style.getPropertyValue(k) !== v) root.style.setProperty(k, v);
     ownVars = Object.keys(vars);
+    if (skin.cardVars) for (const el of /** @type {NodeListOf<HTMLElement>} */ (main.querySelectorAll('.cards .card'))) {
+      const own = skin.cardVars(options, (el.getAttribute('href') || '').slice(1).split('/')[0]);
+      if (!own) clearCard(el); else { for (const [k, v] of Object.entries(own)) if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); el.classList.add('hued'); }
+    }
   };
   writeVars(); root.classList.add('themed', skin.name);
   for (const img of /** @type {NodeListOf<HTMLImageElement>} */ (world.querySelectorAll('img[loading=lazy]'))) img.loading = 'eager'; // 캔버스 안의 그림은 화면에 들어와도 브라우저가 알지 못해 늦게 받기(lazy)가 끝나지 않는다
@@ -260,7 +267,7 @@ export async function start(skin, { made, options, lost }) {
       dpr = d; wide = w; high = h; W = Math.round(w * d); H = Math.round(h * d); if (canvas.width !== W) canvas.width = W; if (canvas.height !== H) canvas.height = H; // 같은 크기라도 다시 적으면 그래픽 쪽의 대답을 기다린다
      
       room(page, W, H); room(whole, W, H, true); trans = null; small.forEach((s, i) => room(s, Math.ceil(w / (i < 2 ? 4 : 8)), Math.ceil(h / (i < 2 ? 4 : 8)), true));
-      scrolled = -1; stale = true; filled = false; trans = null; go = [0, 0, 1, 0]; snap = true;
+      scrolled = -1; stale = true; filled = false; trans = null; go = [0, 0, 1, 0]; snap = true; version++; // 폭에 따라 모서리와 색이 달라질 수 있다: 다시 읽는다
     }
     fitTall(); place(); wake(0);
   };
@@ -736,8 +743,12 @@ export async function start(skin, { made, options, lost }) {
   doc.fonts.ready.then(() => { if (!stop.signal.aborted) wake(100); });
 
   await Promise.race([first, new Promise((r) => setTimeout(r, doc.hidden ? 0 : 1200))]);
-  unfold(99); if (Math.abs(scrollY - at0) > 1) scrollTo(0, at0);
+  unfold(99); fitTall(); place();
+  if (keep) keep(); else if (Math.abs(scrollY - at0) > 1) scrollTo(0, at0);
   size(); measure();
+  // 이미 열려 있던 창도 닫을 때는 연 단추로 줄어든다
+  const source = from && (keys.get(from) || panes.find((p) => !p.deep && p.els.includes(from)));
+  if (source && source.want && !calm.matches) for (const p of sheets) if (p.want && !p.rise && !p.src) p.src = source;
 
   const off = () => {
     stop.abort(); seen.disconnect(); ready.disconnect(); sized.disconnect(); cancelAnimationFrame(frame); clearTimeout(thumbTimer);
@@ -748,6 +759,7 @@ export async function start(skin, { made, options, lost }) {
     for (const el of [...warmers, canvas, foot, cbar, tall, probe, thumb]) el.remove();
     $('pinfo').style.overflow = '';
     root.classList.remove('themed', skin.name, 'themeopen'); root.style.removeProperty('--theme-top'); root.style.removeProperty('--theme-bottom'); for (const k of ownVars) root.style.removeProperty(k);
+    for (const el of main.querySelectorAll('.hued')) clearCard(el);
     skin.off?.(); gl.getExtension('WEBGL_lose_context')?.loseContext();
     scrollTo(0, y); doc.dispatchEvent(new Event('pz-look'));
   };

@@ -92,8 +92,31 @@ const blend = async (change) => {
 };
 /** 누르고 있던 것(끌기 등)을 뗄 때까지 기다린다: 손 밑에서 화면이 바뀌지 않게 */
 const letGo = async () => { while (document.querySelector(':active')) await new Promise((r) => setTimeout(r, 50)); };
-const turnOff = () => { live?.off(); live = null; show(); };
-async function turnOn(name) {
+/** 보던 자리 지키기. 테마마다 목록의 길이가 달라 픽셀로 옮기면 다른 카드가 보인다: 화면의 한 줄(맨 위에서는 위 끝, 맨 아래에서는 아래 끝)에 걸린 것을 적어 두었다가 바꾼 다음 같은 줄에 놓는다.
+    굴리지 않고 다시 바꾸면 처음 적은 것을 그대로 써서, 여러 번 바꿨다 돌아와도 제자리다 @type {{ key: string, k: number, el: Element | null, part: number } | null} */
+let spot = null;
+const spotKey = () => [scrollY, innerWidth, innerHeight, location.hash].join();
+const hold = () => {
+  const room = () => document.documentElement.scrollHeight - innerHeight;
+  if (spot?.key !== spotKey()) {
+    const max = room(), k = scrollY < 2 ? 0 : scrollY > max - 2 ? 1 : scrollY / max, line = innerHeight * k;
+    let far = Infinity;
+    spot = { key: '', k, el: null, part: 0 };
+    for (const el of document.querySelectorAll('.cards > li, #menu > :not(.cards), #creditlist > *, #credits > :not(#creditlist), .foot')) {
+      const q = el.getBoundingClientRect(), d = Math.max(q.top - line, line - q.bottom, 0);
+      if (q.height && d < far) { far = d; spot.el = el; spot.part = (line - q.top) / q.height; }
+    }
+  }
+  const was = /** @type {NonNullable<typeof spot>} */ (spot);
+  return () => {
+    const q = was.el?.getBoundingClientRect();
+    scrollTo(0, was.k === 1 ? room() : was.k && q ? scrollY + q.top + was.part * q.height - innerHeight * was.k : 0);
+    was.key = spotKey(); spot = was;
+  };
+};
+const turnOff = () => { if (live) { const keep = hold(); live.off(); keep(); } live = null; show(); };
+/** @param {boolean} [boot] 사이트를 열며 저절로 켜는 것인지. 저장해 둔 자리가 이미 이 테마의 것이라 픽셀 그대로 둔다 */
+async function turnOn(name, boot = false) {
   if (busy || live?.name === name || forced.matches) return;
   busy = name;
   show();
@@ -103,7 +126,7 @@ async function turnOn(name) {
     if (forced.matches) throw new Error('forced-colors');
     await blend(async () => {
       turnOff();
-      live = { name, ...await m.start({ made, options: options(), lost: () => { turnOff(); toast('그래픽 연결이 끊겨 테마를 껐습니다.'); } }) };
+      live = { name, ...await m.start({ made, options: options(), keep: boot ? undefined : hold(), from: button, lost: () => { turnOff(); toast('그래픽 연결이 끊겨 테마를 껐습니다.'); } }) };
     });
     if (forced.matches || made.gl.isContextLost()) { turnOff(); throw new Error('켜는 동안 바뀜'); }
     setTheme(name);
@@ -133,5 +156,5 @@ export function startTheme() {
   solid.addEventListener('change', show);
   allow();
   const name = themeOf();
-  if (name && Object.hasOwn(THEMES, name)) turnOn(name);
+  if (name && Object.hasOwn(THEMES, name)) turnOn(name, true);
 }

@@ -622,9 +622,11 @@
       flush: redraw.flush, // 그린 것을 지금 판에 넣는다 (그린 직후 판에서 무엇을 찾아볼 때)
       // 판 바깥 테두리 (칸 위에 그리도록 다른 것을 다 그린 뒤에 부른다)
       frame: () => {
-        const w = cols * step - gap, h = rows * step - gap, q = 2.4, x = left, y = top, X = x + w, Y = y + h;
-        // 판 모서리를 둥글게 깎는 조각: 기본 모양에서는 감춰 두고, 모서리가 둥근 테마(js/theme/glass.css)에서만 보인다
-        PZ.el('path', { d: `M${x},${y}v${q}a${q},${q} 0 0 1 ${q},-${q}zM${X},${y}h-${q}a${q},${q} 0 0 1 ${q},${q}zM${X},${Y}v-${q}a${q},${q} 0 0 1 -${q},${q}zM${x},${Y}h${q}a${q},${q} 0 0 1 -${q},-${q}z`, class: 'corners' }, svg);
+        const w = cols * step - gap, h = rows * step - gap, q = 2.4, e = .4, x = left, y = top, X = x + w, Y = y + h;
+        // 판 모서리를 둥글게 깎는 조각: 기본 모양에서는 감춰 두고, 모서리가 둥근 테마(js/theme/glass.css)에서만 보인다.
+        // 칸에 두른 선은 판 끝에서 반 두께만큼 바깥으로 나오므로 그만큼(e) 넓게 덮는다
+        const cut = (px, py, sx, sy, turn) => `M${px},${py + sy * q}a${q},${q} 0 0 ${turn} ${sx * q},${-sy * q}v${-sy * e}h${-sx * (q + e)}v${sy * (q + e)}z`;
+        PZ.el('path', { d: cut(x, y, 1, 1, 1) + cut(X, y, -1, 1, 0) + cut(X, Y, -1, -1, 1) + cut(x, Y, 1, -1, 0), class: 'corners' }, svg);
         return PZ.el('rect', { x, y, width: w, height: h, class: 'frame' }, svg);
       },
       key: () => false,

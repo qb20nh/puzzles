@@ -386,9 +386,9 @@ dialog[open] + .shade { display: block; }
   @starting-style { .done[open] { transform: scale(.9); opacity: 0; } }
 }
 
-/* 알림 (잠깐 떴다 사라지는 안내) */
+/* 알림 (잠깐 떴다 사라지는 안내). 가운데에 두는 데 translate를 쓰지 않는다: 테마가 떠오르는 움직임에 쓴다 */
 .toast {
-  inset: auto auto 24px 50%; translate: -50% 0; margin: 0; border: 0; max-width: calc(100% - 32px);
+  inset: auto 16px 24px; width: fit-content; margin: 0 auto; border: 0;
   background: var(--ink); color: var(--on-ink); padding: 8px 8px 8px 18px; border-radius: var(--r); font-size: var(--fs-m);
   display: none; align-items: center; gap: 6px;
 }
@@ -489,7 +489,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .play { flex: 1; display: flex; flex-direction: column; width: 100%; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .stage { flex: 1; justify-content: center; }
   /* 알림은 엄지 가까이 아래에, 단추 줄 바로 위에 띄운다 (--toast-above: toast.js가 단추 줄 위까지 잰 거리) */
-  .playing .toast { inset: auto 16px var(--toast-above, 24px); translate: none; margin-inline: auto; width: fit-content; }
+  .playing .toast { bottom: var(--toast-above, 24px); }
 }
 
 /* 두 색 채우기 */

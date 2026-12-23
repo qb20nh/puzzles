@@ -230,7 +230,7 @@ function pairs(C, at, chromeOnly = false) {
   const out = [];
   const add = (name, fg, bg, kind, px = 0, w = 400) => out.push({ name, fg: over(fg, bg), bg, kind, px, w });
   if (C.glass) glassPairs();
-  if (C.theme === 'material') for (const [n, b] of Object.entries({ 목록: '--low', 막대: '--band', 단추: '--tonal', '푼 수': '--ter' })) { add(`머티리얼: ${n} 바탕의 글`, ink, v(b), 'text', 16, 700); if (b !== '--ter') add(`머티리얼: ${n} 바탕의 흐린 글`, v('--muted'), v(b), 'text', 16, 400); }
+  if (C.theme === 'material') for (const [n, b] of Object.entries({ 목록: '--low', 막대: '--band', 단추: '--tonal', '푼 수': '--ter', '퍼즐 색 카드': '--pc' })) { add(`머티리얼: ${n} 바탕의 글`, ink, v(b), 'text', 16, 700); if (b !== '--ter') add(`머티리얼: ${n} 바탕의 흐린 글`, v('--muted'), v(b), 'text', 16, 400); }
   // 화면 글자
   add('본문 글자 / 바탕', ink, paper, 'body', 16, 400);
   add('목록 안내문 (.lead)', css('.lead', 'color'), paper, 'body', C.rem('.lead', 1.1) * 16, 400);

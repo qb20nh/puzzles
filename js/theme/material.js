@@ -19,8 +19,10 @@ const most = (l, h) => {
 /** 고른 색(tone: 색상, 0보다 작으면 퍼즐마다)에서 만드는 변수. 나머지 색은 material.css가 이것으로 만든다. tests/contrast.js도 부른다 */
 export const vars = ({ tone }, puzzle = '') => {
   const h = tone >= 0 ? tone : /** @type {any} */ (HUES)[puzzle] ?? 258, c = (l, want) => Math.min(want, most(l, h)).toFixed(3);
-  return { '--h': String(h), '--c-day': c(.44, .15), '--c-night': c(.885, .09), '--c-soft': c(.93, .05), '--c-deep': c(.34, .075) };
+  return { '--h': String(h), '--c-day': c(.44, .15), '--c-night': c(.885, .09), '--c-soft': c(.93, .05), '--c-deep': c(.33, .075) };
 };
+/** '퍼즐마다 다르게'면 목록의 카드도 저마다 그 퍼즐의 색이다 */
+const cardVars = (options, puzzle) => (options.tone < 0 ? vars(options, puzzle) : null);
 export const TONES = [...new Set(Object.values(HUES))];
 
 const panes = [
@@ -79,8 +81,8 @@ const COOKIES = [[8, .05, 5, .06], [4, .07, 8, .045], [12, .03, 4, .08], [6, .05
 
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'material', panes, inside, field, frag, vars, drops: [['#board.blank > .boardph, #board:not(.blank) > .board', { ring: 8, body: 'band' }]], grow: true, rise: true, wave: true, bend: true, still: true,
-  colors: (rgb) => ({ band: rgb('var(--band)'), low: rgb('var(--low)'), pc: rgb('var(--pc)') }),
+  name: 'material', panes, inside, field, frag, vars, cardVars, drops: [['#board.blank > .boardph, #board:not(.blank) > .board', { ring: 8, body: 'band' }]], grow: true, rise: true, wave: true, bend: true, still: true,
+  colors: (rgb) => ({ band: rgb('var(--band)'), low: rgb('var(--low)') }),
   press: { size: 0, px: 0, lean: 0 },
   springs: { press: [800, 34], open: [380, 31], close: [380, 39], view: [200, 22.6] }, // 공간 용수철 fast(잦아듦 .6)·default(.8)·slow(.8). 닫을 때는 튀지 않는다
   dim: () => .32,
@@ -89,14 +91,14 @@ const skin = {
   read(rgb, p, el) {
     const s = getComputedStyle(el), h = p.box[3], round = (v) => Math.min(v, h / 2);
     p.rr = rounds(s).map(round);
-    if (p.icon) { p.kind = p.kind ?? [...document.querySelectorAll('.cardicon')].indexOf(el) % COOKIES.length; return; }
+    if (p.icon) { p.kind = p.kind ?? [...document.querySelectorAll('.cardicon')].indexOf(el) % COOKIES.length; p.tint = rgb(s.getPropertyValue('--cookie')); return; }
     p.tint = rgb(s.getPropertyValue('--fill') || 'var(--tonal)'); p.text = rgb(s.color);
   },
-  lay(draw, p, { q, on, inside: within, rect, r, own, label, dpr, colors, calm, wave, paneOf }) {
+  lay(draw, p, { q, on, inside: within, rect, r, own, label, dpr, calm, wave, paneOf }) {
     const [x, y, w, h] = rect, zoom = r / dpr / Math.max(q.r, 1) || 1;
     if (p.icon) {
       const card = paneOf(p.els[0].closest('.card')), k = card && !calm ? clamp(Math.max(card.hot, card.grow.x)) : 0, [n, a, n2, a2] = COOKIES[p.kind || 0];
-      draw('cookie', [x - 2, y - 2, w + 4, h + 4], { ...own, rect, label, body: colors.pc, on, lobe: [n, a, n2, a2], morph: smooth(0, 1, k), turn: k * .7 });
+      draw('cookie', [x - 2, y - 2, w + 4, h + 4], { ...own, rect, label, body: p.ink || p.tint, on, lobe: [n, a, n2, a2], morph: smooth(0, 1, k), turn: k * .7 });
       return;
     }
     const sheet = p.deep === 1, g = sheet || p.deep || calm ? 0 : p.grow.x, scale = q.box[3] / Math.max(p.box[3], 1);

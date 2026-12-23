@@ -6,10 +6,12 @@
 @font-face { font-family: "Simsim Flex"; src: url(material-latin.woff2) format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+20-7E, U+A9, U+B0, U+B7, U+D7, U+2013, U+2018-2019, U+2026, U+2212; ascent-override: 95%; descent-override: 24%; line-gap-override: 0%; }
 @font-face { font-family: "Simsim Noto"; src: url(material.woff2) format("woff2"); font-weight: 400 900; font-display: swap; ascent-override: 95%; descent-override: 24%; line-gap-override: 0%; }
 :is(:root, .themeread).material { font-family: "Simsim Flex", "Simsim Noto", "Noto Sans KR", sans-serif; }
+/* .hued: 퍼즐마다 다른 색일 때의 카드. 제 --h로 같은 색들을 다시 만든다 */
+.material .hued,
 :root.material {
   --paper: oklch(.982 .008 var(--h)); --card: oklch(.998 .002 var(--h)); --ink: oklch(.2 .015 var(--h)); --muted: oklch(.35 .025 var(--h)); --line: oklch(.825 .025 var(--h));
   --accent: oklch(.44 var(--c-day) var(--h)); --on-ink: oklch(.995 .003 var(--h)); --good: #1e7a34; --bad: #b2000d; --sel: oklch(.93 var(--c-soft) var(--h));
-  --low: oklch(.953 .018 var(--h)); --band: oklch(.94 .024 var(--h)); --tonal: oklch(.905 .042 var(--h)); --pc: oklch(.9 var(--c-soft) var(--h));
+  --low: oklch(.953 .018 var(--h)); --band: oklch(.94 .024 var(--h)); --tonal: oklch(.905 .042 var(--h)); --pc: oklch(.905 var(--c-soft) var(--h));
   --ter: oklch(.9 .06 calc(var(--h) + 75)); --drop: var(--ink); --flip: var(--ink);
   --pal-l: .62; --pal-c: .16;
   --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 27%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
@@ -18,10 +20,11 @@
   scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent;
 }
 @media (prefers-color-scheme: dark) {
+  .material .hued,
   :root.material {
     --paper: oklch(.165 .012 var(--h)); --card: oklch(.225 .012 var(--h)); --ink: oklch(.965 .008 var(--h)); --muted: oklch(.88 .02 var(--h)); --line: oklch(.53 .02 var(--h));
     --accent: oklch(.885 var(--c-night) var(--h)); --on-ink: oklch(.16 .02 var(--h)); --good: #7ee29a; --bad: #ffc2be; --sel: oklch(.34 var(--c-deep) var(--h));
-    --low: oklch(.21 .016 var(--h)); --band: oklch(.235 .02 var(--h)); --tonal: oklch(.315 .036 var(--h)); --pc: oklch(.34 var(--c-deep) var(--h)); --ter: oklch(.37 .07 calc(var(--h) + 75));
+    --low: oklch(.21 .016 var(--h)); --band: oklch(.235 .02 var(--h)); --tonal: oklch(.315 .036 var(--h)); --pc: oklch(.33 var(--c-deep) var(--h)); --ter: oklch(.37 .07 calc(var(--h) + 75));
     --pal-l: .77; --pal-c: .14; --drop: var(--on-ink);
     --lit: oklch(.61 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
     --mix-piece: 38%; --bin-up: .08; --mix-pipe: 51%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));
@@ -84,7 +87,8 @@
 
 /* ---- 목록 ---- 이어 붙은 줄: 처음과 끝만 크게 둥글다. 카드의 바탕은 캔버스가 그린다 */
 .material .cards { gap: 2px; }
-.material .card { --fill: var(--low); background: none; border: 0; border-radius: 4px; min-height: 92px; padding: 14px 18px 14px 92px; }
+.material .card { --fill: var(--low); --cookie: var(--pc); background: none; border: 0; border-radius: 4px; min-height: 92px; padding: 14px 18px 14px 92px; }
+.material .card.hued { --fill: var(--pc); --cookie: var(--card); color: var(--ink); } /* 색이 카드에 있으므로 아이콘 뒤는 밝게 (어두운 화면에서는 어둡게) */
 .material .cards > li:first-child > .card { border-top-left-radius: 20px; border-top-right-radius: 20px; }
 .material .cards > li:last-child > .card { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
 @media (min-width: 700px) { .material .cards { gap: 10px; } .material .cards > li > .card { border-radius: 20px; } }
@@ -117,7 +121,7 @@
 
 /* ---- 판 ---- 한 단계 짙은 받침 위의 둥근 판. 받침은 캔버스가 판 둘레에 그리므로 판 크기는 그대로다 */
 .material .board { background: var(--card); --round: 12px; }
-.material .corners { display: inline; fill: var(--band); pointer-events: none; }
+.material .corners { display: inline; fill: var(--card); pointer-events: none; }
 .material .frame { stroke: color-mix(in srgb, var(--ink) 62%, var(--card)); stroke-width: .45; rx: 2.4px; }
 .material .cell { stroke-width: .25; }
 .material .gline { stroke-width: .25; }

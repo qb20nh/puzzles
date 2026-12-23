@@ -1,0 +1,134 @@
+/* 프루티거 에어로 테마의 색·글꼴·모양 (aero.js). 화면 짜임은 theme.css가 맡는다.
+   --fill: 단추와 판의 바탕. 번들거림은 aero.js가 그 위에 그린다. --sky, --haze, --hill, --grass, --tip: 풍경의 색 (하늘 위와 아래, 먼 언덕, 풀밭, 볕) */
+
+/* 윈도우에서는 시스템 글꼴(Segoe UI와 맑은 고딕). 사용권 때문에 사이트에 담을 수 없어, 그 밖의 기기에서는 유리 테마와 같은 글꼴을 받는다 */
+@font-face { font-family: "Simsim Sans"; src: url(glass.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+:is(:root, .themeread).aero { font-family: "Segoe UI", "Malgun Gothic", "Segoe UI Symbol", "Simsim Sans", sans-serif; }
+
+:root.aero {
+  --paper: #e3f4fc; --ink: #051a28; --muted: #1f3a49; --line: #b1ccd9; --accent: #003d78; --good: #17650e; --bad: #a30d18; --sel: #d3edff; --card: #fff; --on-ink: #fff;
+  --main: #05589c; --ctl: #dceffa; --ctl-off: #e4eef4; --rim: #5f90ab; --glass: #b9e3f8; --warm: #58c8ff; --drop: #0b3a54; --pill: #d8f2c4;
+  --sky: #4fb4ee; --haze: #d9f4ff; --hill: #8ccf63; --grass: #6fc52c; --tip: #f2ff9a;
+  --pal-l: .615; --pal-c: .15;
+  --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 27%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
+  --mix-piece: 21%; --bin-up: .155; --mix-pipe: 36%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in srgb, var(--ink) 86%, var(--card)); --mix-quiet: 29%;
+  --r-s: 5px; --r-m: 6px; --r: 8px; --r-l: 9px;
+  scrollbar-color: color-mix(in srgb, var(--ink) 45%, transparent) transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :root.aero {
+    --paper: #061c29; --ink: #f2fbff; --muted: #d2e6f0; --line: #4f7284; --accent: #9be0ff; --good: #a5e87c; --bad: #ffc4c6; --sel: #0a3c58; --card: #0b212f; --on-ink: #00131d;
+    --main: #a5e4ff; --ctl: #17394c; --ctl-off: #122a38; --rim: #02121b; --glass: #0f3a50; --warm: #38b6f0; --drop: #000; --pill: #23481a;
+    --sky: #03122e; --haze: #0a4668; --hill: #0a4a40; --grass: #125a22; --tip: #5cc45a;
+    --pal-l: .785; --pal-c: .135;
+    --lit: oklch(.63 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
+    --mix-piece: 38%; --bin-up: .08; --mix-pipe: 49%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));
+  }
+}
+
+/* ---- 글자 ---- */
+.aero :is(.pagetitle, .donebig, .titlebar h1, .sheettitle, .goal, .cardtitle, .themeopt b, .themestate, .creditrow dt, .sheet h3) { font-weight: 600; letter-spacing: -.01em; }
+.aero :is(.brand, .back, .rulesbtn, .btn, .chip, .stagenow, .stageb, .stagetab, .retry, .key, .tkey, .foot button, .foot a) { font-weight: 600; }
+.aero .lead { color: var(--ink); }
+.aero .creditrow dd, .aero .foot { color: var(--ink); }
+
+/* ---- 막대 ---- */
+:root.aero .top { inset: 0 0 auto; height: 52px; box-sizing: border-box; display: flex; align-items: center; max-width: none; padding: 0 max(18px, 50% - 430px); border: 0; background: none; }
+.aero .mark { width: 28px; height: 28px; border-radius: 6px; }
+
+/* ---- 단추 ---- 바탕과 번들거림은 캔버스가 그린다 */
+.aero :is(.back, .rulesbtn, .stagestep, .stagenow, .btn, .key, .tkey, .retry, .foot button) { --fill: var(--ctl); border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--ink); text-decoration: none; transition: none; }
+.aero :is(.btn, .back, .rulesbtn, .chip, .key, .tkey, .retry, .stagestep, .stagenow, .stageb, .stagetab, .card):is(:hover, :active, :focus-visible, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { filter: none; transform: none; }
+.aero :is(.key, .tkey, .retry):active { background: none; }
+.aero .btn.primary, .aero :is(.playhead, .themefoot) .btn.primary, .aero .tray .tkey[aria-pressed="true"] { --fill: var(--main); background: none; color: var(--on-ink); }
+.aero .btn:disabled, .aero :is(.playhead, .themefoot) :is(.stagestep, .btn):disabled { --fill: var(--ctl-off); opacity: 1; color: color-mix(in srgb, var(--ink) 46%, var(--ctl-off)); }
+.aero :is(.playhead, .creditbar) :is(.back, .rulesbtn, .stagestep, .stagenow) { min-height: 38px; }
+.aero .stagenav { gap: 5px; }
+.aero .themefoot .actions { gap: 8px; }
+.aero .themefoot #bcheck { margin-right: 0; }
+.aero .statusinfo { color: var(--ink); }
+.aero .key, .aero .tray .tkey { min-height: 48px; font-size: 1.375rem; }
+.aero .key.wide, .aero .tray .tkey { font-size: var(--fs-m); }
+.aero .retry { min-height: 32px; padding: 0 12px; }
+.aero .stargets li { border: 1px solid var(--rim); border-radius: 6px; background: var(--card); }
+.aero .stargets li.on { background: var(--main); color: var(--on-ink); }
+.aero :is(a, button, .card, .chip, .stageb, .stagetab, .themeopt, .key):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- 목록 ---- 유리 판 위의 구슬 아이콘 */
+.aero .cards { gap: 14px; }
+.aero .card { --fill: var(--card); background: none; border: 0; border-radius: 9px; padding: 16px 18px 18px 88px; min-height: 108px; gap: 4px; transition: none; }
+.aero .cardicon { left: 18px; top: calc(50% - 30px); width: 54px; height: 54px; padding: 6px; --round: 12px; box-sizing: border-box; } /* 그림을 border-radius로 오려 내면 켤 때 0.5초 멈춘다: 둥근 판은 캔버스가 그린다 */
+.aero .cardtitle { font-size: 1.1875rem; color: var(--accent); }
+.aero .cardsub { color: var(--ink); line-height: 1.4; }
+.aero :is(.cardbadge, .cardresume) { border: 1px solid var(--rim); border-radius: 11px; line-height: 21px; }
+.aero .cardbadge { background: var(--pill); }
+.aero .cardresume { background: var(--main); }
+.aero .foot { border: 0; align-items: center; }
+.aero .foot a { color: var(--ink); }
+.aero .foot button { min-height: 36px; padding: 0 14px; }
+
+/* ---- 창 ---- 유리 틀(제목은 틀 위에) 안에 불투명한 속 */
+.aero :is(.sheet, .done), .aero .sheet.early { --fill: var(--card); --round: 9px; box-sizing: border-box; background: none; border: 0; padding: 10px 24px 24px; }
+.aero .sheettitle { font-size: 1.0625rem; line-height: 24px; margin: 0 -10px 22px; }
+.aero .done { padding-top: 12px; }
+.aero .donebig { font-size: 1.5rem; line-height: 32px; margin: 0 0 24px; color: var(--ink); }
+.aero dialog .btn { min-height: 42px; }
+.aero dialog .choose .chip { --fill: var(--ctl); background: none; border: 0; border-radius: 7px; color: var(--ink); min-height: 40px; }
+.aero dialog .choose .chip.on { --fill: var(--main); background: none; color: var(--on-ink); }
+.aero dialog :is(.stageb, .stagetab) { background: var(--ctl); border: 1px solid color-mix(in srgb, var(--rim) 60%, var(--ctl)); border-radius: 6px; box-shadow: none; }
+.aero dialog :is(.stageb, .stagetab):not(:disabled):hover { background: var(--sel); border-color: var(--warm); }
+.aero dialog .stageb.cleared:not(.now) { background: var(--pill); }
+.aero dialog .stageb:disabled { background: none; border-color: transparent; }
+.aero dialog :is(.stageb.now, .stagetab[aria-selected="true"]):is(*, :hover) { background: var(--main); border-color: var(--main); color: var(--on-ink); }
+.aero .themeopt { background: none; border: 1px solid transparent; border-radius: 5px; }
+.aero .themeopt:hover { background: color-mix(in srgb, var(--sel) 50%, var(--card)); border-color: var(--warm); outline: 0; }
+.aero .themeopt[aria-pressed="true"] { background: var(--sel); border-color: var(--rim); outline: 0; }
+.aero .toast { --fill: var(--card); background: none; color: var(--ink); border: 0; border-radius: 9px; transition: display .22s allow-discrete, overlay .22s allow-discrete, opacity .2s, translate .22s; opacity: 0; translate: 0 10px; }
+.aero .toast:popover-open { opacity: 1; translate: 0; }
+@starting-style { .aero .toast:popover-open { opacity: 0; translate: 0 10px; } }
+.aero .toastx { color: var(--ink); }
+.aero .toastx:focus-visible { outline-color: var(--ink); }
+.aero .loading { border: 1px solid var(--rim); border-radius: 9px; background: var(--card); color: var(--ink); }
+
+/* ---- 판 ---- 두꺼운 흰 받침 위의 판 */
+.aero .board { background: var(--card); --round: 3px; }
+.aero .corners { display: inline; fill: var(--card); pointer-events: none; }
+.aero .frame { stroke: var(--rim); stroke-width: .5; rx: 1px; }
+.aero .cell { stroke-width: .25; }
+.aero .gline { stroke-width: .25; }
+.aero .gline.kw { stroke: var(--kedge); stroke-width: .4; }
+.aero .cell.boxed { stroke: color-mix(in srgb, var(--ink) 34%, var(--card)); stroke-width: .3; rx: 1.4px; }
+.aero .cell.boxed:not(.sel) { fill: color-mix(in srgb, var(--accent) 5%, var(--card)); }
+.aero .num { font-weight: 500; }
+.aero .num.given { font-weight: 700; }
+.aero :is(.clue, .tpclue, .tnum, .ttnum, .sval, .hnum, .nclue, .kclue, .lletter, .islandnum) { font-weight: 600; }
+.aero .kcur { stroke: var(--accent); stroke-width: 1; rx: 1.2px; }
+.aero .errbox { rx: 1.2px; }
+.aero :is(.path, .spath) { stroke-width: 3; }
+.aero .end { stroke-width: .9; }
+.aero .mline { stroke-width: 1.9; }
+.aero .bridge { stroke: color-mix(in srgb, var(--ink) 78%, var(--card)); }
+.aero .island { stroke-width: .5; }
+.aero .pearl { stroke-width: .45; }
+.aero :is(.bin, .seen) { rx: 1.6px; }
+.aero :is(.bin, .seen).v0 { fill: color-mix(in srgb, var(--ink) 3%, var(--card)); stroke: color-mix(in srgb, var(--ink) 26%, var(--card)); }
+.aero .piece { rx: 1.5px; stroke-width: .55; }
+.aero .piece.drag { fill: color-mix(in srgb, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-drag), transparent); }
+.aero .sblock { rx: 1.2px; }
+.aero .kpiece .ksel { stroke: var(--ksel); }
+.aero .qwall { stroke-width: .65; }
+.aero .kS { --c: oklch(var(--pal-l) var(--pal-c) 145) !important; }
+.aero .kpiece rect { rx: 1.6px; --pal-l: var(--block-l); }
+.aero .tblock rect { rx: 1.6px; }
+.aero .pipe { stroke-width: 2.1; }
+.aero .pjoint:not(.end) { stroke-width: 1.5; }
+.aero .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
+.aero .ccell { fill: var(--unlit); }
+.aero .ccell.lit { fill: var(--lit); }
+@media (prefers-reduced-motion: no-preference) { .aero :is(.kpiece, .tblock, .ptile) { transition: transform .26s cubic-bezier(.2, 1.1, .4, 1); } }
+
+@media not (((min-width: 960px) and (min-height: 600px)) or ((max-height: 560px) and (min-width: 600px))) { .aero .themefoot { padding-top: 10px; } }
+@media (min-width: 960px) and (min-height: 600px), (max-height: 560px) and (min-width: 600px) { .aero .themefoot .actions { gap: 8px; } .aero .themefoot .actions .btn { white-space: nowrap; } }
+@media (max-height: 560px) and (min-width: 600px) { .aero .themefoot .actions .btn { font-size: .8125rem; } }
+@media (prefers-contrast: more) { .aero :is(.playhead .back, #brules, .stagenav > *, .themefoot .btn, .toast, .sheet, .done, .card, .key) { outline: 2px solid var(--ink); outline-offset: -2px; } }
+@media (prefers-reduced-motion: reduce) { .aero .toast { translate: 0; transition: display .1s allow-discrete, overlay .1s allow-discrete, opacity .1s; } }

@@ -40,7 +40,8 @@
  * @property {(draw: (name: string, box: number[], values: any) => void, pane: any, now: any) => void} lay  떠 있는 것 하나를 그린다
  */
 
-export const GLSL = '#version 300 es\nprecision highp float;';
+// 그림은 기울기 없이 읽는다: 줄인 그림(mipmap)이 없어 모양은 같고, 반복문 안에서 읽을 때 번역기가 기울기를 셈하려고 모두 펼치지 않아 번역이 몇 배 빠르다
+export const GLSL = '#version 300 es\nprecision highp float;\n#define texture(s, p) textureLod(s, p, 0.)\n';
 const VERT = GLSL + `
 uniform vec4 box; uniform vec2 view; uniform float up; out vec2 at; // box: 그릴 자리(화소, 위에서부터)
 void main() { at = box.xy + box.zw * vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(at.x / view.x * 2. - 1., (1. - at.y / view.y * 2.) * up, 0, 1); }`;

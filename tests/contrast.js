@@ -133,7 +133,7 @@ function themeCss(name) {
     return split(sel.slice(i + 4, k - 1), /,/).flatMap((x) => plain(sel.slice(0, i) + x + sel.slice(k)));
   };
   return ['theme', name].map((f) => read('js/theme/' + f + '.css', null)).join('\n').replace(/@font-face[^}]*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/([^{}@]+)\{([^{}]*)\}/g, (_, sel, decl) =>
-    split(sel, /,/).flatMap(plain).map((x) => x.trim().replace(/^:root\.c64 (dialog )?/, '').replace(/^:root\.(themed|glass|material|winui|c64|crayon)/, ':root').replace(/^\.(themed|glass|material|winui|c64|crayon) (dialog |#stagedlg |\.tray |\.choose |:root )*/, '')).join(', ') + ' {' + decl + '}');
+    split(sel, /,/).flatMap(plain).map((x) => x.trim().replace(/^:root\.c64 (dialog )?/, '').replace(/^:root\.(themed|glass|material|winui|c64|crayon|aero)/, ':root').replace(/^\.(themed|glass|material|winui|c64|crayon|aero) (dialog |#stagedlg |\.tray |\.choose |:root )*/, '')).join(', ') + ' {' + decl + '}');
 }
 /** theme: 테마 이름, own: 테마가 <html>에 적는 변수 */
 function load(at, dark = false, theme = '', own = {}) {
@@ -231,6 +231,15 @@ function pairs(C, at, chromeOnly = false) {
   const out = [];
   const add = (name, fg, bg, kind, px = 0, w = 400) => out.push({ name, fg: over(fg, bg), bg, kind, px, w });
   if (C.glass) glassPairs();
+  if (C.theme === 'aero') { // 풍경과 유리는 허락된 가장 나쁜 밝기에서, 단추는 번들거림이 가장 밝은 곳과 어두운 곳에서 잰다 (js/theme/aero.js)
+    const js = read('js/theme/aero.js', null), num = (k) => Function('return ' + new RegExp('export const ' + k + ' = (.*);').exec(js)[1])(), night = ink[0] > 128, L = num('LIMITS')[night ? 'dark' : 'light'], [up, low] = num('GLOSS')[night ? 'dark' : 'light'], mix = (c, to, k) => c.map((x, i) => (i < 3 ? x + (to - x) * k : 1));
+    for (const [n, c] of Object.entries({ 회색: [1, 1, 1], 하늘: [.6, 1, 1.3], 풀밭: [.9, 1.12, .3] })) { // 색이 달라도 밝기는 한계에 맞춘다
+      const want = night ? L.hi : L.lo, l = .2126 * c[0] + .7152 * c[1] + .0722 * c[2], b = [...c.map((x) => Math.min(255, 255 * x * want / l)), 1];
+      add('맑음: 글 / ' + n + ' 풍경', ink, b, 'text', 17, 400); add('맑음: 강조 / ' + n + ' 풍경', v('--accent'), b, 'text', 17, 700);
+    }
+    for (const [n, f, t] of [['단추', '--ctl', ink], ['주된 단추', '--main', v('--on-ink')]]) for (const [m, b] of [['가장 밝은 곳', mix(v(f), 255, up)], ['가장 어두운 곳', mix(v(f), 0, low)]]) add(`맑음: ${n} 글자 / ${m}`, t, b, 'text', 16, 600);
+    add('맑음: 푼 수 / 꼬리표', ink, v('--pill'), 'text', 14, 700); add('맑음: 카드 제목 / 카드', v('--accent'), W, 'text', 19, 600);
+  }
   if (C.theme === 'material') for (const [n, b] of Object.entries({ 목록: '--low', 막대: '--band', 단추: '--tonal', '푼 수': '--ter', '퍼즐 색 카드': '--pc' })) { add(`머티리얼: ${n} 바탕의 글`, ink, v(b), 'text', 16, 700); if (b !== '--ter') add(`머티리얼: ${n} 바탕의 흐린 글`, v('--muted'), v(b), 'text', 16, 400); }
   if (C.theme === 'winui') for (const [n, b] of Object.entries({ 카드: '--pane', '올린 카드': '--pane-over', 단추: '--ctl', '올린 단추': '--ctl-over', 창: '--layer', '비치는 판': '--fly', '푼 수': '--done' })) { add(`WinUI: ${n} 바탕의 글`, ink, v(b), 'text', 16, 400); if (b !== '--done') add(`WinUI: ${n} 바탕의 흐린 글`, v('--muted'), v(b), 'text', 16, 400); }
   if (C.theme === 'c64') { // 단추, 카드, 테두리, 누른 단추(색이 뒤집힌다), 제목
@@ -269,7 +278,7 @@ function pairs(C, at, chromeOnly = false) {
   add('알림 (.toast)', css('.toast', 'color'), css('.toast', 'background'), 'text', 16, 400);
   add('초점 테두리 / 바탕', v('--accent'), paper, 'fine');
   add('초점 테두리 / 카드', v('--accent'), card, 'fine');
-  add('알림 닫기 초점 / 알림', C.glass || C.theme === 'winui' || C.theme === 'crayon' ? ink : C.theme ? paper : v('--on-ink'), css('.toast', 'background'), 'fine');
+  add('알림 닫기 초점 / 알림', C.glass || C.theme === 'winui' || C.theme === 'crayon' || C.theme === 'aero' ? ink : C.theme ? paper : v('--on-ink'), css('.toast', 'background'), 'fine');
   if (chromeOnly) return out;
   // 판 공통
   add('주어진 수 / 칸', ink, css('.cell', 'fill'), 'text', 22.8, 800);
@@ -537,7 +546,7 @@ function pairs(C, at, chromeOnly = false) {
 
 function run(at) {
   const dark = splitDark(read('style.css', at))[1] ? pairs(load(at, true), at).map((p) => ({ ...p, name: '어두운 화면: ' + p.name })) : [];
-  const looks = at ? [] : [['투명 테마', 'glass', {}], ['모던 테마', 'winui', {}], ['레트로 테마', 'c64', {}], ['크레용 테마', 'crayon', {}], ...TONES.map((tone) => [`추상 테마 ${tone}`, 'material', vars({ tone })])];
+  const looks = at ? [] : [['투명 테마', 'glass', {}], ['모던 테마', 'winui', {}], ['레트로 테마', 'c64', {}], ['크레용 테마', 'crayon', {}], ['맑음 테마', 'aero', {}], ...TONES.map((tone) => [`추상 테마 ${tone}`, 'material', vars({ tone })])];
   const themed = looks.flatMap(([title, theme, own]) => [false, true].flatMap((d) => pairs(load(at, d, theme, own), at).map((p) => ({ ...p, name: `${title}, ${d ? '어두운' : '밝은'} 화면: ${p.name}` }))));
   return [...pairs(load(at), at), ...dark, ...themed].map((p) => {
     // 보통 눈과 세 가지 색약 가운데 가장 나쁜 값

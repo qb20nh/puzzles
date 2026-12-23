@@ -20,9 +20,9 @@ dlg.addEventListener('close', () => {
   dlg.classList.remove('early');
 });
 $('brules').addEventListener('click', async () => {
-  const id = rules.dataset.id;
+  const from = location.hash;
   await readyRules(); // 대개 이미 익혀 두었다. 아직이면 화면을 멈추지 않고 마저 익힌 뒤 연다
-  if (!openDialog() && !$('play').hidden && rules.dataset.id === id) dlg.show();
+  if (!openDialog() && !$('play').hidden && location.hash === from) dlg.show(); // 그사이 다른 판으로 갔으면 열지 않는다
 });
 
 /** @param {Puzzle} p */

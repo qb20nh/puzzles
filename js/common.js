@@ -638,6 +638,48 @@
     return board;
   };
 
+  // 판에서 끝없이 도는 애니메이션을 배터리를 아끼며 돌린다. 모든 판에 저절로 걸리므로 퍼즐은 CSS에 infinite로 적기만 하면 된다.
+  // 조작(마우스 움직임 포함)이나 새로 시작한 애니메이션이 있고 4초 동안은 매끄럽게 두고, 그 뒤에는 멈춰 둔 채 1초에 다섯 번만 넘긴다.
+  // CSS의 steps()로 끊으면 덜 바뀌어 보여도 브라우저는 장면마다 일한다 (재 보니 매끄러울 때와 비슷했다).
+  // 페이지에 하나만 두고 판을 기억하지 않는다: 때마다 지금 도는 것을 찾으므로 바뀐 옛 판을 붙들 일이 없다.
+  // 도는 것이 없으면(판이 사라짐, 목록으로 나감, 동작 줄이기 설정) 조작 듣기와 타이머를 치우고, 다시 생기면 animationstart로 깨어난다
+  PZ.calm = () => {
+    const SMOOTH = 4000, BEAT = 200, ACTS = ['pointermove', 'pointerdown', 'keydown'];
+    let timer = 0, slow = false, active = 0; // timer가 0이면 쉬는 중
+    const loops = () => document.getAnimations().filter((a) => /** @type {KeyframeEffect} */ (a.effect).target instanceof SVGElement && a.effect.getComputedTiming().iterations === Infinity);
+    const wait = (ms) => { timer = setTimeout(tick, ms); };
+    const act = () => {
+      active = performance.now(); // 움직일 때마다 타이머를 새로 걸지 않는다: 때가 되면 tick이 남은 시간을 본다
+      if (!slow) return;
+      slow = false;
+      for (const a of loops()) a.play();
+      clearTimeout(timer);
+      wait(SMOOTH);
+    };
+    const tick = () => {
+      const left = active + SMOOTH - performance.now();
+      if (!slow && left > 0) return wait(left);
+      const all = loops();
+      if (!all.length) {
+        timer = 0;
+        slow = false;
+        for (const t of ACTS) document.removeEventListener(t, act, true);
+        return;
+      }
+      if (!slow) { slow = true; for (const a of all) a.pause(); }
+      else if (!document.hidden) for (const a of all) a.currentTime = Number(a.currentTime) + BEAT;
+      wait(BEAT);
+    };
+    document.addEventListener('animationstart', (e) => {
+      if (!(e.target instanceof SVGElement)) return;
+      act();
+      if (timer) return;
+      for (const t of ACTS) document.addEventListener(t, act, { capture: true, passive: true });
+      wait(SMOOTH);
+    });
+  };
+  if (typeof document !== 'undefined') PZ.calm(); // 일꾼(js/worker.js)에는 화면이 없다
+
   // 규칙에 어긋난 글자(text.err)에 밑줄을 긋는다: 빨간색만으로 알리지 않게.
   // CSS text-decoration은 dominant-baseline: central인 글자에서 브라우저마다 자리가 달라 (Chrome은 글자 위에 그린다) 선을 직접 긋는다
   PZ.errUnderline = (svg) => {

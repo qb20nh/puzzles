@@ -591,8 +591,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .pleak { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); stroke: var(--card); stroke-width: .4; paint-order: stroke; } /* 새는 곳 물방울: 물 찬 관과 같은 물 색, 바탕색 테로 칸 선·판 테두리와 떼어 놓는다 */
 @media (prefers-reduced-motion: no-preference) {
   .pleakset { animation: pleak .2s ease-out .12s backwards; } /* 새로 생긴 새는 곳만: 관이 다 돈 뒤에 나타난다 */
-  /* 네 번만 흐르고 그 자리에 멈춘다: 끝없이 움직이면 가만히 두어도 화면을 계속 새로 그려 배터리를 쓴다 */
-  .pleak { animation: pdrip 1s ease-out var(--dl) 4; } /* 물방울이 제자리에서 나타나 제 방향으로 흘러 나가며 흐려진다 */
+  .pleak { animation: pdrip 1s ease-out var(--dl) infinite; } /* 물방울이 제자리에서 나타나 제 방향으로 흘러 나가며 흐려진다 */
 }
 @keyframes pleak { from { opacity: 0; } }
 @keyframes pdrip { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } } /* 물 나오는 곳: 물 찬 관과 같은 색이라 이어져 보인다 */

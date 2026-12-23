@@ -244,7 +244,12 @@ const INJECT = `(() => {
     where = `${id} 창`;
     await closeDialogs();
     const still = await run('T.saved()');
-    await click('#brules');
+    // 규칙 글을 아직 익히는 중이면 창이 조금 뒤에 열린다 (js/app/rules.js의 readyRules)
+    const openRules = async () => {
+      await click('#brules');
+      for (let i = 0; i < 120 && !(await run("!!document.querySelector('#rulesdlg[open]')")); i++) await wait(25);
+    };
+    await openRules();
     if (!(await run("!!document.querySelector('#rulesdlg[open]')?.contains(document.activeElement)"))) fail('규칙 창을 열었는데 초점이 창 안에 없음');
     for (let i = 0; i < 4; i++) { await key('Tab', i % 2 ? 8 : 0); if (!(await run("document.querySelector('dialog[open]')?.contains(document.activeElement)"))) { fail('Tab을 누르니 초점이 창 밖으로 나감'); break; } }
     await key('ArrowRight'); await key('1');
@@ -252,7 +257,7 @@ const INJECT = `(() => {
     await wait(60);
     if (await run("!!document.querySelector('dialog[open]')")) fail('바깥을 눌러도 창이 닫히지 않음');
     if ((await run('T.saved()')) !== still) fail('창이 열린 동안 판이 바뀜');
-    await click('#brules'); await key('Escape'); await wait(30);
+    await openRules(); await key('Escape'); await wait(30);
     if (await run("!!document.querySelector('dialog[open]')")) fail('Esc로 창이 닫히지 않음');
     // 다 푼 것으로 치고 다음 스테이지로
     await run("T.ctrl.check = () => ({ done: true, errors: 0, empty: 0 }); 0");
@@ -323,7 +328,7 @@ const INJECT = `(() => {
       where = `${id} 앞뒤로(${when})`;
       await run(`location.hash = '${id}/${other}'`);
       if (when !== '만드는 도중') { await wait(30); await calm(); }
-      if (when === '규칙 창이 열렸을 때') await click('#brules');
+      if (when === '규칙 창이 열렸을 때') await openRules();
       if (when === '완료 창이 열렸을 때') await run("document.getElementById('done').show()");
       await run('history.back()');
       await wait(when === '만드는 도중' ? 60 : 40);

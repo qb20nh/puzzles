@@ -228,7 +228,7 @@
       p.cols.forEach((cl, j) => {
         const cls = (t) => 'nclue' + (ev.colOk[j] ? ' ok' : ev.colErr[j].includes(t) ? ' err' : ''), list = nums(cl);
         list.forEach((v, t) => {
-          const wide = String(v).length * DIGIT * F > fit;
+          const wide = !PZ.lens && String(v).length * DIGIT * F > fit;
           PZ.el('text', { x: OX + j * S + S / 2, y: OY - 2 - (list.length - t - 0.5) * F * LINE, class: cls(t), ...(wide && { textLength: fit, lengthAdjust: 'spacingAndGlyphs' }) }, svg, v);
         });
       });

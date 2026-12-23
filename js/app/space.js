@@ -47,8 +47,8 @@ export function placed(id, mode, svg) {
   requestAnimationFrame(() => {
     if (shownId !== id) return;
     writeSize(id, mode, {
-      b: Math.round(board.getBoundingClientRect().height),
-      p: pad.hidden ? 0 : Math.round(pad.getBoundingClientRect().height),
+      b: Math.round(PZ.tallOf(board)),
+      p: pad.hidden ? 0 : Math.round(PZ.tallOf(pad)),
     });
   });
 }

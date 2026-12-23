@@ -1,0 +1,214 @@
+/* 코모도어 64 테마의 배치와 색 (c64.js). 여기의 1px은 화면의 점 하나다: 화면 전체가 384×272점(세로로 긴 화면은 폭 272)이고, 브라운관에 비출 때 커진다.
+   밝은 화면과 어두운 화면이 같다. 색은 그 컴퓨터의 열여섯 색뿐이고, 섞은 색은 c64.js가 가장 가까운 것으로 바꾼다.
+   style.css가 뒤에 오고 창의 크기에 따라 배치가 달라지므로, 모든 규칙을 :root.c64 아래에 적고 배치를 처음부터 다시 정한다 */
+@font-face { font-family: "Simsim Pixel"; src: url(c64.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Simsim Pixel Small"; src: url(c64-small.woff2) format("woff2"); font-display: swap; }
+:is(:root, .themeread).c64 { font-family: "Simsim Pixel", monospace; font-synthesis: none; font-feature-settings: "cv08"; } /* cv08: 빗금 없는 0. 빗금이 있으면 8로 보인다 */
+:root.c64 {
+  color-scheme: dark; scrollbar-width: none; background: #16130f;
+  --paper: #2e2c9b; --ink: #fff; --muted: #fff; --line: #706deb; --accent: #a9ff9f; --good: #a9ff9f; --bad: #ffc9cc; --sel: #553800; --card: #000; --on-ink: #000;
+  --rim: #706deb; --hi: #edf171; --edge: 8px; --bar: 24px;
+  --pal-l: .78; --pal-c: .13;
+  --wall: #b2b2b2; --bin-up: .1; --bin-down: .16; --kwall: #2e2c9b; --kon: #fff; --kin: #000;
+  --mix-soft: 40%; --mix-region: 58%; --mix-shape: 100%; --mix-quiet: 48%; --mix-shade: 48%; --lit-to: #999061; --mix-lit: 100%; --mix-unlit: 0%; --mix-link: 60%; --mix-qgrid: 34%; --mix-kgrid: 48%; --mix-piece: 52%; --mix-tint: 46%; --mix-pipe: 48%; --pipe-dl: -.1; --mix-bed: 0%;
+  --bad-on-grey: #fff; --bad-on-light: #000; --bad-on-mid: #fff; --bad-on-shade: #000; --cline: #b2b2b2;
+  --r-s: 0px; --r-m: 0px; --r: 0px; --r-l: 0px;
+}
+
+/* ---- 화면 ---- */
+:root.c64 .themepage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y pinch-zoom; }
+:root.c64.playing body { display: block; }
+:root.c64 .c64tv { position: absolute; left: 0; top: 0; width: var(--cols); height: var(--rows); overflow: clip; contain: layout paint; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 20px; word-break: keep-all; overflow-wrap: anywhere; }
+:root.c64 .c64tv::after { content: ""; position: absolute; inset: 0; z-index: 40; border: var(--edge) solid var(--rim); pointer-events: none; }
+:root.c64 .c64port { position: absolute; inset: calc(var(--edge) + var(--bar)) var(--edge) var(--edge); overflow: clip; }
+:root.c64.playing .c64port { top: var(--edge); }
+:root.c64 .c64roll { position: relative; display: flow-root; min-height: 100%; }
+:root.c64 .c64track { position: absolute; z-index: 41; top: calc(var(--edge) + var(--bar)); right: 1px; bottom: var(--edge); width: 6px; touch-action: none; }
+:root.c64.playing .c64track { top: var(--edge); }
+:root.c64 .c64thumb { width: 6px; background: var(--ink); }
+:root.c64 .c64tv * { font-size: 16px; font-weight: 400; letter-spacing: 0; line-height: 20px; transition: none; filter: none; text-box: normal; text-underline-offset: 2px; font-feature-settings: "cv08"; }
+:root.c64 :is(a, button, [tabindex]):focus-visible { outline: 2px solid var(--hi); outline-offset: 0; }
+:root.c64 :is(main, #ptitle, #ctitle):focus { outline: none; }
+:root.c64.c64mouse, :root.c64.c64mouse * { cursor: none; } /* 커서는 화면 안에 그린다 (c64.js) */
+:root.c64 .visually-hidden { font-size: 1px; line-height: 1px; }
+
+/* ---- 맨 위 줄 ---- */
+:root.c64 .skip { left: 12px; top: 12px; padding: 4px 8px; z-index: 50; }
+:root.c64 .top { position: absolute; inset: var(--edge) var(--edge) auto; height: var(--bar); padding: 0 6px; display: flex; align-items: center; border: 0; border-bottom: 2px solid var(--rim); }
+:root.c64.playing .top { display: none; }
+:root.c64 .brand { gap: 8px; height: 22px; }
+:root.c64 .brand::after { content: "" / ""; width: 8px; height: 16px; margin-left: -6px; background: currentColor; } /* 커서 */
+:root.c64 .mark { width: 16px; height: 16px; }
+
+/* ---- 단추 ---- 테두리 상자. 올리면 노란 테두리, 누르면 색이 뒤집힌다 */
+:root.c64 :is(.back, .rulesbtn, .stagestep, .stagenow, .btn, .chip, .key, .tkey, .retry, .stageb, .stagetab, .foot button) { min-width: 0; min-height: 24px; height: auto; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; color: var(--ink); background: var(--paper); border: 2px solid var(--rim); border-radius: 0; line-height: 18px; text-decoration: none; opacity: 1; transform: none; white-space: nowrap; }
+@media (hover: hover) { :root.c64 :is(.back, .rulesbtn, .stagestep, .stagenow, .btn, .chip, .key, .tkey, .retry, .stageb, .stagetab, .foot button):not(:disabled):hover { border-color: var(--hi); transform: none; filter: none; } }
+:root.c64 :is(.back, .rulesbtn, .stagestep, .stagenow, .btn, .chip, .key, .tkey, .retry, .stageb, .stagetab, .foot button):not(:disabled):active { background: var(--ink); border-color: var(--ink); color: var(--on-ink); transform: none; }
+:root.c64 :is(.btn, .stagestep, .tkey, .stageb):disabled { color: var(--rim); border-color: transparent; background: none; }
+:root.c64 .btn.primary, :root.c64 :is(.chip.on, .stageb.now, .stagetab[aria-selected="true"], .tkey[aria-pressed="true"]) { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+:root.c64 .back > span, :root.c64 .stagestep > span { font-size: 16px; line-height: 18px; translate: none; }
+:root.c64 .stagenow::after { margin: 0; vertical-align: 0; width: 7px; height: 4px; border: 0; background: currentColor; clip-path: polygon(0 0, 7px 0, 7px 1px, 6px 1px, 6px 2px, 5px 2px, 5px 3px, 4px 3px, 4px 4px, 3px 4px, 3px 3px, 2px 3px, 2px 2px, 1px 2px, 1px 1px, 0 1px); }
+
+/* ---- 목록 ---- */
+:root.c64 .menu { max-width: none; margin: 0; padding: 6px 8px 8px; }
+:root.c64 .lead { margin: 0 0 8px; color: var(--ink); }
+:root.c64 .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+:root.c64 .cards > li::before { content: none; }
+:root.c64 .card { min-height: 60px; height: 100%; padding: 6px 8px 6px 52px; gap: 0; border: 2px solid var(--rim); border-radius: 0; background: var(--card); transform: none; }
+:root.c64 .card:is(:hover, :focus-visible) { border-color: var(--hi); outline: none; transform: none; }
+:root.c64 .card:active { background: var(--rim); }
+:root.c64 .cardicon { left: 8px; top: calc(50% - 16px); width: 32px; height: 32px; }
+:root.c64 .cardtitle { color: var(--hi); }
+:root.c64 .cardsub { color: var(--ink); }
+:root.c64 .cardmarks { top: 4px; right: 6px; gap: 4px; }
+:root.c64 :is(.cardbadge, .cardresume) { padding: 0 4px; border: 0; border-radius: 0; line-height: 18px; color: var(--on-ink); background: var(--good); }
+:root.c64 .cardresume { background: var(--accent); }
+:root.c64 .cardresume::before { width: 4px; height: 7px; margin-right: 4px; border: 0; background: currentColor; vertical-align: 1px; clip-path: polygon(0 0, 1px 0, 1px 1px, 2px 1px, 2px 2px, 3px 2px, 3px 3px, 4px 3px, 4px 4px, 3px 4px, 3px 5px, 2px 5px, 2px 6px, 1px 6px, 1px 7px, 0 7px); }
+:root.c64 .foot { max-width: none; margin: 0; padding: 0 8px 12px; gap: 6px 12px; align-items: center; border: 0; color: var(--ink); }
+:root.c64.playing .foot { display: none; }
+:root.c64 .foot a { padding: 2px 0; color: var(--accent); }
+:root.c64 .foot button { display: inline-flex; }
+/* 만든 분들 */
+:root.c64 .credits .back { margin: 0 0 6px; }
+:root.c64 .pagetitle { margin: 0; color: var(--hi); }
+:root.c64 .creditlist { columns: auto; }
+:root.c64 .creditrow { padding: 4px 0; border-top: 1px solid var(--rim); }
+:root.c64 .creditrow dt { color: var(--accent); }
+:root.c64 .creditrow dd { margin: 0; color: var(--ink); }
+
+/* ---- 퍼즐 ---- 세운 화면: 머리, 판, 숫자판, 단추를 차례로 쌓는다 */
+:root.c64 .play { max-width: none; margin: 0; padding: 4px 4px 8px; display: flex; flex-direction: column; gap: 6px; min-height: calc(var(--rows) - 2 * var(--edge)); }
+:root.c64 .playhead { width: auto; }
+:root.c64 .titlebar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin: 0 0 4px; }
+:root.c64 .titlebar h1 { order: 0; flex: 1 1 auto; margin: 0; color: var(--hi); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+:root.c64 .rulesbtn { order: 0; margin: 0; }
+:root.c64 .status { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; color: var(--ink); }
+:root.c64 .stagenav { gap: 2px; }
+:root.c64 .stagestep { width: 24px; }
+:root.c64 .stagenow { flex: 1; min-width: 88px; }
+:root.c64 .statusinfo { margin: 0; gap: 0; align-items: flex-end; line-height: 18px; }
+:root.c64 :is(#pinfo, .timebtn, .timebtn *) { line-height: 18px; }
+:root.c64 #pinfo { min-height: 18px; white-space: normal; text-align: right; overflow: visible; text-wrap: balance; }
+:root.c64 .timebtn { border-radius: 0; text-decoration: none; }
+:root.c64 .stage { display: flex; flex: 1; justify-content: center; gap: 0; }
+:root.c64 #board { width: 100%; height: auto; display: flex; justify-content: center; align-items: flex-start; }
+:root.c64 #board.blank { display: grid; }
+:root.c64 #board :is(.board, .board.wide, .board.tall) { width: 252px; max-width: 100%; height: auto; margin: 0 auto; }
+:root.c64 #board .board.tall { width: 220px; }
+:root.c64 .playfoot { display: flex; flex-direction: column; gap: 6px; width: auto; padding: 0; }
+:root.c64 .playfoot .actions { order: 2; display: grid; grid-auto-flow: row; grid-template-columns: 3fr 4fr 4fr 3fr; gap: 4px; width: auto; margin: 0; }
+:root.c64 .playfoot .actions .btn { min-height: 32px; padding: 0; }
+:root.c64 .playfoot #pad { order: 1; width: 100%; margin: 0; justify-content: center; }
+:root.c64 .playfoot .msg { order: 3; }
+:root.c64 .msg { min-height: 0; margin: 0; text-align: center; }
+:root.c64 .keypad { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; }
+:root.c64 .key { min-height: 30px; }
+:root.c64 .key.wide { grid-column: span 2; }
+:root.c64 .tray { gap: 4px; width: 100%; }
+:root.c64 .tkey { flex: 1 1 72px; min-height: 28px; }
+:root.c64 .pad[data-for="sumpath"] { gap: 4px; }
+:root.c64 .stargets { gap: 4px; }
+:root.c64 .stargets li { min-width: 40px; padding: 2px 4px; border: 2px solid var(--rim); border-radius: 0; background: var(--card); }
+:root.c64 .stargets li.on { background: var(--good); border-color: var(--good); color: var(--on-ink); }
+:root.c64 :is(.boardph, .lines) { border-radius: 0; }
+:root.c64 .padph { --key: 30px; --between: 4px; }
+
+/* 눕힌 화면: 왼쪽 한 칸에 머리와 단추, 오른쪽에 판 */
+:root.c64.c64wide .play { display: grid; grid-template-columns: 116px 240px; grid-template-rows: auto 1fr; gap: 6px 4px; padding: 6px 0 6px 4px; align-items: start; min-height: 0; }
+:root.c64.c64wide .playhead { grid-column: 1; grid-row: 1; justify-self: stretch; }
+:root.c64.c64wide .playfoot { grid-column: 1; grid-row: 2; justify-self: stretch; }
+:root.c64.c64wide .stage { grid-column: 2; grid-row: 1 / 3; align-self: start; }
+:root.c64.c64wide #board :is(.board, .board.wide, .board.tall) { width: 240px; }
+:root.c64.c64wide #board .board.tall { width: 192px; }
+:root.c64.c64wide .titlebar { flex-wrap: wrap; gap: 4px; }
+:root.c64.c64wide .titlebar h1 { order: 3; flex: 1 0 100%; text-align: left; white-space: normal; word-break: keep-all; }
+:root.c64.c64wide :is(.back, .rulesbtn) { flex: 1; }
+:root.c64.c64wide .status { flex-direction: column; align-items: stretch; gap: 2px; }
+:root.c64.c64wide .stagestep { width: 18px; padding: 0; }
+:root.c64.c64wide .stagenow { min-width: 0; padding: 0 0 0 2px; justify-content: flex-start; }
+:root.c64.c64wide .statusinfo { align-items: flex-start; }
+:root.c64.c64wide #pinfo { text-align: left; }
+:root.c64.c64wide .playfoot { gap: 4px; }
+:root.c64.c64wide .playfoot .actions { order: 1; display: flex; flex-wrap: wrap; gap: 2px; }
+:root.c64.c64wide .playfoot .actions .btn { flex: 1 1 auto; min-height: 24px; }
+:root.c64.c64wide .playfoot #pad { order: 2; }
+:root.c64.c64wide .keypad { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+:root.c64.c64wide .key { min-height: 22px; padding: 0; }
+:root.c64.c64wide .key.wide { grid-column: 1 / -1; }
+:root.c64.c64wide .tkey { flex: 1 1 52px; min-height: 22px; padding: 0 2px; }
+:root.c64.c64wide .msg { text-align: left; }
+:root.c64.c64wide .padph { --key: 22px; --between: 2px; }
+
+/* ---- 창과 알림 ---- 뒤는 한 점 걸러 검게 (8×8 바둑무늬 그림. 그러데이션으로 만들면 처음 그릴 때 그래픽 쪽이 0.7초 멈춘다) */
+:root.c64 .shade { position: absolute; inset: 0; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEUAAAAAAAClZ7nPAAAAAnRSTlMA/1uRIrUAAAANSURBVHjaY1jFEIqMASFEA/0G3QW9AAAAAElFTkSuQmCC) 0 0 / 8px 8px; image-rendering: pixelated; }
+:root.c64 dialog { position: absolute; inset: 0; margin: auto; }
+:root.c64 :is(.sheet, .done), :root.c64 .stagesheet { width: calc(100% - 40px); max-width: 320px; max-height: calc(100% - 32px); padding: 10px 12px 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); outline: 2px solid #000; box-shadow: none; transform: none; opacity: 1; scrollbar-width: none; }
+:root.c64 dialog:not([open]) { display: none; }
+:root.c64 .sheet.early { margin: auto; }
+:root.c64 .sheettitle { min-height: 20px; margin: 0 0 4px; color: var(--hi); }
+:root.c64 .goal { margin: 0 0 8px; }
+:root.c64 .sheet h3 { margin: 8px 0 2px; color: var(--accent); }
+:root.c64 .rlist { padding-left: 16px; }
+:root.c64 .keyhelp { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--rim); }
+:root.c64 .keyhelp b { color: var(--accent); }
+:root.c64 .sheetactions { margin-top: 10px; }
+:root.c64 .rwait { min-height: 80px; }
+:root.c64 dialog .btn { min-height: 28px; padding: 0 10px; }
+:root.c64 .choose { gap: 4px; margin: 0 0 6px; }
+:root.c64 .stagesum { margin: 0 0 4px; color: var(--ink); }
+:root.c64 .stagetabs { gap: 4px; margin: 0 0 6px; padding: 0; scrollbar-width: none; }
+:root.c64 .stagegrid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+:root.c64.c64wide .stagegrid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+:root.c64 .stageb { min-height: 28px; }
+:root.c64 .stageb.cleared:not(.now) { background: var(--card); border-color: var(--good); }
+:root.c64 .tick { display: none; }
+:root.c64 .themes { gap: 4px; }
+:root.c64 .themeopt { padding: 2px 6px; gap: 0 8px; border: 2px solid var(--rim); border-radius: 0; background: var(--card); color: var(--ink); }
+:root.c64 .themeopt:hover { border-color: var(--hi); }
+:root.c64 .themeopt b { color: var(--hi); }
+:root.c64 .themenote { color: var(--ink); }
+:root.c64 .themeopt[aria-pressed="true"] { outline: none; border-color: var(--accent); }
+:root.c64 .themeopt:focus-visible { outline: 2px solid var(--hi); outline-offset: 0; }
+:root.c64 .done { width: fit-content; min-width: 200px; text-align: center; }
+:root.c64 .donebig { color: var(--good); font-size: 32px; line-height: 40px; }
+:root.c64 .donetime { margin: 2px 0 0; color: var(--ink); }
+:root.c64 .done .actions { gap: 6px; margin: 10px 0 0; }
+:root.c64 .toast { position: absolute; z-index: 30; inset: auto 12px 14px; max-width: calc(100% - 24px); padding: 2px 2px 2px 8px; gap: 4px; border: 0; border-radius: 0; background: var(--ink); color: var(--on-ink); }
+:root.c64 .toast.up { display: flex; }
+:root.c64 .toastx { min-width: 24px; min-height: 24px; color: var(--on-ink); border-radius: 0; }
+:root.c64 .toastx:focus-visible { outline-color: var(--paper); }
+/* 불러오는 중: 깜박이는 커서. 1초에 한 번 */
+:root.c64 .loading { padding: 4px 8px; gap: 4px; flex-direction: row-reverse; border: 0; border-radius: 0; background: var(--card); color: var(--ink); }
+:root.c64 .loading::before { width: 8px; height: 16px; margin: 0; background: var(--ink); animation: none; }
+@media (prefers-reduced-motion: no-preference) { :root.c64 .loading.go::before { animation: c64blink 1s step-end infinite; } }
+@keyframes c64blink { 50% { opacity: 0; } }
+
+/* ---- 판 ---- --u: 점 하나가 판의 몇 단위인지 (c64.js). 글자는 언제나 도트 글꼴의 제 크기(16점)라 번지지 않는다 */
+:root.c64 .board { background: none; border-radius: 0; shape-rendering: crispEdges; }
+:root.c64 .board text { font-size: calc(var(--u, .4px) * 16); letter-spacing: 0; }
+:root.c64 .board :is(.nclue, .kclue, .tpclue.small, .sval) { font-family: "Simsim Pixel Small", "Simsim Pixel"; } /* 폭 4, 높이 7인 숫자. 좁은 자리의 단서가 겹치지 않게 */
+:root.c64 .board :is(rect, .frame, .cell) { rx: 0; }
+:root.c64 .corners { display: none; }
+:root.c64 .board:focus-visible { outline: 2px solid var(--hi); outline-offset: 0; }
+:root.c64 .kcur { stroke: var(--hi); filter: none; }
+:root.c64 .frame { stroke: var(--rim); }
+:root.c64 .cell.jig { fill: color-mix(in srgb, var(--c) 42%, var(--card)); }
+:root.c64 .pcell { stroke: #8e5029; } /* 관이 칸 선을 가로지른다: 바닥, 관, 물 모두와 밝기가 다른 색 */
+:root.c64 .pipe { stroke: #999061; }
+:root.c64 .pjoint { fill: #999061; stroke: #999061; }
+:root.c64 .ptile.lit { --c: #bce7e4; }
+:root.c64 .ptile.done { --c: #a9ff9f; }
+:root.c64 .ptile.lit .pipe { stroke: var(--c); }
+:root.c64 .ptile.done .pipe { stroke: var(--c); }
+:root.c64 .ptile.lit .pjoint { fill: var(--c); stroke: var(--c); }
+:root.c64 .ptile.done .pjoint { fill: var(--c); stroke: var(--c); }
+:root.c64 :is(.ptile.lit .pjoint.end, .ptile.done .pjoint.end) { fill: var(--card); }
+:root.c64 .gline { stroke: #b2b2b2; }
+:root.c64 .qx { stroke: var(--ink); stroke-width: .9; }
+:root.c64 .qx.auto { stroke: var(--ink); stroke-width: .4; }
+:root.c64 .num.user { fill: var(--accent); }
+:root.c64 .pearl.white { fill: var(--ink); }
+:root.c64 .pearl.black { fill: var(--card); }
+:root.c64 .pearl.white.err { fill: var(--card); }
+:root.c64 :is(.path, .spath, .mline, .link) { stroke-linejoin: miter; }
+:root.c64 .kpiece .ksel { stroke: var(--on-ink); }

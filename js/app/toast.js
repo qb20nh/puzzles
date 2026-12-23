@@ -3,6 +3,9 @@
 import { $ } from './dom.js';
 
 const box = $('toast');
+/** 화면 전체를 캔버스에 담는 테마(js/theme/c64.js)에서는 맨 위 층이 캔버스 밖이라 popover를 떼고 클래스로 띄운다 */
+const up = () => (box.popover ? box.matches(':popover-open') : box.classList.contains('up'));
+const open = (on) => { if (!box.popover) box.classList.toggle('up', on); else if (on) box.showPopover(); else box.hidePopover(); };
 let hideTimer = 0;
 
 /** 퍼즐 화면이면 단추 줄 바로 위 높이를 넘겨 둔다 (세로 화면에서 알림이 단추를 가리지 않게) */
@@ -13,13 +16,13 @@ function lift(least = 24) {
   above = Math.max(least, innerHeight - bar.getBoundingClientRect().top + 8);
   box.style.setProperty('--toast-above', `${above}px`);
 }
-document.addEventListener('pz-look', () => { if (box.matches(':popover-open')) lift(above); }); // 테마가 켜지거나 꺼지면 단추 줄의 높이도 달라진다. 떠 있는 알림은 단추를 가리게 될 때만 올린다
+document.addEventListener('pz-look', () => { if (up()) lift(above); }); // 테마가 켜지거나 꺼지면 단추 줄의 높이도 달라진다. 떠 있는 알림은 단추를 가리게 될 때만 올린다
 
 export function toast(text) {
   if (/** @type {HTMLDialogElement} */ ($('done')).open) return; // 완료 창이 열려 있으면 띄우지 않는다
   $('toasttext').textContent = text;
   lift();
-  if (!box.matches(':popover-open')) box.showPopover();
+  if (!up()) open(true);
   if (document.ariaNotify) document.ariaNotify(text);
   else { const a = $('announce'); a.textContent = ''; requestAnimationFrame(() => (a.textContent = text)); }
   hideLater();
@@ -27,15 +30,16 @@ export function toast(text) {
 /** 바로 닫는다 (다른 화면으로 옮길 때: 앞 화면의 알림이 따라오지 않게) */
 export function hideToast() {
   clearTimeout(hideTimer);
-  if (box.matches(':popover-open')) box.hidePopover();
+  if (up()) open(false);
 }
 function hideLater() {
   clearTimeout(hideTimer);
   hideTimer = setTimeout(() => {
     if (box.matches(':hover, :focus-within')) return hideLater();
-    if (box.matches(':popover-open')) box.hidePopover();
+    if (up()) open(false);
   }, 4000);
 }
+box.querySelector('.toastx')?.addEventListener('click', hideToast);
 box.addEventListener('pointerenter', () => clearTimeout(hideTimer));
 box.addEventListener('pointerleave', hideLater);
 box.addEventListener('focusin', () => clearTimeout(hideTimer));

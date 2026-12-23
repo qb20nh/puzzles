@@ -99,9 +99,9 @@ const shared = (SCENE) => ({
 const MOVING = ['klotski', 'tilt', 'pipes'];
 
 /** 다음 장면까지 쉰다: 그 사이에 화면이 그려지고 누른 것도 받는다. 탭이 가려져 장면이 오지 않으면 기다리지 않는다 */
-const breath = () => new Promise((r) => { const go = () => setTimeout(r); requestAnimationFrame(go); setTimeout(go, 80); });
+export const breath = () => new Promise((r) => { const go = () => setTimeout(r); requestAnimationFrame(go); setTimeout(go, 80); });
 /** 지금 화면의 글을 새 글꼴로 보이지 않게 한 조각씩 배치해 본다. 처음 쓰는 글자는 배치가 느려서, 한꺼번에 바꾸면 0.2초쯤 멈춘다 @param {string} name */
-const rehearse = async (name) => {
+export const rehearse = async (name) => {
   const host = document.createElement('div'); host.className = 'themeread ' + name; host.inert = true; host.setAttribute('aria-hidden', 'true');
   document.body.append(host); host.textContent = '가'; void host.offsetHeight; await document.fonts.ready; // 여기서 글꼴을 받기 시작한다
   let from = performance.now();
@@ -116,6 +116,32 @@ const rehearse = async (name) => {
   host.remove();
 };
 
+/** 셰이더를 번역한다. 다 됐는지는 기다리지 않고 묻는다: 바로 결과를 물으면 번역이 끝날 때까지 화면이 멈춘다 @param {any} gl @param {string} vertex @param {Record<string, string>} frags @returns {Promise<Record<string, { p: any, at: any }>>} */
+export const compile = async (gl, vertex, frags) => {
+  const aside = gl.getExtension('KHR_parallel_shader_compile');
+  const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); return s; };
+  const vert = shader(gl.VERTEX_SHADER, vertex), prog = /** @type {Record<string, { p: any, at: any }>} */ ({});
+  for (const [name, text] of Object.entries(frags).sort((a, b) => b[1].length - a[1].length)) { // 긴 것부터: 번역하는 줄은 몇 개뿐이라 오래 걸리는 것이 뒤에 서면 그만큼 늦어진다
+    const p = gl.createProgram(), at = {};
+    gl.attachShader(p, vert); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, text)); gl.linkProgram(p);
+    prog[name] = { p, at };
+  }
+  for (let i = 0; aside && i < 400 && Object.values(prog).some(({ p }) => !gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR)); i++) await new Promise((r) => setTimeout(r, 16));
+  for (const [name, { p, at }] of Object.entries(prog)) { // 다 맡긴 뒤에 묻는다: 하나씩 물으면 번역을 차례로 기다리게 된다
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p) + gl.getShaderInfoLog(gl.getAttachedShaders(p)[1]));
+    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(p, i); at[u.name.replace('[0]', '')] = [gl.getUniformLocation(p, u.name), u.type]; }
+  }
+  return prog;
+};
+/** 화면의 요소를 담아 그릴 캔버스 @returns {{ canvas: any, gl: any }} */
+export const paper = () => {
+  const canvas = /** @type {any} */ (document.createElement('canvas'));
+  canvas.setAttribute('content', 'drawable'); canvas.className = 'themepage';
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
+  if (!gl) throw new Error('WebGL2 없음');
+  return { canvas, gl };
+};
+
 let noise = /** @type {Uint8Array | null} */ (null);
 /** 테마의 셰이더 전부 (공통 + 테마 것) */
 const fragsOf = (skin) => { const SCENE = sceneOf(skin.field); return { ...shared(SCENE), ...skin.frag(SCENE) }; };
@@ -126,18 +152,7 @@ export async function ready(skin) {
     const r = await fetch(new URL('noise.bin', import.meta.url)); if (!r.ok) throw new Error('noise.bin');
     noise = new Uint8Array(await r.arrayBuffer());
   }
-  const canvas = /** @type {any} */ (document.createElement('canvas'));
-  canvas.setAttribute('content', 'drawable'); canvas.className = 'themepage';
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
-  if (!gl) throw new Error('WebGL2 없음');
-  const aside = gl.getExtension('KHR_parallel_shader_compile'), rest = (ms) => new Promise((r) => setTimeout(r, ms));
-  const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); return s; };
-  const vert = shader(gl.VERTEX_SHADER, VERT), prog = {};
-  for (const [name, text] of Object.entries(fragsOf(skin)).sort((a, b) => b[1].length - a[1].length)) { // 긴 것부터: 번역하는 줄은 몇 개뿐이라 오래 걸리는 것이 뒤에 서면 그만큼 늦어진다
-    const p = gl.createProgram(), at = {};
-    gl.attachShader(p, vert); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, text)); gl.linkProgram(p);
-    prog[name] = { p, at };
-  }
+  const { canvas, gl } = paper(), linking = compile(gl, VERT, fragsOf(skin)); linking.catch(() => {}); // 잘못되면 아래의 await가 알린다
   // 그래픽 쪽의 대답을 기다려야 하는 것은 번역하는 동안 여기서 마친다: 켜는 동안에는 그래픽 쪽이 바빠 0.1초씩 멈춘다
   const deepColor = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); // 색을 16비트로 섞을 수 있는지
   const fit = devicePixelRatio || 1; canvas.width = Math.round(innerWidth * fit); canvas.height = Math.round(innerHeight * fit); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
@@ -152,18 +167,13 @@ export async function ready(skin) {
   const c = document.createElement('canvas'); c.width = 1; c.height = 256; const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true })), d = x.createImageData(1, 256);
   for (let i = 0; i < 256; i++) d.data[i * 4 + 3] = 255 * (1 - smooth(243, 255, i));
   x.putImageData(d, 0, 0); const veil0 = 'url("' + c.toDataURL() + '")';
-  // 다 됐는지는 기다리지 않고 묻는다: 바로 결과를 물으면 번역이 끝날 때까지 화면이 멈춘다
-  for (let i = 0; aside && i < 400 && Object.values(prog).some(({ p }) => !gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR)); i++) await rest(16);
-  for (const [name, { p, at }] of Object.entries(prog)) { // 다 맡긴 뒤에 묻는다: 하나씩 물으면 번역을 차례로 기다리게 된다
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p) + gl.getShaderInfoLog(gl.getAttachedShaders(p)[1]));
-    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(p, i); at[u.name.replace('[0]', '')] = [gl.getUniformLocation(p, u.name), u.type]; }
-  }
+  const prog = await linking;
   await read;
   return { canvas, glass, show, lid, cover, gl, prog, deepColor, dot, veil0 };
 }
 
 /** 용수철: 놓으면 살짝 지나쳤다가 돌아온다 */
-const spring = (x = 0, to = 0, near = .002) => ({ x, to, v: 0, step(dt, stiff, damp) {
+export const spring = (x = 0, to = 0, near = .002) => ({ x, to, v: 0, step(dt, stiff, damp) {
   for (let left = dt / 1000; left > 0; left -= .004) { const h = Math.min(.004, left); this.v += (stiff * (this.to - this.x) - damp * this.v) * h; this.x += this.v * h; }
   if (Math.abs(this.v) < near * 8 && Math.abs(this.to - this.x) < near) { this.x = this.to; this.v = 0; return false; }
   return true;
@@ -513,7 +523,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
         if (skin.pop && !p.hang) { const s = q.box[2] / w; css(el, 'transformOrigin', '50% 50%'); css(el, 'transform', 'scale(' + s + ')'); veiled(el, -1); p.put = { x: x + w / 2, y: y + h / 2, dx: 0, dy: 0, s }; continue; }
         const dx = p.src || p.hang ? 0 : q.box[0] + q.box[2] / 2 - x - w / 2, dy = p.src || p.hang ? 0 : q.box[1] - y, end = p.rise ? h : p.hang ? q.box[3] : q.box[1] + q.box[3] - y - dy - Math.max(0, 1 - p.morph.x) * h * .3;
         css(el, 'transform', dx || dy ? 'translate(' + dx + 'px,' + dy + 'px)' : '');
-        veiled(el, end < h && reveal(p) > 0 ? Math.max(0, end) : -1);
+        veiled(el, end < h && (!p.src || reveal(p) > 0) ? Math.max(0, end) : -1); // 글이 아직 다 숨어 있으면(단추에서 자라는 처음) 가릴 것도 없다
         p.put = { x, y, dx, dy, s: 1 };
       } else if (!p.deep && !p.thumb) {
         const q = shape(p), still = q.s === 1 && !q.dx && !q.dy;

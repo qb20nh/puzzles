@@ -1,6 +1,6 @@
 // 마구 눌러 보기: 진짜 브라우저에서 아무렇게나 조작하며 오류·멈칫함·메모리 누수를 찾는다
 //   bun tests/monkey.js [퍼즐,…|all] [동작 수] [씨앗]     예: bun tests/monkey.js pipes 300 7
-//   THEME=<이름>(glass, material, winui)을 주면 그 테마(js/theme/)를 켠 채 돌린다. 다른 테마로 바꾸기, 끄기, 색 고르기도 섞는다
+//   THEME=<이름>(glass, material, winui, c64)을 주면 그 테마(js/theme/)를 켠 채 돌린다. 다른 테마로 바꾸기, 끄기, 색 고르기도 섞는다
 //   LAG=1을 주면 느린 휴대폰(Lighthouse의 저사양 기준보다 두 배 느린 기기)만큼 늦춰 멈칫함도 잰다. PC를 가만히 두고 잴 것
 // 아무렇게나 고르는 차례는 씨앗으로 정하므로, 실패하면 같은 씨앗으로 다시 해 볼 수 있다. 보는 것:
 //   마구 누르기  누르기·끌기·키·단추·난이도·앞뒤로 가기·화면 돌리기 사이 어디서도 오류가 없고 화면이 온전한지
@@ -255,7 +255,7 @@ const INJECT = `(() => {
     }
     const kept = await run('T.saved()');
     await check();
-    await load(`#${id}/${mode}`);
+    await load(await run('location.hash')); // 번호까지 적는다: 마구 누르다 우연히 풀었으면 번호 없는 주소는 다음 스테이지를 연다
     await calm();
     const resumed = await run('T.saved()');
     if (resumed !== kept) fail(`새로 읽으니 풀던 상태와 다름\n    전 ${kept}\n    뒤 ${resumed}`);
@@ -285,10 +285,11 @@ const INJECT = `(() => {
     for (let i = 0; i < 30 && !(await run("!!document.querySelector('#done[open]')")); i++) await choose(PLAY.slice(0, 8))[2]();
     if (await run("!!document.querySelector('#done[open]')")) {
       if (!(await run("document.getElementById('done').contains(document.activeElement)"))) fail('완료 창을 열었는데 초점이 창 안에 없음');
+      const to = (await run('location.hash')).replace(/\d+$/, (n) => String(+n + 1));
       await run("document.getElementById('donenext').click()");
-      for (let i = 0; i < 40 && !(await run("location.hash.endsWith('/2')")); i++) await wait(25);
+      for (let i = 0; i < 40 && (await run('location.hash')) !== to; i++) await wait(25);
       await calm('다음 스테이지');
-      if (!(await run("location.hash.endsWith('/2')"))) fail('다음 스테이지로 가지 않음: ' + (await run('location.hash')));
+      if ((await run('location.hash')) !== to) fail('다음 스테이지로 가지 않음: ' + (await run('location.hash')));
     }
     await check();
 

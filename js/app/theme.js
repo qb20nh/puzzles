@@ -9,14 +9,15 @@ const THEMES = {
   glass: { title: '유리', note: '뒤가 비치고 휘어 보이는 단추', kb: 91 },
   material: { title: '머티리얼', note: '고른 색으로 물드는 둥근 모양', kb: 95 },
   winui: { title: 'WinUI', note: '반듯한 네모와 은은한 색', font: 81, kb: 10 },
+  c64: { title: '코모도어 64', note: '파란 화면과 브라운관의 줄무늬', kb: 26 },
 };
-const SHARED = 44; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
+const SHARED = 46; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
 /** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */
 const TONES = { 파랑: 258, 청록: 200, 초록: 150, 노랑: 95, 주황: 55, 빨강: 25, 분홍: 350, 보라: 300, '퍼즐마다 다르게': -1 };
 
 const button = $('btheme'), sheet = /** @type {HTMLDialogElement} */ ($('themedlg')), list = $('themes');
 const forced = matchMedia('(forced-colors: active)'), solid = matchMedia('(prefers-reduced-transparency: reduce)');
-/** @type {{ name: string, off(): void, set(options: any): void } | null} 켜져 있는 테마 */
+/** 켜져 있는 테마. open: 덮은 막이 걷히기 시작할 때, close: 끄기 전에 하는 연출 (브라운관을 켜고 끄는 c64) @type {{ name: string, off(): void, set(options: any): void, open?: () => Promise<any>, close?: () => Promise<any> } | null} */
 let live = null;
 let busy = '';
 const windows = /** @type {any} */ (navigator).userAgentData?.platform === 'Windows';
@@ -87,10 +88,10 @@ const load = async (name) => {
     startViewTransition은 바뀌는 동안 누른 것을 버리므로 쓰지 않는다 @param {() => void | Promise<void>} change */
 const blend = async (change) => {
   const slow = document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
-  const cover = make('div', ''); cover.style.cssText = 'position:fixed;inset:0;z-index:99;background:var(--paper)';
+  const cover = make('div', ''); cover.style.cssText = 'position:fixed;inset:0;z-index:99'; cover.style.background = getComputedStyle(document.documentElement).backgroundColor; // 덮은 다음에 색이 튀지 않게 지금 색으로 굳힌다
   document.body.append(cover);
   await cover.animate({ opacity: [0, 1] }, { duration: 110 * slow, easing: 'ease-in', fill: 'forwards' }).finished;
-  try { await change(); } finally { cover.style.pointerEvents = 'none'; cover.animate({ opacity: [1, 0] }, { duration: 260 * slow, easing: 'ease-out', fill: 'forwards' }).finished.then(() => cover.remove()); }
+  try { await change(); } finally { live?.open?.(); cover.style.pointerEvents = 'none'; cover.animate({ opacity: [1, 0] }, { duration: 260 * slow, easing: 'ease-out', fill: 'forwards' }).finished.then(() => cover.remove()); }
 };
 /** 누르고 있던 것(끌기 등)을 뗄 때까지 기다린다: 손 밑에서 화면이 바뀌지 않게 */
 const letGo = async () => { while (document.querySelector(':active')) await new Promise((r) => setTimeout(r, 50)); };
@@ -126,6 +127,7 @@ async function turnOn(name, boot = false) {
     const m = await load(name), made = await m.ready();
     await letGo();
     if (forced.matches) throw new Error('forced-colors');
+    await live?.close?.();
     await blend(async () => {
       turnOff();
       live = { name, ...await m.start({ made, options: options(), keep: boot ? undefined : hold(), from: button, lost: () => { turnOff(); toast('그래픽 연결이 끊겨 테마를 껐습니다.'); } }) };
@@ -140,11 +142,12 @@ async function turnOn(name, boot = false) {
   busy = '';
   show();
 }
-const choose = (name) => {
+const choose = async (name) => {
   if (name) return turnOn(name);
   if (!live || busy) return undefined;
-  setTheme('off');
-  return blend(turnOff);
+  busy = 'off'; setTheme('off');
+  try { await live.close?.(); await blend(turnOff); } finally { busy = ''; show(); }
+  return undefined;
 };
 
 /** 테마가 켜져 있거나 켜는 중인지 */

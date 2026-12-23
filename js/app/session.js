@@ -279,8 +279,8 @@ export async function show(p, q, mode) {
   // 짧아지면 브라우저가 스크롤을 끌어올리고 되돌리지 않는다. 새 판이 자리 잡은 다음 장면에 놓는다
   const board = $('board'), pad = $('pad');
   const stage = /** @type {HTMLElement} */ (board.parentNode);
-  stage.style.minHeight = stage.getBoundingClientRect().height + 'px';
-  const height = board.getBoundingClientRect().height;
+  stage.style.minHeight = PZ.tallOf(stage) + 'px';
+  const height = PZ.tallOf(board);
   requestAnimationFrame(() => requestAnimationFrame(() => { stage.style.minHeight = ''; }));
   // 빈 판(js/boot.js)이 있으면 새 판을 그 뒤에서 만들어 조각조각 놓은 뒤 바꿔 끼운다 (한 번에 하면 느린 휴대폰이 0.2~0.5초 멈춘다)
   const blank = board.querySelector('.boardph');

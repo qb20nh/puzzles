@@ -5,6 +5,9 @@ Copyright 2015 The Google Sans Flex Authors (https://github.com/googlefonts/goog
 
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' (material.woff2)
 
+Copyright (c) 2017-2021, Eunbin Jeong (Dalgona.) <project-neodgm@dalgona.dev>
+with Reserved Font Name "Neo둥근모", "Neo둥근모 Code", "NeoDunggeunmo", and "NeoDunggeunmo Code". (c64.woff2)
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://scripts.sil.org/OFL

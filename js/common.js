@@ -372,6 +372,13 @@
   // 칸 경계가 화소 경계에 오게 viewBox를 조금 민 뒤, 그릴 때마다 곧은 선·네모의 굵기를 화소 정수 개로,
   // 위치를 화소 격자에 맞춘다 (굵기가 홀수 화소면 화소 가운데, 짝수면 경계). 퍼즐 그리기 코드는 그대로 둔다.
   // 둥근 것·비스듬한 선·돌린 묶음 안의 것은 손대지 않는다 (어차피 부드럽게 그려지는 모양)
+  /** 판을 화면과 다른 배율로 비추는 테마(js/theme/c64.js)가 켜져 있으면 그 테마가 둔다. box: 그 화면의 화소로 잰 자리(굴린 것과 상관없이), fit: 판의 배율이 정해질 때마다 부른다. half: 글자의 가운데를 화소 경계에서 얼마나 비켜야 글자가 화소에 맞는지
+   * @type {{ box(el: Element): { left: number, top: number, width: number }, fit(svg: SVGElement, scale: number): void, half(text: Element): [number, number] } | null} */
+  PZ.lens = null;
+  /** 배치한 그대로의 높이(px) @param {HTMLElement} el */
+  PZ.tallOf = (el) => (PZ.lens ? el.offsetHeight : el.getBoundingClientRect().height);
+  const sharpness = () => (PZ.lens ? 1 : window.devicePixelRatio || 1);
+
   PZ.crisp = (svg, { W, H, step, left, top }) => {
     const orig = new WeakMap(), widths = new Map();
     let s = 0, baseX = 0, baseY = 0, vx = 0, vy = 0, VW = W, VH = H; // s: 단위당 기기 화소, base: 단위 0의 기기 화소 위치
@@ -418,8 +425,17 @@
       const Q = dw % 2 ? Math.round(P - 0.5) + 0.5 : Math.round(P);
       return +((Q - base) / s - t).toFixed(4);
     };
+    const snapText = (el) => { // 도트 글꼴은 글자도 화소에 맞춘다. 다른 테마의 글꼴은 원래 자리 그대로
+      let o = orig.get(el);
+      if (!PZ.lens && !o) return;
+      if (!o) orig.set(el, (o = { x: el.getAttribute('x'), y: el.getAttribute('y') }));
+      const t = PZ.lens && s && shift(el), [hx, hy] = t ? PZ.lens.half(el) : [0, 0], at = (v, by, base, h) => +((Math.round(base + (+v + by) * s - h) + h - base) / s - by).toFixed(4);
+      if (o.x !== null) put(el, 'x', t ? at(o.x, t[0], baseX, hx) : o.x);
+      if (o.y !== null) put(el, 'y', t ? at(o.y, t[1], baseY, hy) : o.y);
+    };
     const snapEl = (el) => {
       const tag = el.tagName;
+      if (tag === 'text') { if (el.isConnected) snapText(el); return; }
       // 같은 차례에 다시 그려 이미 빠진 것은 건너뛴다 (빠진 것은 계산된 스타일이 비어 굵기를 잘못 기억하게 된다)
       if ((tag !== 'rect' && tag !== 'line' && tag !== 'path' && tag !== 'polyline') || !el.isConnected) return;
       let o = orig.get(el);
@@ -496,7 +512,7 @@
       el.style.strokeDasharray = `0 ${+(L / Math.max(3, Math.round(L / d[1]))).toFixed(4)}`;
     };
     // 바뀐 것(과 그 안의 것)을 한 번에 맞춘다. 굵기를 먼저 다 읽고 나서 고친다: 번갈아 하면 그때마다 브라우저가 스타일을 다시 계산한다
-    const SHAPES = 'rect,line,path,polyline';
+    const SHAPES = 'rect,line,path,polyline,text';
     const snapAll = (nodes) => {
       const shapes = new Set(), dotted = new Set();
       for (const n of nodes) {
@@ -519,8 +535,8 @@
     // 자리가 두 화소의 한가운데쯤이면 잴 때마다 반올림이 달라져 판이 1화소씩 떨린다: 거의 같은 자리면 앞서 고른 화소를 지킨다
     const settle = (v, was) => (Math.abs(v - was) < 0.6 ? was : Math.round(v));
     const align = () => {
-      const dpr = window.devicePixelRatio || 1, r = svg.getBoundingClientRect();
-      const ox0 = (r.left + window.scrollX - nudgeX) * dpr, oy0 = (r.top + window.scrollY - nudgeY) * dpr;
+      const dpr = sharpness(), r = PZ.lens ? PZ.lens.box(svg) : svg.getBoundingClientRect(), [rolledX, rolledY] = PZ.lens ? [0, 0] : [window.scrollX, window.scrollY];
+      const ox0 = (r.left + rolledX - nudgeX) * dpr, oy0 = (r.top + rolledY - nudgeY) * dpr;
       const ox = atX = settle(ox0, atX), oy = atY = settle(oy0, atY);
       const nx = (ox - ox0) / dpr, ny = (oy - oy0) / dpr;
       if (Math.abs(nx - nudgeX) > 1e-3 || Math.abs(ny - nudgeY) > 1e-3) {
@@ -540,19 +556,21 @@
     let lastAvail = -1, lastDpr = 0, lastRoom = '';
     const fit = () => {
       if (!svg.isConnected) return stop();
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = sharpness();
       // 판이 놓일 자리와 창 크기, 받은 CSS가 그대로면 판 크기도 그대로다: 자리만 다시 맞춘다
-      const room = [svg.parentNode.clientWidth, window.innerWidth, window.innerHeight, dpr, document.styleSheets.length].join();
+      const room = [svg.parentNode.clientWidth, window.innerWidth, window.innerHeight, dpr, !!PZ.lens, document.styleSheets.length].join();
       if (s && room === lastRoom) { if (align()) snapAll([svg]); return; }
       const keepW = svg.style.width, keepH = svg.style.height;
       svg.style.width = svg.style.height = '';
-      const avail = svg.getBoundingClientRect().width;
+      const avail = (PZ.lens ? PZ.lens.box(svg) : svg.getBoundingClientRect()).width;
       if (!(avail > 0)) { svg.style.width = keepW; svg.style.height = keepH; return; }
       lastRoom = room;
       if (avail === lastAvail && dpr === lastDpr) { svg.style.width = keepW; svg.style.height = keepH; if (align()) snapAll([svg]); return; }
       lastAvail = avail; lastDpr = dpr;
-      const n = Math.max(1, Math.floor((avail * dpr * step) / W + 1e-6)); // 칸(간격 포함) 하나의 기기 화소 수
+      let n = Math.max(1, Math.floor((avail * dpr * step) / W + 1e-6)); // 칸(간격 포함) 하나의 기기 화소 수
+      if (PZ.lens) n -= n & 1; // 도트 글자는 폭이 짝수다: 칸도 짝수여야 글자가 화소에 맞는다
       s = n / step;
+      PZ.lens?.fit(svg, s);
       const dW = Math.ceil(W * s - 1e-6), dH = Math.ceil(H * s - 1e-6); // 판 크기도 기기 화소 정수로
       VW = +(dW / s).toFixed(4); VH = +(dH / s).toFixed(4);
       svg.style.width = dW / dpr + 'px';

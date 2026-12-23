@@ -32,6 +32,17 @@ const INJECT = `(() => {
   addEventListener('unhandledrejection', (e) => T.errors.push('받지 않은 거절: ' + (e.reason && e.reason.stack || e.reason)));
   document.addEventListener('securitypolicyviolation', (e) => T.errors.push('보안 정책 위반: ' + e.violatedDirective + ' ' + e.blockedURI));
   new PerformanceObserver((l) => { for (const e of l.getEntries()) T.tasks.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
+  // 테마가 셰이더에 숫자가 아닌 값(NaN, 무한대)을 넘기면 오류 없이 검게만 그려진다
+  if (${!!THEME}) for (const k of ['uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv']) {
+    const P = WebGL2RenderingContext.prototype, f = P[k]; let told = false;
+    P[k] = function (at, v) { if (!told && ![...v].every(Number.isFinite)) { told = true; T.errors.push('셰이더에 숫자가 아닌 값: ' + k + ' ' + [...v]); } return f.call(this, at, v); };
+  }
+  // 테마가 켜지는 동안에도 마우스는 움직인다 (켜기는 여러 장면에 걸친다). 켜진 뒤 0.5초까지
+  T.stir = (most) => { let n = 0, after = 25; const t = setInterval(() => {
+    if (n++ > most || (document.documentElement?.classList.contains('themed') && n > 25 && !after--)) { clearInterval(t); return; }
+    (document.body || document).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: innerWidth * (n % 7) / 6, clientY: innerHeight * (n % 11) / 10 }));
+  }, 20); };
+  if (${!!THEME}) T.stir(400);
   let pz;
   Object.defineProperty(window, 'PZ', { configurable: true, get: () => pz, set(v) {
     pz = v;
@@ -157,7 +168,7 @@ const INJECT = `(() => {
     ['시간 숨기기', 1, () => click('#btime')],
     ['빨리 갈아타기', 2, () => run(`for (const m of ['easy', 'hard', 'normal']) location.hash = '${''}' + (location.hash.slice(1).split('/')[0] || 'queens') + '/' + m`)],
   ];
-  if (THEME) ROAM.push(['테마 켜고 끄기', 3, () => run(`{ document.getElementById('btheme')?.click(); const all = [...document.querySelectorAll('.themeopt, .tone')].filter((b) => b.offsetWidth); all[${Math.floor(rnd() * 1e6)} % all.length]?.click(); if (${rnd() < .8}) document.getElementById('themedlg')?.close(); }`)]);
+  if (THEME) ROAM.push(['테마 켜고 끄기', 3, () => run(`{ document.getElementById('btheme')?.click(); const all = [...document.querySelectorAll('.themeopt, .tone')].filter((b) => b.offsetWidth); all[${Math.floor(rnd() * 1e6)} % all.length]?.click(); if (${rnd() < .8}) document.getElementById('themedlg')?.close(); T.stir(150); }`)]);
   const choose = (list) => { let k = rnd() * list.reduce((s, a) => s + a[1], 0); return list.find((a) => (k -= a[1]) < 0) || list[0]; };
   const closeDialogs = async () => { for (let i = 0; i < 3 && (await run("!!document.querySelector('dialog[open]')")); i++) { await key('Escape'); await wait(30); } };
 

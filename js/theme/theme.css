@@ -1,0 +1,83 @@
+/* 테마가 함께 쓰는 화면 짜임 (js/theme/theme.js). 색·모양은 테마 파일(glass.css 따위)이 맡는다.
+   style.css가 뒤에 오므로 모든 규칙을 .themed 아래에 적어 이긴다. 테마 파일은 이 뒤에 온다 */
+@font-face { font-family: "Simsim Sans"; src: url(theme.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+
+/* ---- 화면 짜임 ---- 내용은 캔버스 안에, 막대와 단추는 그 위에 고정 */
+.themed .themepage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; touch-action: pan-y pinch-zoom; }
+.themed .themeworld { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; padding-top: var(--theme-top, 72px); }
+.themed.playing body { display: block; }
+.themed .themeworld > main { flex: 1; width: 100%; display: flex; flex-direction: column; }
+.themed .themeworld > .foot { width: 100%; margin-top: 0; }
+.themed .themeworld > main > * { width: 100%; }
+/* 떠 있는 것은 없애지 않고 숨긴다: 나가는 것과 들어오는 것이 함께 녹아들며 바뀐다. --off는 theme.js가 읽는다 */
+:root.themed :is(.top, .playhead, .themefoot, .creditbar) { position: fixed; z-index: 5; display: block; transition: opacity .22s .07s; } /* 나가는 글자가 먼저 비켜 겹쳐 보이지 않게 */
+.themed:not(.playing) :is(.playhead, .themefoot), .themed:not(.crediting) .creditbar { --off: 1; opacity: 0; visibility: hidden; transition: opacity .1s, visibility 0s .1s; }
+:root.themed { scrollbar-width: none; }
+.themed dialog, .themed .stagetabs { scrollbar-width: thin; } /* 굴림 막대가 자리를 차지하지 않게. 대신 .themebar가 굴릴 때만 뜬다 */
+.themed .themebar { position: fixed; z-index: 15; top: 0; right: 3px; width: 7px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 42%, transparent); opacity: 0; pointer-events: none; touch-action: none; transition: opacity .35s, width .2s; }
+.themed .themebar::before { content: ""; position: absolute; inset: 0 -3px 0 -8px; }
+.themed .themebar.show { opacity: 1; pointer-events: auto; transition: opacity .1s, width .2s; }
+.themed .themebar:is(:hover, :active) { width: 10px; }
+.themed :is(.playhead, .themefoot, .creditbar) :is(.back, .rulesbtn, .stagestep, .stagenow, .btn) { border-color: transparent; background: none; box-shadow: none; }
+.themed .creditbar { left: 12px; top: 10px; }
+.themed .creditbar .back { margin: 0; }
+.themed .playhead .titlebar { margin: 0 0 8px; }
+.themed .playhead .status { margin: 0; }
+
+/* ---- 창과 알림 ---- 바탕과 움직임은 theme.js가 맡는다 */
+.themed .shade { background: none; }
+.themed .sheet[open], .themed .sheet, .themed .done, .themed .done[open] { transition: display .5s allow-discrete; } /* 닫힌 뒤에도 단추로 되돌아갈 때까지 남아 있는다. 움직임은 theme.js가 맡는다 */
+.themed dialog:not([open]) { pointer-events: none; }
+.themed :is(.sheet, .sheet *) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 38%, transparent) transparent; }
+
+/* 켤 때 잠깐 두는 준비 (theme.js) */
+.themed .themedrill { position: fixed; z-index: 6; left: 4px; top: 4px; width: 60px; height: 40px; opacity: .012; filter: brightness(.9); pointer-events: none; will-change: transform; }
+.themed .themedrill p { margin: 0; background: var(--accent); will-change: transform, opacity; opacity: .5; clip-path: path(evenodd, "M-9 -9h99v99h-99zM9 3h9a5 5 0 0 1 5 5v9a5 5 0 0 1 -5 5h-9a5 5 0 0 1 -5 -5v-9a5 5 0 0 1 5 -5z"); }
+.themed .themedrill::after { content: "나"; position: absolute; inset: 0; clip-path: inset(0 9px 9px 0 round 9px); will-change: transform, opacity; opacity: .5; }
+.themed .themepit { position: fixed; z-index: 6; left: 70px; top: 4px; width: 60px; height: 30px; overflow: auto; border-radius: 9px; opacity: .012; pointer-events: none; will-change: transform; } /* 창처럼 둥글게 잘리며 굴러가는 것: 다른 묶음 안에 넣으면 창과 다른 길로 그려져 미리 데워지지 않는다 */
+.themed .themepit b { display: block; height: 60px; width: 30px; border-radius: 9px; background: var(--accent); will-change: transform; }
+/* 창 뒤로 어두워지는 막대와 자라는 창의 마스크. 투명도를 주면 또 다른 길이 되므로 색을 거의 안 보이게 옅게 한다 */
+.themed .themeshade { position: fixed; z-index: 6; left: 140px; top: 4px; width: 60px; height: 30px; filter: brightness(.9); color: color-mix(in srgb, var(--ink) 1%, transparent); pointer-events: none; will-change: transform; }
+.themed .themeshade i { position: absolute; inset: 0 30px 0 0; background: color-mix(in srgb, var(--ink) 1%, transparent); will-change: transform; }
+.themed .themeshade + .themeshade { rotate: .02deg; }
+.themed .themeshade i + i { inset: 0 0 0 30px; }
+.themed .themenook { position: absolute; left: 4px; top: 4px; width: 60px; height: 40px; contain: strict; overflow: hidden; border-radius: 12px; color: color-mix(in srgb, var(--ink) 1%, transparent); background: color-mix(in srgb, var(--ink) 1%, transparent); pointer-events: none; } /* 판처럼 둥글게 오린 것. 캔버스 안에 두어야 판과 같은 길로 그려진다 */
+.themed .themenook svg { display: block; width: 60px; height: 40px; fill: currentColor; stroke: currentColor; }
+.themed .themeveil { filter: none; mask-image: linear-gradient(var(--ink) 6px, transparent 30px); }
+
+/* 뒤가 반대로 어둡거나 밝으면 작은 것은 글자색도 뒤집는다 */
+.themed .themeflip { --ink: var(--flip); color: var(--ink); }
+.themed :is(.top, .playhead, .themefoot, .creditbar) :is(a, button, .statusinfo) { transition: color .2s, opacity .25s; }
+
+/* 세로로 쌓는 화면: 머리는 위에, 단추 줄은 아래에 떠 있고 내용이 그 밑으로 지나간다 */
+@media not (((min-width: 960px) and (min-height: 600px)) or ((max-height: 560px) and (min-width: 600px))) {
+  .themed:is(.playing, .crediting) .top { --off: 1; opacity: 0; visibility: hidden; transition: opacity .1s, visibility 0s .1s; }
+  .themed .playhead { inset: 0 0 auto; max-width: 900px; box-sizing: border-box; margin-inline: auto; padding: 10px 12px 0; }
+  .themed .themefoot { inset: auto 0 0; max-width: 584px; margin-inline: auto; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
+  .themed .themefoot .actions { margin: 0; gap: 0; }
+  .themed .stagesheet { width: calc(100% - 16px); max-width: 520px; }
+  .themed .themefoot #bcheck { margin-right: 12px; }
+  .themed .play { padding-top: 12px; padding-bottom: 12px; }
+  .themed.playing .themeworld { padding-bottom: calc(var(--theme-bottom, 72px) + 4px); }
+}
+/* 옆 칸 배치: 판 양옆, 원래 있던 자리에 뜬다 */
+@media (min-width: 960px) and (min-height: 600px), (max-height: 560px) and (min-width: 600px) {
+  .themed .themefoot { --side-by-side: 1; }
+  .themed { --half: calc(min(var(--board-h), calc(100vw - 2 * var(--side) - 2 * var(--gap) - 40px)) / 2 + var(--gap)); --bar-y: calc(var(--theme-top, 72px) + 16px); }
+  .themed .playhead { top: var(--bar-y); right: calc(50% + var(--half)); width: var(--side); }
+  .themed .themefoot { top: var(--bar-y); left: calc(50% + var(--half)); width: var(--side); }
+  .themed .themefoot .actions { grid-template-columns: repeat(3, 1fr); gap: 12px 0; margin: 0; }
+  .themed .themefoot #bcheck { grid-column: 1 / -1; }
+  .themed .themefoot .actions .btn { padding-inline: 2px; font-size: var(--fs-m); }
+  .themed .play .playfoot { padding-top: 120px; }
+  .themed .creditbar { top: var(--bar-y); left: max(20px, 50% - 600px); }
+  .themed .credits { padding-top: 76px; }
+  .themed .playhead .status { align-items: stretch; }
+  .themed .statusinfo { padding-block: 8px; }
+}
+@media (max-height: 560px) and (min-width: 600px) {
+  .themed:is(.playing, .crediting) .top { --off: 1; opacity: 0; visibility: hidden; transition: opacity .1s, visibility 0s .1s; }
+  .themed .credits { padding-top: 60px; }
+  .themed { --bar-y: 8px; }
+  .themed.playing .themeworld { padding-top: 0; }
+}

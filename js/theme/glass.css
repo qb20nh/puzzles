@@ -1,6 +1,4 @@
-/* 유리 테마 (js/theme/glass.js). 유리의 바탕·흐림·테두리 빛은 캔버스가 그리고, 여기서는 색·글꼴·모양·배치를 맡는다.
-   style.css가 뒤에 오므로 모든 규칙을 .glass 아래에 적어 이긴다 */
-@font-face { font-family: "Simsim Sans"; src: url(glass.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+/* 유리 테마의 색·글꼴·모양 (glass.js). 유리의 바탕·흐림·테두리 빛은 캔버스가 그리고, 화면 짜임은 theme.css가 맡는다 */
 
 /* ---- 색 ---- 기본 색 열 가지와 섞는 비율만 바꾼다. 애플 시스템 색 가운데 대비가 높은 쪽을 쓴다. tests/contrast.js가 함께 잰다 */
 :root.glass {
@@ -23,62 +21,21 @@
     --mix-piece: 38%; --bin-up: .08; --mix-pipe: 51%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));
   }
 }
-.glass .glasspage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; touch-action: pan-y pinch-zoom; }
-.glass .glassworld { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; padding-top: var(--glass-top, 72px); }
-.glass.playing body { display: block; }
-.glass .glassworld > main { flex: 1; width: 100%; display: flex; flex-direction: column; }
-.glass .glassworld > .foot { width: 100%; margin-top: 0; }
-.glass .glassworld > main > * { width: 100%; }
-/* 떠 있는 것은 없애지 않고 숨긴다: 나가는 것과 들어오는 것이 함께 녹아들며 바뀐다. --off는 glass.js가 읽는다 */
-:root.glass :is(.top, .playhead, .glassfoot, .creditbar) { position: fixed; z-index: 5; display: block; transition: opacity .22s .07s; } /* 나가는 글자가 먼저 비켜 겹쳐 보이지 않게 */
-.glass:not(.playing) :is(.playhead, .glassfoot), .glass:not(.crediting) .creditbar { --off: 1; opacity: 0; visibility: hidden; transition: opacity .1s, visibility 0s .1s; }
-:root.glass { scrollbar-width: none; }
-.glass dialog, .glass .stagetabs { scrollbar-width: thin; } /* 굴림 막대가 자리를 차지하지 않게. 대신 .glassbar가 굴릴 때만 뜬다 */
-.glass .glassbar { position: fixed; z-index: 15; top: 0; right: 3px; width: 7px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 42%, transparent); opacity: 0; pointer-events: none; touch-action: none; transition: opacity .35s, width .2s; }
-.glass .glassbar::before { content: ""; position: absolute; inset: 0 -3px 0 -8px; }
-.glass .glassbar.show { opacity: 1; pointer-events: auto; transition: opacity .1s, width .2s; }
-.glass .glassbar:is(:hover, :active) { width: 10px; }
-
 /* 떠 있는 단추와 막대: 바탕과 테두리를 없애고 캡슐로 */
 :root.glass .top { inset: 10px 12px auto; height: 44px; box-sizing: border-box; display: flex; align-items: center; max-width: 876px; margin-inline: auto; padding: 0 16px; border: 0; border-radius: 22px; background: none; }
-.glass .creditbar { left: 12px; top: 10px; }
-.glass .creditbar .back { margin: 0; }
 .glass .mark { width: 28px; height: 28px; border-radius: 6.5px; }
 .glass .brand { position: relative; }
 .glass .brand::before { content: ""; position: absolute; left: 0; top: calc(50% - 14px); width: 28px; height: 28px; box-sizing: border-box; padding: 1px; border-radius: 6.5px; background: conic-gradient(from calc(var(--lit, -30deg) - 60deg), transparent, color-mix(in srgb, var(--card) 85%, transparent) 60deg, transparent 120deg, transparent 180deg, color-mix(in srgb, var(--card) 50%, transparent) 240deg, transparent 300deg); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.glass :is(.playhead, .glassfoot, .creditbar) :is(.back, .rulesbtn, .stagestep, .stagenow, .btn) { border-color: transparent; background: none; border-radius: 24px; box-shadow: none; }
-.glass :is(.playhead, .glassfoot) .btn.primary { color: var(--on-ink); }
+.glass :is(.playhead, .themefoot, .creditbar) :is(.back, .rulesbtn, .stagestep, .stagenow, .btn) { border-radius: 24px; }
+.glass :is(.playhead, .themefoot) .btn.primary { color: var(--on-ink); }
 .glass .stagenav { gap: 0; border-radius: 24px; }
 .glass .statusinfo:not(:empty) { flex: 0 1 auto; padding: 0 16px; border-radius: 24px; min-height: 44px; justify-content: center; line-height: 1.25; font-size: var(--fs-s); color: var(--ink); }
-.glass .playhead .titlebar { margin: 0 0 8px; }
-.glass .playhead .status { margin: 0; }
-
-/* 켤 때 잠깐 두는 준비 (glass.js) */
-.glass .glassdrill { position: fixed; z-index: 6; left: 4px; top: 4px; width: 60px; height: 40px; opacity: .012; filter: brightness(.9); pointer-events: none; will-change: transform; }
-.glass .glassdrill p { margin: 0; background: var(--accent); will-change: transform, opacity; opacity: .5; clip-path: path(evenodd, "M-9 -9h99v99h-99zM9 3h9a5 5 0 0 1 5 5v9a5 5 0 0 1 -5 5h-9a5 5 0 0 1 -5 -5v-9a5 5 0 0 1 5 -5z"); }
-.glass .glassdrill::after { content: "나"; position: absolute; inset: 0; clip-path: inset(0 9px 9px 0 round 9px); will-change: transform, opacity; opacity: .5; }
-.glass .glasspit { position: fixed; z-index: 6; left: 70px; top: 4px; width: 60px; height: 30px; overflow: auto; border-radius: 9px; opacity: .012; pointer-events: none; will-change: transform; } /* 창처럼 둥글게 잘리며 굴러가는 것: 다른 묶음 안에 넣으면 창과 다른 길로 그려져 미리 데워지지 않는다 */
-.glass .glasspit b { display: block; height: 60px; width: 30px; border-radius: 9px; background: var(--accent); will-change: transform; }
-/* 창 뒤로 어두워지는 막대와 자라는 창의 마스크. 투명도를 주면 또 다른 길이 되므로 색을 거의 안 보이게 옅게 한다 */
-.glass .glassshade { position: fixed; z-index: 6; left: 140px; top: 4px; width: 60px; height: 30px; filter: brightness(.9); color: color-mix(in srgb, var(--ink) 1%, transparent); pointer-events: none; will-change: transform; }
-.glass .glassshade i { position: absolute; inset: 0 30px 0 0; background: color-mix(in srgb, var(--ink) 1%, transparent); will-change: transform; }
-.glass .glassshade + .glassshade { rotate: .02deg; }
-.glass .glassshade i + i { inset: 0 0 0 30px; }
-.glass .glassveil { filter: none; mask-image: linear-gradient(var(--ink) 6px, transparent 30px); }
-
-/* 뒤가 반대로 어둡거나 밝으면 작은 유리는 글자색도 뒤집는다 */
-.glass .glassflip { --ink: var(--flip); color: var(--ink); }
-.glass :is(.top, .playhead, .glassfoot, .creditbar) :is(a, button, .statusinfo) { transition: color .2s, opacity .25s; }
 
 /* 창과 알림. 유리 위에 유리를 놓지 않으므로 안의 단추는 옅게 칠한다 */
-.glass .shade { background: none; }
 .glass :is(.sheet, .done), .glass .sheet.early { background: none; border: 0; border-radius: 30px; box-shadow: none; }
 .glass .toast { background: none; color: var(--ink); border-radius: 24px; }
 .glass .toastx { color: var(--ink); }
 .glass dialog :is(.btn, .chip, .stageb, .stagetab) { border-color: transparent; border-radius: 24px; box-shadow: none; }
-.glass .sheet[open], .glass .sheet, .glass .done, .glass .done[open] { transition: display .5s allow-discrete; } /* 닫힌 뒤에도 단추로 되돌아갈 때까지 남아 있는다. 움직임은 glass.js가 맡는다 */
-.glass dialog:not([open]) { pointer-events: none; }
-.glass :is(.sheet, .sheet *) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 38%, transparent) transparent; }
 .glass .toast { transition: display .3s allow-discrete, overlay .3s allow-discrete, opacity .22s, scale .3s cubic-bezier(.2, 1.3, .4, 1); opacity: 0; scale: .9; }
 .glass .toast:popover-open { opacity: 1; scale: 1; }
 @starting-style { .glass .toast:popover-open { opacity: 0; scale: .9; } }
@@ -89,42 +46,9 @@
 .glass dialog .stageb { border-radius: 16px; }
 .glass dialog .stageb:disabled { border-color: transparent; }
 
-/* 세로로 쌓는 화면: 머리는 위에, 단추 줄은 아래에 떠 있고 내용이 그 밑으로 지나간다 */
-@media not (((min-width: 960px) and (min-height: 600px)) or ((max-height: 560px) and (min-width: 600px))) {
-  .glass:is(.playing, .crediting) .top { --off: 1; opacity: 0; visibility: hidden; transition: opacity .1s, visibility 0s .1s; }
-  .glass .playhead { inset: 0 0 auto; max-width: 900px; box-sizing: border-box; margin-inline: auto; padding: 10px 12px 0; }
-  .glass .glassfoot { inset: auto 0 0; max-width: 584px; margin-inline: auto; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
-  .glass .glassfoot .actions { margin: 0; gap: 0; }
-  .glass .stagesheet { width: calc(100% - 16px); max-width: 520px; }
-  .glass .glassfoot #bcheck { margin-right: 12px; }
-  .glass .play { padding-top: 12px; padding-bottom: 12px; }
-  .glass.playing .glassworld { padding-bottom: calc(var(--glass-bottom, 72px) + 4px); }
-}
-/* 옆 칸 배치: 판 양옆, 원래 있던 자리에 뜬다 */
-@media (min-width: 960px) and (min-height: 600px), (max-height: 560px) and (min-width: 600px) {
-  .glass .glassfoot { --side-by-side: 1; }
-  .glass { --half: calc(min(var(--board-h), calc(100vw - 2 * var(--side) - 2 * var(--gap) - 40px)) / 2 + var(--gap)); --bar-y: calc(var(--glass-top, 72px) + 16px); }
-  .glass .playhead { top: var(--bar-y); right: calc(50% + var(--half)); width: var(--side); }
-  .glass .glassfoot { top: var(--bar-y); left: calc(50% + var(--half)); width: var(--side); }
-  .glass .glassfoot .actions { grid-template-columns: repeat(3, 1fr); gap: 12px 0; margin: 0; }
-  .glass .glassfoot #bcheck { grid-column: 1 / -1; }
-  .glass .glassfoot .actions .btn { padding-inline: 2px; font-size: var(--fs-m); }
-  .glass .play .playfoot { padding-top: 120px; }
-  .glass .creditbar { top: var(--bar-y); left: max(20px, 50% - 600px); }
-  .glass .credits { padding-top: 76px; }
-  .glass .playhead .status { align-items: stretch; }
-  .glass .statusinfo { padding-block: 8px; }
-}
-@media (max-height: 560px) and (min-width: 600px) {
-  .glass:is(.playing, .crediting) .top { --off: 1; opacity: 0; visibility: hidden; transition: opacity .1s, visibility 0s .1s; }
-  .glass .credits { padding-top: 60px; }
-  .glass { --bar-y: 8px; }
-  .glass.playing .glassworld { padding-top: 0; }
-}
-
-/* 대비를 높인 화면: 불투명한 바탕에 뚜렷한 테두리 (바탕은 glass.js가 칠한다) */
+/* 대비를 높인 화면: 불투명한 바탕에 뚜렷한 테두리 (바탕은 theme.js가 칠한다) */
 @media (prefers-contrast: more) {
-  .glass :is(.top, .playhead .back, #brules, .stagenav, .statusinfo, .glassfoot .btn, .toast, .sheet, .done) { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .glass :is(.top, .playhead .back, #brules, .stagenav, .statusinfo, .themefoot .btn, .toast, .sheet, .done) { outline: 2px solid var(--ink); outline-offset: -2px; }
 }
 @media (prefers-reduced-motion: reduce) { .glass .toast { scale: 1; transition: display .2s allow-discrete, overlay .2s allow-discrete, opacity .2s; } }
 
@@ -132,7 +56,7 @@
 .glass :is(.brand, .cardtitle, .titlebar h1, .sheettitle, .pagetitle) { font-weight: 700; letter-spacing: -.022em; }
 .glass .cardtitle { font-size: var(--fs-xl); }
 .glass :is(.back, .rulesbtn, .btn, .chip, .stagenow, .stageb, .stagetab, .retry) { font-weight: 600; }
-.glass :is(.top, .playhead, .glassfoot, .foot) :is(button, a) { font-weight: 700; } /* 유리와 색 바탕 위에서는 뒤가 비치므로 한 단계 굵게 */
+.glass :is(.top, .playhead, .themefoot, .foot) :is(button, a) { font-weight: 700; } /* 유리와 색 바탕 위에서는 뒤가 비치므로 한 단계 굵게 */
 .glass .toastx:focus-visible { outline-color: var(--ink); }
 .glass .donebig { font-weight: 800; }
 .glass .goal { font-weight: 600; line-height: 1.45; }
@@ -142,7 +66,7 @@
 .glass .card { border: 0; border-radius: 26px; padding: 18px 20px 18px 90px; min-height: 112px; box-shadow: 0 1px 2px color-mix(in srgb, var(--drop) 5%, transparent), 0 6px 20px color-mix(in srgb, var(--drop) 6%, transparent); }
 .glass .card:is(:hover, :focus-visible) { box-shadow: 0 2px 4px color-mix(in srgb, var(--drop) 6%, transparent), 0 12px 32px color-mix(in srgb, var(--drop) 12%, transparent); }
 .glass .card:active { transform: scale(.975); }
-.glass .cardicon { left: 20px; top: calc(50% - 26px); width: 52px; height: 52px; padding: 6px; border-radius: 13px; } /* 바탕과 빛은 glass.js가 유리로 그린다 */
+.glass .cardicon { left: 20px; top: calc(50% - 26px); width: 52px; height: 52px; padding: 6px; border-radius: 13px; } /* 바탕과 빛은 theme.js가 유리로 그린다 */
 .glass .cardmarks { top: 12px; right: 16px; }
 .glass :is(.cardbadge, .cardresume) { border: 0; }
 .glass .foot { border: 0; }

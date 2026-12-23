@@ -8,7 +8,7 @@ import { holdSpace, stopLoading } from './space.js';
 import * as session from './session.js';
 import { dropOldSaves, stageOpen } from './store.js';
 import { toast, hideToast } from './toast.js';
-import { startTheme } from './theme.js';
+import { startTheme, themeOn } from './theme.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
@@ -46,7 +46,7 @@ function only(view) {
   for (const v of [menu, play, credits]) v.hidden = v !== view;
   document.documentElement.classList.toggle('playing', view === play);
   document.documentElement.classList.toggle('crediting', view === credits);
-  document.dispatchEvent(new Event('pz-view')); // 유리 테마가 바뀐 높이를 바로 안다 (js/theme/glass.js)
+  document.dispatchEvent(new Event('pz-view')); // 테마가 바뀐 높이를 바로 안다 (js/theme/theme.js)
 }
 
 function showCredits() {
@@ -68,10 +68,15 @@ function showMenu(from) {
   listShown = true;
   session.closeDone();
   document.title = '심심풀이 퍼즐';
-  window.scrollTo(0, Number(sessionStorage.getItem(LIST_Y)) || 0);
+  const y = Number(sessionStorage.getItem(LIST_Y)) || 0;
+  window.scrollTo(0, y);
+  const got = window.scrollY;
   if (wasPlaying && from) focusCard(from.c.id);
   // 카드 글은 접힌 채로 한 박자 뒤에 고친다 (화면 바꾸기와 한 번에 하지 않게)
-  breathe().then(() => { refreshCards(); return unfold(); });
+  breathe().then(() => { refreshCards(); return unfold(); }).then(() => {
+    // 목록을 처음 펴는 것이라 카드 높이를 몰랐으면 자리가 모자라 덜 굴렀을 수 있다. 그사이 사용자가 굴리지 않았으면 마저 굴린다
+    if (got < y - 1 && !menu.hidden && window.scrollY === got) window.scrollTo(0, y);
+  });
   settle();
 }
 
@@ -166,7 +171,7 @@ function route() {
   listShown = false;
   document.documentElement.classList.remove('deep'); // js/boot.js
   document.documentElement.classList.add('routed');
-  if (updateReady) { location.reload(); return; } // 새 버전은 사용자가 화면을 옮길 때에만, 옮겨 갈 화면으로 읽는다
+  if (updateReady && !themeOn()) { location.reload(); return; } // 새 버전은 사용자가 화면을 옮길 때에만, 옮겨 갈 화면으로 읽는다
   if (id === 'credits') { showCredits(); return; }
   $('fcredits').removeAttribute('aria-current');
   const c = PZ.catalog.find((x) => x.id === id);
@@ -242,7 +247,11 @@ warmUp(!!session.current());
 
 // 한 번 받은 파일을 저장해 두어 느린 네트워크·오프라인에서도 바로 열리게 (sw.js). 저절로 새로 읽지 않는다 (KWCAG 7.2.1)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.updated) updateReady = true; });
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.updated) { updateReady = true; renew(); } });
+  // 테마를 켠 채 새로 읽으면 기본 모양이 비쳤다가 테마가 다시 켜진다. 그래서 목록을 띄워 둔 채 다른 탭에 가 있어 보이지 않을 때 읽는다.
+  // 그때까지는 가지고 있는 버전으로 그대로 쓴다 (다음에 사이트를 열면 새 버전이다)
+  const renew = () => { if (updateReady && themeOn() && document.hidden && play.hidden) location.reload(); };
+  document.addEventListener('visibilitychange', renew);
   const conn = /** @type {any} */ (navigator).connection;
   const saving = !!(conn && conn.saveData), slowNet = !!(conn && /2g|3g/.test(conn.effectiveType || ''));
   const loaded = new Promise((r) => { if (document.readyState === 'complete') r(undefined); else window.addEventListener('load', r); });

@@ -1,0 +1,174 @@
+/* 머티리얼 테마의 색·글꼴·모양 (material.js). 화면 짜임은 theme.css가 맡는다.
+   --fill은 캔버스가 칠할 바탕색이다. 이 색 위에 캔버스가 물결을 그리고, 글자는 그 위의 진짜 요소다 */
+
+/* ---- 색 ---- 고른 색상 하나(--h)와 화면이 낼 수 있는 채도(--c-…, material.js)에서 모두 만든다. tests/contrast.js가 색상마다 잰다 */
+:root.material {
+  --paper: oklch(.982 .008 var(--h)); --card: oklch(.998 .002 var(--h)); --ink: oklch(.2 .015 var(--h)); --muted: oklch(.35 .025 var(--h)); --line: oklch(.825 .025 var(--h));
+  --accent: oklch(.44 var(--c-day) var(--h)); --on-ink: oklch(.995 .003 var(--h)); --good: #1e7a34; --bad: #b2000d; --sel: oklch(.93 var(--c-soft) var(--h));
+  --low: oklch(.953 .018 var(--h)); --band: oklch(.94 .024 var(--h)); --tonal: oklch(.905 .042 var(--h)); --pc: oklch(.9 var(--c-soft) var(--h));
+  --ter: oklch(.9 .06 calc(var(--h) + 75)); --drop: var(--ink); --flip: var(--ink);
+  --pal-l: .62; --pal-c: .16;
+  --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 27%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
+  --mix-piece: 21%; --bin-up: .155; --mix-pipe: 36%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in srgb, var(--ink) 86%, var(--card)); --mix-quiet: 29%;
+  --r-s: 8px; --r-m: 14px; --r: 20px; --r-l: 28px;
+  font-family: "Google Sans", Roboto, "Simsim Sans", "Noto Sans KR", sans-serif;
+  scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :root.material {
+    --paper: oklch(.165 .012 var(--h)); --card: oklch(.225 .012 var(--h)); --ink: oklch(.965 .008 var(--h)); --muted: oklch(.88 .02 var(--h)); --line: oklch(.53 .02 var(--h));
+    --accent: oklch(.885 var(--c-night) var(--h)); --on-ink: oklch(.16 .02 var(--h)); --good: #7ee29a; --bad: #ffc2be; --sel: oklch(.34 var(--c-deep) var(--h));
+    --low: oklch(.21 .016 var(--h)); --band: oklch(.235 .02 var(--h)); --tonal: oklch(.315 .036 var(--h)); --pc: oklch(.34 var(--c-deep) var(--h)); --ter: oklch(.37 .07 calc(var(--h) + 75));
+    --pal-l: .77; --pal-c: .14; --drop: var(--on-ink);
+    --lit: oklch(.61 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
+    --mix-piece: 38%; --bin-up: .08; --mix-pipe: 51%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));
+  }
+}
+
+/* ---- 글자 ---- 익스프레시브: 제목은 크고 굵게 */
+.material :is(.brand, .pagetitle, .donebig) { font-weight: 800; letter-spacing: -.03em; }
+.material :is(.cardtitle, .titlebar h1, .sheettitle) { font-weight: 700; letter-spacing: -.02em; }
+.material .sheettitle { font-size: var(--fs-h2); }
+.material .cardtitle { font-size: var(--fs-ml); }
+.material :is(.back, .rulesbtn, .btn, .chip, .stagenow, .stageb, .stagetab, .retry) { font-weight: 700; }
+.material .goal { font-weight: 700; line-height: 1.45; }
+
+/* ---- 위 막대 ---- */
+:root.material .top { inset: 0 0 auto; height: 64px; box-sizing: border-box; display: flex; align-items: center; max-width: 900px; margin-inline: auto; padding: 0 20px; border: 0; background: none; }
+.material .brand { font-size: var(--fs-h2); }
+.material .mark { width: 32px; height: 32px; border-radius: 10px; }
+.material :is(.playhead, .themefoot, .creditbar) :is(.back, .rulesbtn, .stagestep, .stagenow, .btn) { --fill: var(--tonal); border-radius: 24px; border-width: 0; }
+.material :is(.playhead, .themefoot) .btn.primary { --fill: var(--accent); color: var(--on-ink); border-radius: 18px; min-height: 56px; }
+/* 이어 붙인 단추: 바깥 모서리는 둥글고 맞닿은 쪽은 살짝만 */
+.material .stagenav { gap: 2px; }
+.material .stagenav > * { border-radius: 8px; }
+.material .stagenav .stagestep:first-child { border-radius: 22px 8px 8px 22px; }
+.material .stagenav .stagestep:last-child { border-radius: 8px 22px 22px 8px; }
+.material .statusinfo:not(:empty) { padding: 0 4px; font-size: var(--fs-s); color: var(--ink); }
+.material .themefoot .actions { gap: 2px; }
+.material .themefoot .actions .btn { min-height: 56px; }
+.material .themefoot #bundo { border-radius: 28px 8px 8px 28px; }
+.material .themefoot #breset { border-radius: 8px; }
+.material .themefoot #bundo[hidden] + #breset { border-radius: 28px 8px 8px 28px; } /* 스스로 무르기가 있는 퍼즐에는 '되돌리기'가 없다 */
+.material .themefoot #bnew { border-radius: 8px 28px 28px 8px; }
+.material .btn:disabled, .material :is(.playhead, .themefoot) :is(.stagestep, .btn):disabled { --fill: color-mix(in srgb, var(--ink) 10%, var(--paper)); opacity: 1; color: color-mix(in srgb, var(--ink) 38%, transparent); }
+
+/* ---- 창과 알림 ---- */
+.material :is(.sheet, .done), .material .sheet.early { --fill: var(--low); background: none; border: 0; border-radius: 28px; box-shadow: none; }
+.material :is(#rulesdlg, #done) { --fill: var(--band); } /* 가운데 뜨는 창은 아래에서 올라오는 창보다 한 단계 짙다 */
+.material .toast { --fill: var(--ink); background: none; color: var(--paper); border-radius: 16px; border: 0; }
+.material .toastx { color: var(--paper); }
+.material .toastx:focus-visible { outline-color: var(--paper); }
+.material .toast { transition: display .3s allow-discrete, overlay .3s allow-discrete, opacity .2s, translate .5s cubic-bezier(.38, 1.21, .22, 1); opacity: 0; translate: 0 16px; }
+.material .toast:popover-open { opacity: 1; translate: 0; }
+@starting-style { .material .toast:popover-open { opacity: 0; translate: 0 16px; } }
+.material dialog :is(.btn, .chip, .stageb, .stagetab) { border-color: transparent; border-radius: 24px; box-shadow: none; }
+.material dialog .btn { --fill: var(--tonal); background: none; min-height: 52px; border-radius: 26px; }
+.material dialog .btn.primary { --fill: var(--accent); color: var(--on-ink); }
+.material .sheetactions .btn { flex: 1; }
+.material .keyhelp { border-top-color: var(--line); }
+.material .choose { gap: 2px; }
+.material dialog .choose .chip { --fill: var(--tonal); flex: 1; background: none; color: var(--ink); min-height: 48px; border: 0; border-radius: 10px; }
+.material dialog .choose .chip:first-child { border-radius: 24px 10px 10px 24px; }
+.material dialog .choose .chip:last-child { border-radius: 10px 24px 24px 10px; }
+.material dialog .choose .chip.on { --fill: var(--accent); color: var(--on-ink); border-radius: 24px; }
+.material dialog :is(.stageb, .stagetab) { background: var(--tonal); transition: border-radius .35s cubic-bezier(.42, 1.67, .21, .9), background .2s; }
+.material dialog .stageb.cleared:not(.now) { background: var(--ter); }
+.material dialog .stageb:disabled { background: none; }
+.material dialog :is(.stageb.now, .stagetab[aria-selected="true"]) { background: var(--accent); color: var(--on-ink); border-radius: 14px; }
+.material dialog :is(.stageb, .stagetab):not(:disabled):active { border-radius: 10px; }
+
+/* ---- 목록 ---- 이어 붙은 줄: 처음과 끝만 크게 둥글다. 카드의 바탕은 캔버스가 그린다 */
+.material .cards { gap: 2px; }
+.material .card { --fill: var(--low); background: none; border: 0; border-radius: 4px; min-height: 92px; padding: 14px 18px 14px 92px; box-shadow: none; }
+.material .cards > li:first-child > .card { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+.material .cards > li:last-child > .card { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+@media (min-width: 700px) { .material .cards { gap: 10px; } .material .cards > li > .card { border-radius: 20px; } }
+.material .card:is(:hover, :focus-visible, :active) { box-shadow: none; transform: none; }
+.material .cardicon { left: 18px; top: calc(50% - 29px); width: 58px; height: 58px; padding: 12px; box-sizing: border-box; }
+.material .cardmarks { top: 10px; right: 14px; }
+.material :is(.cardbadge, .cardresume) { border: 0; }
+.material .cardbadge { background: var(--ter); }
+.material .foot { border: 0; align-items: center; }
+.material .foot a { color: var(--accent); text-decoration: none; }
+.material .foot button { --fill: var(--tonal); color: var(--ink); text-decoration: none; min-height: 40px; padding: 0 20px; border-radius: 20px; }
+
+/* ---- 단추 ---- */
+.material :is(.btn, .back, .rulesbtn, .chip, .key, .stagestep, .stagenow, .stageb, .stagetab):is(:hover, :active, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { box-shadow: none; transform: none; }
+.material .key, .material .tray .tkey { --fill: var(--tonal); border: 0; border-radius: 27px; font-weight: 600; font-size: 1.5rem; background: none; box-shadow: none; transition: none; }
+.material .key.wide, .material .tray .tkey { font-size: var(--fs-ml); }
+.material :is(.key, .tkey, .retry):active { background: none; transform: none; } /* 눌린 모양은 캔버스가 그린다. 기본 화면의 바탕이 남으면 모서리가 둘로 보인다 */
+.material .tray .tkey[aria-pressed="true"] { --fill: var(--accent); background: none; color: var(--on-ink); border-radius: 14px; }
+.material .retry { --fill: var(--tonal); border: 0; background: none; color: var(--ink); border-radius: 16px; min-height: 32px; padding: 0 14px; }
+.material .stargets li { border: 0; border-radius: 14px; background: var(--tonal); }
+.material .stargets li.on { background: var(--accent); }
+.material .themeopt { background: var(--tonal); border: 0; border-radius: 10px; padding: 14px 18px; transition: border-radius .35s cubic-bezier(.42, 1.67, .21, .9); }
+.material .themes { gap: 2px; }
+.material .themeopt:first-child { border-radius: 24px 24px 10px 10px; }
+.material .themeopt:last-child { border-radius: 10px 10px 24px 24px; }
+.material .themeopt[aria-pressed="true"] { background: var(--accent); color: var(--on-ink); outline: 0; border-radius: 24px; }
+.material .themeopt[aria-pressed="true"] .themenote { color: var(--on-ink); }
+.material .themeopt:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.material .loading { border: 0; border-radius: 28px; background: var(--pc); color: var(--ink); }
+
+/* ---- 판 ---- 한 단계 짙은 받침 위의 둥근 판. 받침은 그림자로 넓혀 판 크기를 바꾸지 않는다 */
+.material .board { background: var(--card); border-radius: 12px; box-shadow: 0 0 0 8px var(--band); }
+.material .board:focus-visible { outline-offset: 10px; }
+.material .corners { display: inline; fill: var(--band); pointer-events: none; }
+.material .frame { stroke: color-mix(in srgb, var(--ink) 62%, var(--card)); stroke-width: .45; rx: 2.4px; }
+.material .cell { stroke-width: .25; }
+.material .gline { stroke-width: .25; }
+.material .gline.kw { stroke: var(--kedge); stroke-width: .4; }
+.material .cell.boxed { stroke: color-mix(in srgb, var(--ink) 30%, var(--card)); stroke-width: .3; rx: 2.8px; }
+.material .cell.boxed:not(.sel) { fill: color-mix(in srgb, var(--ink) 4%, var(--card)); }
+.material .num { font-weight: 500; }
+.material .num.given { font-weight: 800; }
+.material :is(.clue, .tpclue, .tnum, .ttnum, .sval, .hnum, .nclue, .kclue, .lletter, .islandnum) { font-weight: 700; letter-spacing: -.02em; }
+.material .kcur { stroke: var(--accent); stroke-width: 1.1; rx: 2.4px; }
+.material .errbox { rx: 2.2px; }
+.material :is(.path, .spath) { stroke-width: 3.2; }
+.material .end { stroke-width: 1; }
+.material .mline { stroke-width: 2; }
+.material .bridge { stroke: color-mix(in srgb, var(--ink) 78%, var(--card)); }
+.material .island { stroke-width: .5; }
+.material .pearl { stroke-width: .45; }
+.material :is(.bin, .seen) { rx: 3.4px; }
+.material :is(.bin, .seen).v0 { fill: color-mix(in srgb, var(--ink) 3%, var(--card)); stroke: color-mix(in srgb, var(--ink) 26%, var(--card)); }
+.material .piece { rx: 3px; stroke-width: .6; }
+.material .piece.drag { fill: color-mix(in srgb, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-drag), transparent); }
+.material .sblock { rx: 2px; }
+.material .kpiece .ksel { stroke: var(--ksel); }
+.material .qwall { stroke-linecap: round; stroke-width: .65; }
+.material .kS { --c: oklch(var(--pal-l) var(--pal-c) 145) !important; }
+.material .kpiece rect { rx: 3.2px; --pal-l: var(--block-l); }
+.material .tblock rect { rx: 3.2px; }
+.material .pipe { stroke-width: 2.3; }
+.material .pjoint:not(.end) { stroke-width: 1.6; }
+.material .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
+.material .ccell { fill: var(--unlit); }
+.material .ccell.lit { fill: var(--lit); }
+
+/* 넓은 화면: 사이트 이름을 판 옆 칸의 왼쪽 끝에 맞춘다 */
+@media (min-width: 1000px) { :root.material.playing .top { max-width: 1280px; } }
+@media (min-width: 1000px) and (prefers-reduced-motion: no-preference) { :root.material .top { transition: max-width .5s cubic-bezier(.38, 1.21, .22, 1); } }
+
+/* 세로로 쌓는 화면 */
+@media (max-width: 520px) and (min-height: 561px) {
+  .material dialog.stagesheet { width: 100%; max-width: none; border-radius: 28px 28px 0 0; padding-top: 34px; }
+  .material dialog.stagesheet::before { content: ""; position: absolute; top: 14px; left: calc(50% - 16px); width: 32px; height: 4px; border-radius: 2px; background: var(--muted); }
+}
+@media (max-width: 599px) { .material .themefoot #bcheck { margin-right: 8px; } }
+@media (prefers-contrast: more) {
+  .material :is(.playhead .back, #brules, .stagenav > *, .themefoot .btn, .toast, .sheet, .done, .card, .key) { outline: 2px solid var(--ink); outline-offset: -2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .material .kpiece { transition: transform .35s cubic-bezier(.42, 1.67, .21, .9); }
+  .material .tblock { transition: transform .35s cubic-bezier(.38, 1.21, .22, 1); }
+  .material .ptile { transition: transform .35s cubic-bezier(.42, 1.67, .21, .9); }
+}
+@media (prefers-reduced-motion: reduce) { .material :is(.stageb, .stagetab, .themeopt) { transition: none; } .material .toast { translate: 0; transition: display .2s allow-discrete, overlay .2s allow-discrete, opacity .2s; } }
+/* 옆 칸 배치에서는 '확인'이 윗줄, 나머지 셋이 아랫줄이다: 셋은 이어 붙이고 두 줄은 띄운다 */
+@media (min-width: 960px) and (min-height: 600px), (max-height: 560px) and (min-width: 600px) {
+  .material .themefoot .actions { gap: 12px 2px; }
+  .material .play .playfoot { padding-top: 130px; }
+}

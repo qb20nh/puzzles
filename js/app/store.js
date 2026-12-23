@@ -55,9 +55,15 @@ export const addSolved = (id) => set('pz-solved-' + id, String(solvedCount(id) +
 // ---------- 설정 ----------
 export const timeHidden = () => get('pz-time-hidden') === '1';
 export const setTimeHidden = (on) => set('pz-time-hidden', on ? '1' : '0');
-/** 유리 테마 (js/app/theme.js): 'glass' 켬, 'off' 받았지만 끔, null 받은 적 없음 */
+/** 고른 테마 (js/app/theme.js): 테마 이름, 'off' 기본으로 되돌림, null 고른 적 없음 */
 export const themeOf = () => get('pz-theme');
 export const setTheme = (v) => set('pz-theme', v);
+/** 이 기기에서 받은 적이 있는 테마들. 목록을 적기 전에는 유리 하나뿐이었다 @returns {string[]} */
+export const themesGot = () => { const l = json('pz-themes'); return Array.isArray(l) ? l : themeOf() ? ['glass'] : []; };
+export const addTheme = (name) => { const l = themesGot(); if (!l.includes(name) || !json('pz-themes')) set('pz-themes', JSON.stringify([...new Set([...l, name])])); };
+/** 머티리얼 테마의 색상 (0보다 작으면 퍼즐마다 다르게) */
+export const tone = () => { const v = get('pz-tone'); return v !== null && +v >= -1 && +v < 360 ? +v : 258; };
+export const setTone = (v) => set('pz-tone', String(v));
 /** 기기에서 투명 효과를 꺼 두었어도 유리를 투명하게 볼지 */
 export const glassClear = () => get('pz-glass-clear') === '1';
 export const setGlassClear = (on) => set('pz-glass-clear', on ? '1' : '0');

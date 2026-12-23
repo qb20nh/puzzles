@@ -1,4 +1,4 @@
-// 유리 테마의 글꼴(js/theme/glass.woff2)을 만든다: bun tests/font.js <PretendardVariable.woff2> <subset-font를 깔아 둔 폴더>
+// 테마들이 함께 쓰는 글꼴(js/theme/theme.woff2)을 만든다: bun tests/font.js <PretendardVariable.woff2> <subset-font를 깔아 둔 폴더>
 // 사이트가 쓰는 글자만 잘라 담고, 담은 글자를 tests/font.json에 적는다. 글이 바뀌어 없는 글자가 생기면 tests/check.js가 알린다.
 // 원본은 Pretendard v1.3.9 (https://github.com/orioncactus/pretendard, SIL OFL 1.1). 고친 글꼴에는 원래 이름을 쓸 수 없어 'Simsim Sans'로 바꾼다
 const fs = require('fs'), path = require('path');
@@ -33,7 +33,7 @@ if (require.main === module) (async () => {
   const letters = exports.letters();
   const cut = await need('subset-font')(fs.readFileSync(src), letters.join(''), { targetFormat: 'truetype', variationAxes: { wght: { min: 400, max: 900 } } });
   const out = await need('fontverter').convert(rename(Buffer.from(cut), 'Pretendard', 'SimsimSans'), 'woff2');
-  fs.writeFileSync(path.join(root, 'js/theme/glass.woff2'), out);
+  fs.writeFileSync(path.join(root, 'js/theme/theme.woff2'), out);
   fs.writeFileSync(path.join(__dirname, 'font.json'), JSON.stringify(letters.join('')) + '\n');
   console.log(`글자 ${letters.length}개, ${out.length}바이트`);
 })();

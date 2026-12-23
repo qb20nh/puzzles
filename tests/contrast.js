@@ -123,8 +123,8 @@ function splitDark(css) {
   for (; depth && k < css.length; k++) depth += css[k] === '{' ? 1 : css[k] === '}' ? -1 : 0;
   return [css.slice(0, i) + css.slice(k), css.slice(css.indexOf('{', i) + 1, k - 1)];
 }
-// 유리 테마(js/theme/glass.css)는 기본 규칙 위에 덮어쓴다. .glass 아래의 규칙을 기본 규칙과 같은 이름으로 바꾸고 :is(…)를 풀어 뒤에 붙인다
-function glassCss() {
+// 테마(js/theme/<이름>.css)는 기본 규칙과 theme.css 위에 덮어쓴다. .themed와 .<이름> 아래의 규칙을 기본 규칙과 같은 이름으로 바꾸고 :is(…)를 풀어 뒤에 붙인다
+function themeCss(name) {
   const plain = (sel) => { // :is(a, b)c → a c, b c
     const i = sel.indexOf(':is(');
     if (i < 0) return [sel];
@@ -132,13 +132,15 @@ function glassCss() {
     for (; depth; k++) depth += sel[k] === '(' ? 1 : sel[k] === ')' ? -1 : 0;
     return split(sel.slice(i + 4, k - 1), /,/).flatMap((x) => plain(sel.slice(0, i) + x + sel.slice(k)));
   };
-  return read('js/theme/glass.css', null).replace(/\/\*[\s\S]*?\*\//g, '').replace(/([^{}@]+)\{([^{}]*)\}/g, (_, sel, decl) =>
-    split(sel, /,/).flatMap(plain).map((x) => x.trim().replace(/^:root\.glass/, ':root').replace(/^\.glass (dialog |\.tray |\.choose )*/, '')).join(', ') + ' {' + decl + '}');
+  return ['theme', name].map((f) => read('js/theme/' + f + '.css', null)).join('\n').replace(/@font-face[^}]*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/([^{}@]+)\{([^{}]*)\}/g, (_, sel, decl) =>
+    split(sel, /,/).flatMap(plain).map((x) => x.trim().replace(/^:root\.(themed|glass|material)/, ':root').replace(/^\.(themed|glass|material) (dialog |\.tray |\.choose |:root )*/, '')).join(', ') + ' {' + decl + '}');
 }
-function load(at, dark = false, glass = false) {
+/** theme: 테마 이름, own: 테마가 <html>에 적는 변수 */
+function load(at, dark = false, theme = '', own = {}) {
+  const glass = theme === 'glass';
   let [light, darkCss] = splitDark(read('style.css', at).replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/@media \(forced-colors: active\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/, '')); // 고대비 모드의 색은 사용자가 고른다
-  if (glass) { const [a, b] = splitDark(glassCss()); light += a; darkCss += b; }
+  if (theme) { const [a, b] = splitDark(themeCss(theme)); light += a; darkCss += b; }
   const css = dark ? light + darkCss : light;
   const { LIMITS, TINT } = glass ? glassNumbers() : { LIMITS: null, TINT: 0 }, limit = glass && LIMITS[dark ? 'dark' : 'light'];
   const vars = {}, rules = new Map();
@@ -150,6 +152,7 @@ function load(at, dark = false, glass = false) {
       rules.set(sel, { ...(rules.get(sel) || {}), ...decl });
     }
   }
+  Object.assign(vars, own);
   const resolve = (v) => v.replace(/var\((--[\w-]+)\)/g, (_, k) => resolve(vars[k]));
   // ctx: 그 칸에만 정한 이름 (퍼즐 파일이 style로 주는 --c 따위)
   const col = (str, ctx = {}) => parseColor(str, (k) => ctx[k] ?? vars[k]);
@@ -158,6 +161,7 @@ function load(at, dark = false, glass = false) {
     if (r && !r[prop] && r['--f'] && (prop === 'fill' || prop === 'stroke')) return col(r['--f'], ctx); // 칸 색을 --f로 정하고 fill·stroke가 함께 쓰는 규칙
     if ((!r || !r[prop]) && inherit) return inherit;
     if (glass && r && r[prop] === 'none' && prop === 'background') return [0, 1, 2].map(() => (dark ? limit.hi[0] : limit.lo[0]) * 255).concat(1); // 유리: 허락된 가장 나쁜 밝기
+    if (theme && prop === 'background' && r && r['--fill'] && r[prop] === 'none') return col(r['--fill'], ctx); // 캔버스가 칠하는 바탕
     if (!r || !r[prop]) throw new Error(`style.css에 ${sel} { ${prop} } 없음`);
     return col(r[prop].replace(/\s*!important/, ''), ctx);
   };
@@ -174,9 +178,13 @@ function load(at, dark = false, glass = false) {
   // 글자 크기(rem). 크기 토큰(var(--fs-…))도 풀어 읽는다. @media 안 값이 뒤에 있으면 그 값(좁은 화면)이 남는다
   const rem = (sel, dflt) => { const m = /([\d.]+)rem/.exec(resolve((rules.get(sel) || {})['font-size'] || '')); return m ? +m[1] : dflt; };
   const unit = (sel, dflt) => { const m = /([\d.]+)px/.exec((rules.get(sel) || {})['font-size'] || ''); return m ? +m[1] : dflt; };
-  return { glass: glass && { limit, TINT }, v: (k) => col(`var(${k})`), css: cssv, has, hex: (x) => col(x), col, raw, rem, unit, jsv, pal: PZc.COLORS };
+  return { theme, glass: glass && { limit, TINT }, v: (k) => col(`var(${k})`), css: cssv, has, hex: (x) => col(x), col, raw, rem, unit, jsv, pal: PZc.COLORS };
 }
 
+// 머티리얼 테마의 색상마다 달라지는 변수는 테마가 스스로 계산한 것을 쓴다. 고를 수 있는 색과 퍼즐마다의 색을 모두 잰다
+const { vars, TONES: PUZZLE_TONES } = require('../js/theme/material.js');
+const PICKS = Object.values(Function('return ' + /const TONES = (\{.*?\});/.exec(read('js/app/theme.js', null))[1])());
+const TONES = [...new Set([...PUZZLE_TONES, ...PICKS])].filter((h) => h >= 0);
 // 유리의 밝기 한계와 바탕색 세기는 js/theme/glass.js에 적힌 수를 그대로 읽는다
 const glassNumbers = () => { const js = read('js/theme/glass.js', null), get = (k) => Function('return ' + new RegExp('export const ' + k + ' = (.*);').exec(js)[1])(); return { LIMITS: get('LIMITS'), TINT: get('TINT') }; };
 
@@ -222,6 +230,7 @@ function pairs(C, at, chromeOnly = false) {
   const out = [];
   const add = (name, fg, bg, kind, px = 0, w = 400) => out.push({ name, fg: over(fg, bg), bg, kind, px, w });
   if (C.glass) glassPairs();
+  if (C.theme === 'material') for (const [n, b] of Object.entries({ 목록: '--low', 막대: '--band', 단추: '--tonal', '푼 수': '--ter' })) { add(`머티리얼: ${n} 바탕의 글`, ink, v(b), 'text', 16, 700); if (b !== '--ter') add(`머티리얼: ${n} 바탕의 흐린 글`, v('--muted'), v(b), 'text', 16, 400); }
   // 화면 글자
   add('본문 글자 / 바탕', ink, paper, 'body', 16, 400);
   add('목록 안내문 (.lead)', css('.lead', 'color'), paper, 'body', C.rem('.lead', 1.1) * 16, 400);
@@ -249,7 +258,7 @@ function pairs(C, at, chromeOnly = false) {
   add('알림 (.toast)', css('.toast', 'color'), css('.toast', 'background'), 'text', 16, 400);
   add('초점 테두리 / 바탕', v('--accent'), paper, 'fine');
   add('초점 테두리 / 카드', v('--accent'), card, 'fine');
-  add('알림 닫기 초점 / 알림', C.glass ? ink : v('--on-ink'), css('.toast', 'background'), 'fine');
+  add('알림 닫기 초점 / 알림', C.glass ? ink : C.theme ? paper : v('--on-ink'), css('.toast', 'background'), 'fine');
   if (chromeOnly) return out;
   // 판 공통
   add('주어진 수 / 칸', ink, css('.cell', 'fill'), 'text', 22.8, 800);
@@ -519,8 +528,9 @@ function pairs(C, at, chromeOnly = false) {
 
 function run(at) {
   const dark = splitDark(read('style.css', at))[1] ? pairs(load(at, true), at).map((p) => ({ ...p, name: '어두운 화면: ' + p.name })) : [];
-  const glass = at ? [] : [false, true].flatMap((d) => pairs(load(at, d, true), at).map((p) => ({ ...p, name: `유리 테마, ${d ? '어두운' : '밝은'} 화면: ${p.name}` })));
-  return [...pairs(load(at), at), ...dark, ...glass].map((p) => {
+  const looks = at ? [] : [['유리 테마', 'glass', {}], ...TONES.map((tone) => [`머티리얼 테마 ${tone}`, 'material', vars({ tone })])];
+  const themed = looks.flatMap(([title, theme, own]) => [false, true].flatMap((d) => pairs(load(at, d, theme, own), at).map((p) => ({ ...p, name: `${title}, ${d ? '어두운' : '밝은'} 화면: ${p.name}` }))));
+  return [...pairs(load(at), at), ...dark, ...themed].map((p) => {
     // 보통 눈과 세 가지 색약 가운데 가장 나쁜 값
     let lc = Infinity, de = Infinity, worst = '';
     for (const [name, m] of Object.entries(CVD)) {

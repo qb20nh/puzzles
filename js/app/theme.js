@@ -1,37 +1,86 @@
-// 유리 테마 (js/theme/): 사용자가 받겠다고 할 때만 받아서 켠다. 이 모듈은 단추와 설정만 맡는다.
+// 테마 고르기 (js/theme/): 사용자가 고를 때만 받아서 켠다. 이 모듈은 고르는 창과 설정만 맡고, 공통 엔진은 js/theme/theme.js다.
 // HTML-in-Canvas(크롬 157부터)가 없는 브라우저에서는 단추를 보이지 않는다
 import { $, HOME } from './dom.js';
-import { themeOf, setTheme, glassClear, setGlassClear } from './store.js';
+import { themeOf, setTheme, themesGot, addTheme, glassClear, setGlassClear, tone, setTone } from './store.js';
 import { toast } from './toast.js';
 
-const button = $('btheme'), clear = $('bclear');
+/** 테마 목록. kb: 이 테마만의 크기. 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 @type {Record<string, { title: string, note: string, kb: number }>} */
+const THEMES = {
+  glass: { title: '유리', note: '뒤가 비치고 휘어 보이는 단추', kb: 9 },
+  material: { title: '머티리얼', note: '고른 색으로 물드는 둥근 모양', kb: 9 },
+};
+const SHARED = 121; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
+/** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */
+const TONES = { 파랑: 258, 청록: 200, 초록: 150, 노랑: 95, 주황: 55, 빨강: 25, 분홍: 350, 보라: 300, '퍼즐마다 다르게': -1 };
+
+const button = $('btheme'), sheet = /** @type {HTMLDialogElement} */ ($('themedlg')), list = $('themes');
 const forced = matchMedia('(forced-colors: active)'), solid = matchMedia('(prefers-reduced-transparency: reduce)');
-/** @type {{ off(): void, setClear(on: boolean): void } | null} 켜져 있는 테마 */
+/** @type {{ name: string, off(): void, set(options: any): void } | null} 켜져 있는 테마 */
 let live = null;
-let busy = false;
+let busy = '';
 
 const supported = () => {
   const c = /** @type {any} */ (document.createElement('canvas'));
   c.setAttribute('content', 'drawable'); // 옛 크롬의 시험판은 메서드만 있고 이 속성을 모른다
   return c.content === 'drawable' && 'texElementSubImage2D' in WebGL2RenderingContext.prototype;
 };
-const label = () => {
-  button.textContent = busy ? '유리 테마 받는 중…' : live ? '유리 테마 끄기' : themeOf() ? '유리 테마 켜기' : '유리 테마 받기 (120KB)'; // 크기는 tests/check.js가 확인한다
-  clear.hidden = !live || !solid.matches; // 기기에서 투명 효과를 꺼 둔 사람에게만
-  clear.textContent = glassClear() ? '불투명하게' : '투명하게';
-};
-const styles = () => new Promise((resolve, reject) => {
+const options = () => ({ clear: glassClear(), tone: tone() });
+
+// ---------- 고르는 창 ----------
+/** @type {(() => void)[]} */
+const redo = [];
+const make = (tag, cls, text = '') => { const el = document.createElement(tag); el.className = cls; el.textContent = text; return el; };
+function build() {
+  const pick = (name, title, note) => {
+    const b = /** @type {HTMLButtonElement} */ (make('button', 'themeopt')), state = make('span', 'themestate');
+    b.type = 'button'; b.dataset.name = name; b.append(make('b', '', title), make('span', 'themenote', note), state);
+    b.addEventListener('click', () => choose(name));
+    redo.push(() => {
+      const on = (live ? live.name : '') === name, t = THEMES[name], got = themesGot();
+      b.setAttribute('aria-pressed', String(on));
+      state.textContent = busy === name && busy ? '받는 중…' : on ? '켜짐' : !t || got.includes(name) ? '' : `받기 ${t.kb + (got.length ? 0 : SHARED)}KB`;
+    });
+    list.append(b);
+  };
+  pick('', '기본', '종이에 그린 듯한 모양');
+  for (const [name, t] of Object.entries(THEMES)) pick(name, t.title, t.note);
+  const clear = /** @type {HTMLButtonElement} */ (make('button', 'btn themeclear')); clear.type = 'button';
+  clear.addEventListener('click', () => { setGlassClear(!glassClear()); live?.set(options()); show(); });
+  const tones = make('div', 'tones'); tones.setAttribute('role', 'group'); tones.setAttribute('aria-label', '테마 색');
+  for (const [name, hue] of Object.entries(TONES)) {
+    const b = /** @type {HTMLButtonElement} */ (make('button', 'tone' + (hue < 0 ? ' many' : ''))); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.style.setProperty('--tone', String(hue));
+    b.addEventListener('click', () => { setTone(hue); live?.set(options()); show(); });
+    redo.push(() => b.setAttribute('aria-pressed', String(tone() === hue)));
+    tones.append(b);
+  }
+  redo.push(() => {
+    clear.hidden = live?.name !== 'glass' || !solid.matches; // 기기에서 투명 효과를 꺼 둔 사람에게만
+    clear.textContent = glassClear() ? '유리를 불투명하게' : '유리를 투명하게';
+    tones.hidden = live?.name !== 'material';
+  });
+  list.after(tones, clear);
+}
+const show = () => { for (const f of redo) f(); };
+
+// ---------- 받기 ----------
+const styles = (name) => new Promise((resolve, reject) => {
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = HOME + 'js/theme/glass.css';
+  link.href = HOME + 'js/theme/' + name + '.css';
   link.onload = () => resolve(link);
-  link.onerror = () => { link.remove(); reject(new Error('glass.css')); };
+  link.onerror = () => { link.remove(); reject(new Error(name + '.css')); };
   document.head.append(link);
 });
-/** @type {Promise<any> | null} */
-let files = null;
-const load = () => (files = files || Promise.all([import(HOME + 'js/theme/glass.js'), styles()]).then(([m]) => m).catch((e) => { files = null; throw e; }));
+/** @type {Record<string, Promise<any>>} */
+const files = {};
+/** 한 번 받은 파일은 다시 받지 않는다. 받지 못한 것만 다음에 다시 */
+const once = (key, get) => (files[key] = files[key] || get().catch((e) => { delete files[key]; throw e; }));
+const load = async (name) => {
+  const [m] = await Promise.all([once(name, () => import(HOME + 'js/theme/' + name + '.js')), once('theme.css', () => styles('theme')).then(() => once(name + '.css', () => styles(name)))]);
+  return m;
+};
 
+// ---------- 켜고 끄기 ----------
 /** 켜고 끌 때 옅어졌다가 새 모습으로 다시 떠오른다. startViewTransition은 바뀌는 동안 누른 것을 버리므로 쓰지 않는다 @param {() => void} change */
 const blend = async (change) => {
   if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
@@ -41,36 +90,45 @@ const blend = async (change) => {
 };
 /** 누르고 있던 것(끌기 등)을 뗄 때까지 기다린다: 손 밑에서 화면이 바뀌지 않게 */
 const letGo = async () => { while (document.querySelector(':active')) await new Promise((r) => setTimeout(r, 50)); };
-async function turnOn() {
-  if (busy || live || forced.matches) return;
-  busy = true;
-  label();
+const turnOff = () => { live?.off(); live = null; show(); };
+async function turnOn(name) {
+  if (busy || live?.name === name || forced.matches) return;
+  busy = name;
+  show();
   try {
-    const m = await load(), made = await m.ready();
+    const m = await load(name), made = await m.ready();
     await letGo();
     if (forced.matches) throw new Error('forced-colors');
-    await blend(() => { live = m.start({ made, clear: glassClear(), lost: () => { turnOff(); toast('그래픽 연결이 끊겨 유리 테마를 껐습니다.'); } }); });
-    setTheme('glass');
+    await blend(() => {
+      turnOff();
+      live = { name, ...m.start({ made, options: options(), lost: () => { turnOff(); toast('그래픽 연결이 끊겨 테마를 껐습니다.'); } }) };
+    });
+    setTheme(name);
+    addTheme(name);
   } catch (e) {
     console.error(e);
-    toast('유리 테마를 켜지 못했습니다. 인터넷 연결을 확인하십시오.');
+    toast('테마를 켜지 못했습니다. 인터넷 연결을 확인하십시오.');
   }
-  busy = false;
-  label();
+  busy = '';
+  show();
 }
-function turnOff() {
-  live?.off();
-  live = null;
-  label();
-}
+const choose = (name) => {
+  if (name) return turnOn(name);
+  if (!live || busy) return undefined;
+  setTheme('off');
+  return blend(turnOff);
+};
+
+/** 테마가 켜져 있거나 켜는 중인지 */
+export const themeOn = () => !!live || !!busy;
 
 export function startTheme() {
   if (!supported()) return;
-  const show = () => { button.hidden = forced.matches; if (forced.matches) turnOff(); label(); }; // 색을 직접 정한 화면(고대비)에서는 쓰지 않는다
-  button.addEventListener('click', () => { if (live) { setTheme('off'); blend(turnOff); } else turnOn(); });
-  clear.addEventListener('click', () => { setGlassClear(!glassClear()); live?.setClear(glassClear()); label(); });
-  forced.addEventListener('change', show);
-  solid.addEventListener('change', label);
-  show();
-  if (themeOf() === 'glass') turnOn();
+  const allow = () => { button.hidden = forced.matches; if (forced.matches) { sheet.close(); turnOff(); } }; // 색을 직접 정한 화면(고대비)에서는 쓰지 않는다
+  button.addEventListener('click', () => { if (!redo.length) build(); show(); sheet.show(); });
+  forced.addEventListener('change', allow);
+  solid.addEventListener('change', show);
+  allow();
+  const name = themeOf();
+  if (name && Object.hasOwn(THEMES, name)) turnOn(name);
 }

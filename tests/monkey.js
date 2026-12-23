@@ -1,6 +1,6 @@
 // 마구 눌러 보기: 진짜 브라우저에서 아무렇게나 조작하며 오류·멈칫함·메모리 누수를 찾는다
 //   bun tests/monkey.js [퍼즐,…|all] [동작 수] [씨앗]     예: bun tests/monkey.js pipes 300 7
-//   THEME=glass를 주면 유리 테마(js/theme/)를 켠 채 돌린다. 켜고 끄기도 섞는다
+//   THEME=<이름>(glass, material)을 주면 그 테마(js/theme/)를 켠 채 돌린다. 다른 테마로 바꾸기, 끄기, 색 고르기도 섞는다
 //   LAG=1을 주면 느린 휴대폰(Lighthouse의 저사양 기준보다 두 배 느린 기기)만큼 늦춰 멈칫함도 잰다. PC를 가만히 두고 잴 것
 // 아무렇게나 고르는 차례는 씨앗으로 정하므로, 실패하면 같은 씨앗으로 다시 해 볼 수 있다. 보는 것:
 //   마구 누르기  누르기·끌기·키·단추·난이도·앞뒤로 가기·화면 돌리기 사이 어디서도 오류가 없고 화면이 온전한지
@@ -96,7 +96,10 @@ const INJECT = `(() => {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, windowsVirtualKeyCode: vk, modifiers });
   };
   const boxOf = (css) => run(`(() => { const e = document.querySelector(${JSON.stringify(css)}); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? [r.x, r.y, r.width, r.height] : null; })()`);
+  /** 창이 아래에서 밀려 올라오는 동안에는 단추가 아직 화면 밖에 있다: 사람처럼 단추가 보이고 멈춘 다음에 누른다 */
+  const settled = async (css) => { for (let i = 0, old = ''; i < 60; i++) { const now = await run(`(() => { const e = document.querySelector(${JSON.stringify(css)}); if (!e || !e.closest('dialog[open]')) return ''; const r = e.getBoundingClientRect(); return [r.x, r.y].map(Math.round) + ''; })()`); if (!now || now === old) return; old = now; await wait(25); } };
   const click = async (css) => {
+    await settled(css);
     await run(`document.querySelector(${JSON.stringify(css)})?.scrollIntoView({ block: 'nearest' }); 0`);
     const r = await boxOf(css);
     if (r) await tap(r[0] + r[2] / 2, r[1] + r[3] / 2);
@@ -154,7 +157,7 @@ const INJECT = `(() => {
     ['시간 숨기기', 1, () => click('#btime')],
     ['빨리 갈아타기', 2, () => run(`for (const m of ['easy', 'hard', 'normal']) location.hash = '${''}' + (location.hash.slice(1).split('/')[0] || 'queens') + '/' + m`)],
   ];
-  if (THEME) ROAM.push(['테마 켜고 끄기', 3, () => run("document.getElementById('btheme').click()")]);
+  if (THEME) ROAM.push(['테마 켜고 끄기', 3, () => run(`{ document.getElementById('btheme')?.click(); const all = [...document.querySelectorAll('.themeopt, .tone')].filter((b) => b.offsetWidth); all[${Math.floor(rnd() * 1e6)} % all.length]?.click(); if (${rnd() < .8}) document.getElementById('themedlg')?.close(); }`)]);
   const choose = (list) => { let k = rnd() * list.reduce((s, a) => s + a[1], 0); return list.find((a) => (k -= a[1]) < 0) || list[0]; };
   const closeDialogs = async () => { for (let i = 0; i < 3 && (await run("!!document.querySelector('dialog[open]')")); i++) { await key('Escape'); await wait(30); } };
 

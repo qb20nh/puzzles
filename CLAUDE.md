@@ -36,7 +36,7 @@
   - `:has()`는 쓰지 않습니다. 판에서 무엇이 바뀔 때마다 브라우저가 화면 전체의 모양을 다시 계산합니다. 지금 보이는 화면은 `<html>`의 `.playing`·`.crediting`, 빈 판은 `#board.blank`로 압니다.
   - 끝없이 도는 애니메이션은 "불러오는 중" 표지와 판(`PZ.board`) 안에만 씁니다. 판 안의 것은 CSS에 `infinite`로 적기만 하면 `PZ.calm`이 저절로 맡아, 조작이 4초 없으면 멈춰 둔 채 1초에 다섯 번만 넘깁니다. `steps()`는 덜 바뀌어 보여도 일을 줄이지 못합니다. 매초 바뀌는 글자는 글자 마디의 내용(`data`)만 고칩니다.
 - `js/catalog.js`: 퍼즐 목록입니다.
-- `icons/all.svg`: 목록 카드의 아이콘을 모두 담은 한 파일입니다(카드는 `all.svg#svgView(viewBox(…))`, 주소는 `tests/icons.js`의 `iconOf`가 만듭니다). 따로 두면 느린 3G에서 앱 파일이 0.7초 늦어지고, 서비스 워커가 못 받은 것은 오프라인에서 비므로 나누지 않습니다. `tests/sheet.js`가 되풀이를 줄여 적습니다. 압축한 크기(brotli 4단계, zstd 3단계)를 2,048바이트 안으로 지키되, 줄이려고 색이나 테두리를 바꾸지 않습니다. `tests/icons.js`(모양 `ICONS`, 색 `PAINT`)를 고치고 `bun run readme`로 만듭니다. 기본 색은 `style.css`에서 읽습니다. 숫자 없이 도형만 쓰고 색상은 실제 판과 맞춥니다.
+- `icons/all.svg`: 목록 카드의 아이콘을 모두 담은 한 파일입니다(카드는 `all.svg#svgView(viewBox(…))`, 주소는 `tests/icons.js`의 `iconOf`가 만듭니다). 따로 두면 느린 3G에서 앱 파일이 0.7초 늦어지고, 서비스 워커가 못 받은 것은 오프라인에서 비므로 나누지 않습니다. `tests/sheet.js`가 되풀이를 줄여 적고, 적는 차례는 `tests/pack.js`가 찾아 `tests/order.json`에 적습니다. 배포 서버가 보내는 크기(brotli, zstd)를 2,048바이트 안으로 지키되, 줄이려고 색이나 테두리를 바꾸지 않습니다. 서버의 압축은 bun의 기본값과 달라서 `tests/pack.js`의 설정으로 재고, 배포한 뒤 `curl -H "Accept-Encoding: zstd"`(와 `br`)로 확인합니다. `tests/icons.js`(모양 `ICONS`, 색 `PAINT`)를 고치고 `bun run readme`로 만듭니다. 기본 색은 `style.css`에서 읽습니다. 숫자 없이 도형만 쓰고 색상은 실제 판과 맞춥니다.
 - `js/app/*.js`: 화면을 담당하는 ES 모듈입니다.
 - `js/<퍼즐>.js`: 퍼즐마다 생성기, 풀이기, 규칙 검사, 그리기를 담습니다.
 - `js/worker.js`: 문제를 화면과 따로 만드는 일꾼입니다.

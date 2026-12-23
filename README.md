@@ -51,7 +51,7 @@
 
 - `js/<퍼즐>.js`: 퍼즐 하나. `PZ.register`에 문제 만들기(`generate`), 답 세기(`solveCount`), 규칙 검사(`evaluate`), 판 그리기(`mount`)를 넘깁니다. 지켜야 할 모양은 `js/types.d.ts`의 `Puzzle`입니다.
 - `js/common.js`, `js/entry.js`: 퍼즐들이 함께 쓰는 도구. `js/worker.js`: 문제를 화면과 따로 만드는 일꾼.
-- `icons/all.svg`: 목록 카드의 퍼즐 아이콘을 모두 담은 한 파일. 카드마다 `all.svg#svgView(viewBox(…))`로 자기 자리만 보입니다. 압축해서 받는 크기는 2KB 안쪽입니다. `tests/icons.js`(그림)와 `tests/sheet.js`(줄여 적기)가 만들므로 손으로 고치지 않습니다. 색상은 실제 판과 같고 더 진합니다.
+- `icons/all.svg`: 목록 카드의 퍼즐 아이콘을 모두 담은 한 파일. 카드마다 `all.svg#svgView(viewBox(…))`로 자기 자리만 보입니다. 압축해서 받는 크기는 2KB 안쪽입니다. `tests/icons.js`(그림)와 `tests/sheet.js`(줄여 적기)가 만들고 `tests/pack.js`가 가장 작게 압축되는 차례를 찾으므로 손으로 고치지 않습니다. 색상은 실제 판과 같고 더 진합니다.
 - `icon.svg`, `icon-180.png`: 사이트 아이콘 (탭, 아이폰 홈 화면). 16칸 격자의 정수 자리에만 그려 16의 배수 크기에서 번지지 않습니다. 목록 제목 옆의 그림도 같습니다(`index.html`).
 - `js/app/`: 화면 (ES 모듈). `main.js` 길찾기와 단추·키, `session.js` 푸는 판 하나(시간·되돌리기·이어 풀기·완료), `stages.js` 스테이지 고르기, `menu.js` 목록과 만든 분들, `rules.js` 규칙 창, `maker.js` 문제 만들기, `loader.js` 퍼즐 스크립트 받기, `space.js` 만드는 동안 자리 잡기, `store.js` 이 기기에 적는 것, `toast.js` 알림, `dom.js` 공통.
 

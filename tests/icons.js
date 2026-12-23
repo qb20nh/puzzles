@@ -3,7 +3,8 @@
 // 색상은 실제 판과 같고, 작게 보이므로 판보다 진하게 칠한다.
 // 48px에서 한 단위가 화소 둘이다. 가로·세로 가장자리(선은 두께까지 쳐서)는 모두 0.5의 배수에 두어 흐려지지 않게 한다 (어긋나면 아래 aligned가 멈춘다).
 // 24×24. 칸 4×4: 칸 4.5, 사이 1 (48px에서 화소에 맞는다). R 네모, O 동그라미, P 선, c(i) 칸 가운데, x0(i) 칸 왼쪽 끝
-const { sheet, at } = require('./sheet.js');
+const fs = require('fs'), path = require('path');
+const { parts, render, at } = require('./sheet.js');
 const R=(c,x,y,w,h,r=.75)=>`<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`,O=(c,x,y,r)=>`<circle class="${c}" cx="${x}" cy="${y}" r="${r}"/>`,P=(c,d)=>`<path class="${c}" d="${d}"/>`;
 const c=(i)=>3.75+5.5*i,x0=(i)=>1.5+5.5*i;
 const T=(rows,k)=>rows.map((r,y)=>[...r].map((ch,x)=>k[ch]?R(k[ch],x0(x),x0(y),4.5,4.5):'').join('')).join('');
@@ -47,7 +48,7 @@ const dash = '; stroke-dasharray: 1.4 1.6', INK = 'var(--ink)', CARD = 'var(--ca
 /** 클래스마다 칠하는 법 */
 const PAINT = {
   f: fill('var(--f)'), f2: fill(mix('var(--f)', '32%')), st: fill('var(--f)'), d: fill(DARK), q: fill(mix('var(--line)', '38%')), i: fill(INK), dotc: fill(CARD), dotm: fill(DARK),
-  n: line(INK, 1, '; stroke-linecap: square'), s: line(INK, 1.5), s2: line(INK, 1.5), ex: line(INK, 1, '; stroke-linecap: butt'), kk: line(CARD, 1), oc: line(CARD, 1.5), om: line(DARK, 1.5),
+  n: line(INK, 1), s: line(INK, 1.5), s2: line(INK, 1.5), ex: line(INK, 1, '; stroke-linecap: butt'), kk: line(CARD, 1), oc: line(CARD, 1.5), om: line(DARK, 1.5),
   wf: line('var(--f)', 2.5), wa: line(hue(165), 2.5), lk: line('var(--blue)', 2.5), wp: line('var(--water)', 2.5), pg: line(mix(INK, 'var(--mix-pipe)', mix('var(--line)', '25%')), 2.5),
   p: fill(CARD, INK), rf: fill(CARD, 'var(--f)') + '; stroke-width: 1.75', ra: fill(CARD, hue(165)) + '; stroke-width: 1.75', rg: fill(mix('var(--line)', '38%'), 'var(--blue)') + '; stroke-width: .625',
   v1: fill(mix('var(--f)', '22%')), v2: fill(mix('var(--f)', '45%')), v3: fill(mix('var(--f)', '72%')), v4: fill('var(--f)'),
@@ -89,21 +90,33 @@ function aligned(id, art) {
   }
 }
 
-/** 파일 안에서 놓는 차례: 비슷한 그림끼리 가까이 두어 가장 작게 압축되는 차례를 찾아 적은 것이다 (목록의 차례와는 상관없다) */
-const ORDER = 'nonogram pipes numbrix masyu hashi hitori klotski numberlink kakuro sumpath chess shikaku lits jigsaw queens binairo seen tapa tilt skyscraper futoshiki'.split(' ');
-const places = (ids) => [...ORDER.filter((id) => ids.includes(id)), ...ids.filter((id) => !ORDER.includes(id))];
-/** 카드에 적을 주소 @param {string[]} ids 모든 퍼즐 */
-exports.iconOf = (id, ids) => 'icons/all.svg' + at(places(ids).indexOf(id));
-/** 모든 퍼즐의 아이콘을 담은 SVG 파일 하나의 내용 @param {string[]} ids */
-exports.icons = (css, ids) => {
+/** 적는 차례 (tests/pack.js가 가장 작게 압축되는 것을 찾아 적은 것. 없거나 그림을 고쳐 맞지 않는 아이콘은 그린 차례 그대로) */
+const ORDER = (() => { const f = path.join(__dirname, 'order.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { attrs: [], vars: [], icons: [] }; })();
+/** list를 names의 차례로. names에 없는 것은 뒤에 둔다 */
+const sorted = (list, names, name = (x) => x) => { const at = (x) => { const i = names.indexOf(name(x)); return i < 0 ? names.length : i; }; return [...list].sort((a, b) => at(a) - at(b)); };
+/** 카드에 적을 주소 */
+exports.iconOf = (id) => 'icons/all.svg' + at(sorted(Object.keys(ICONS), ORDER.icons.map((i) => i[0])).indexOf(id));
+/** 모든 퍼즐의 아이콘을 적을 차례대로 나눈 것 @param {string} css style.css의 글 */
+const layout = exports.layout = (css) => {
   const [light, dark] = tokens(css);
   for (const [k, [a, b]] of Object.entries(OWN)) { light[k] = a; dark[k] = b; }
-  const icons = places(ids).map((id) => {
-    if (!ICONS[id]) throw new Error('tests/icons.js에 아이콘이 없습니다: ' + id);
-    const [h, art] = ICONS[id], names = [...new Set([...art.matchAll(/class="([^"]+)"/g)].map((m) => m[1]))];
-    for (const n of names) if (!PAINT[n]) throw new Error(id + ': 칠하는 법이 없는 클래스 ' + n);
+  const icons = Object.entries(ICONS).map(([id, [h, art]]) => {
+    for (const [, n] of art.matchAll(/class="([^"]+)"/g)) if (!PAINT[n]) throw new Error(id + ': 칠하는 법이 없는 클래스 ' + n);
     aligned(id, art);
-    return [id, hue(h), art];
+    return /** @type {[string, string, string]} */ ([id, hue(h), art]);
   });
-  return sheet({ icons, paint: PAINT, light, dark });
+  const all = parts({ icons, paint: PAINT, light, dark });
+  for (const icon of all.list) {
+    icon.runs.forEach((r, i) => { r.was = i; r.bits.forEach((b, j) => { b.was = j; }); });
+    const want = (ORDER.icons.find((i) => i[0] === icon.id) || [])[1];
+    // 묶음과 조각의 수가 그대로일 때만
+    if (!want || want.length !== icon.runs.length || want.some(([r, ...bits]) => bits.length !== icon.runs[r]?.bits.length)) continue;
+    icon.runs = want.map(([r, ...bits]) => ({ ...icon.runs[r], bits: bits.map((b) => icon.runs[r].bits[b]) }));
+  }
+  return { list: sorted(all.list, ORDER.icons.map((i) => i[0]), (i) => i.id), vars: sorted(all.vars, ORDER.vars, (v) => v.name), attrs: sorted(all.attrs, ORDER.attrs) };
+};
+/** 모든 퍼즐의 아이콘을 담은 SVG 파일 하나의 내용 @param {string[]} ids 모든 퍼즐 */
+exports.icons = (css, ids) => {
+  for (const id of ids) if (!ICONS[id]) throw new Error('tests/icons.js에 아이콘이 없습니다: ' + id);
+  return render(layout(css));
 };

@@ -3,9 +3,9 @@
 //   보일 자리는 주소의 #svgView(viewBox(…))로 고르므로(at) 파일 안에 이름이나 <view>가 없다.
 // - 둥근 네모는 안쪽 네모에 같은 색 둥근 테를 두른 path로, 동그라미는 길이가 0인 굵은 선으로 적는다. 그래서 색과 굵기가 같은 것은 path 하나에 모인다.
 // - 클래스를 쓰지 않는다. 같은 속성을 그대로 되풀이해 적는 편이 압축하면 더 작다.
-// - 속성의 차례와 아이콘을 놓는 차례(tests/icons.js의 ORDER)도 압축한 크기를 보고 골랐다.
-// - 좌표는 48px에서 1화소가 1이고 첫 칸의 가운데가 0이다. 첫 점 말고는 모두 상대 좌표라, 같은 모양은 어디서나 같은 글이 된다.
-const K = 2, ZERO = 7.5, PITCH = 50, ROUND = 3;
+// - 아이콘, 색, 칸을 적는 차례는 그림에 영향이 없다. 압축한 크기가 가장 작은 차례를 tests/pack.js가 찾아 tests/order.json에 적어 둔다.
+// - 좌표는 48px에서 1화소가 2이고 첫 칸의 가운데가 0이다. 첫 점 말고는 모두 상대 좌표라, 같은 모양은 어디서나 같은 글이 된다.
+const K = 4, ZERO = 15, PITCH = 100, ROUND = 6;
 /** place번째 아이콘만 보이게 하는 주소 뒷부분 */
 exports.at = (place) => `#svgView(viewBox(${-ZERO},${place * PITCH - ZERO},${24 * K},${24 * K}))`;
 
@@ -44,24 +44,33 @@ function write(list) {
   return s;
 }
 
-/** @param {{ icons: [string, string, string][], paint: Record<string, string>, light: Record<string, string>, dark: Record<string, string> }} from icons: [id, 그 퍼즐의 색(var(--f)), 그림] */
-exports.sheet = ({ icons, paint, light, dark }) => {
+/** 속성을 적는 차례 */
+const ATTRS = ['d', 'stroke-dasharray', 'stroke-linecap', 'fill', 'stroke', 'stroke-width', 'color'];
+/**
+ * 그림을 path 묶음으로 나눈다. 색과 그리는 법이 같은 것은 path 하나로 모은다: 사이에 놓인 것과 겹치지 않을 때만 앞으로 당기므로 그림은 같다
+ * @param {{ icons: [string, string, string][], paint: Record<string, string>, light: Record<string, string>, dark: Record<string, string> }} from icons: [id, 그 퍼즐의 색(var(--f)), 그림]
+ */
+exports.parts = ({ icons, paint, light, dark }) => {
   const INK = 'var(--ink)';
   /** 칠하는 법 글에서 값 하나 */
   const get = (d, k) => (new RegExp('(?:^|; )' + k + ': ([^;]+)').exec(d) || [])[1];
-  const width = (w) => (num(w) === num(ROUND) ? '' : ` stroke-width="${num(w)}"`);
-  let body = icons.map(([id, own, art]) => {
-    /** 그리는 법과 색이 같은 것은 path 하나로 모은다. 사이에 놓인 것과 겹치지 않을 때만 앞으로 당기므로 그림은 같다 @type {{ how: string, color: string, list: any[], boxes: number[][] }[]} */
+  const width = (w) => (num(w) === num(ROUND) ? {} : { 'stroke-width': num(w) });
+  // 색: 어두운 화면에서도 같은 값은 그 자리에 바로 적고, 달라지는 것만 변수로
+  const fixed = (s) => s.replace(/var\((--[\w-]+)\)/g, (v, n) => { if (!light[n]) throw new Error('없는 값 ' + n); return dark[n] && dark[n] !== light[n] ? v : fixed(light[n]); }).replace(/, /g, ',');
+  const vars = new Set(), need = (s) => { for (const [, n] of s.matchAll(/var\((--[\w-]+)\)/g)) if (!vars.has(n)) { vars.add(n); need(fixed(light[n])); need(fixed(dark[n])); } };
+  const list = icons.map(([id, own, art]) => {
+    /** @type {{ attrs: Record<string, string>, bits: any[][], boxes: number[][] }[]} */
     const runs = [];
     /** @param {number} half 선 굵기의 반 */
-    const add = (how, color, list, half) => {
-      const at = list.filter((p) => p.length > 2), xs = at.map((p) => p[1]), ys = at.map((p) => p[2]);
+    const add = (how, color, steps, half) => {
+      const attrs = { ...how, color: fixed(color) }, xs = steps.filter((p) => p.length > 2).map((p) => p[1]), ys = steps.filter((p) => p.length > 2).map((p) => p[2]);
+      for (const v of Object.values(attrs)) need(v);
       const b = [Math.min(...xs) - half, Math.min(...ys) - half, Math.max(...xs) + half, Math.max(...ys) + half];
-      const same = (r) => r && r.how === how && r.color === color, apart = (o) => o[0] >= b[2] || b[0] >= o[2] || o[1] >= b[3] || b[1] >= o[3];
+      const same = (r) => r && JSON.stringify(r.attrs) === JSON.stringify(attrs);
       let i = runs.length - 1;
-      while (i >= 0 && !same(runs[i]) && runs[i].boxes.every(apart)) i--;
-      if (!same(runs[i])) i = runs.push({ how, color, list: [], boxes: [] }) - 1;
-      runs[i].list.push(...list);
+      while (i >= 0 && !same(runs[i]) && runs[i].boxes.every((o) => apart(o, b))) i--;
+      if (!same(runs[i])) i = runs.push({ attrs, bits: [], boxes: [] }) - 1;
+      for (const p of steps) if (p[0] === 'M') runs[i].bits.push([p]); else runs[i].bits.at(-1).push(p);
       runs[i].boxes.push(b);
     };
     for (const [, el, cls, rest] of art.matchAll(/<(rect|circle|path) class="(\w+)" ([^>]*)\/>/g)) {
@@ -71,27 +80,36 @@ exports.sheet = ({ icons, paint, light, dark }) => {
         const dot = [['M', p('cx'), p('cy')], ['O']], r = n('r');
         if (stroke) add(width(2 * r + w), stroke, dot, r + w / 2);
         add(width(2 * r - (stroke ? w : 0)), fill, dot, r);
-      } else if (el === 'rect' && !stroke && +a.rx >= 0.5) add('', fill, box(p('x') + ROUND / 2, p('y') + ROUND / 2, n('width') - ROUND, n('height') - ROUND), ROUND / 2);
+      } else if (el === 'rect' && !stroke && +a.rx >= 0.5) add({}, fill, box(p('x') + ROUND / 2, p('y') + ROUND / 2, n('width') - ROUND, n('height') - ROUND), ROUND / 2);
       else {
         const list = el === 'rect' ? box(p('x'), p('y'), n('width'), n('height'), n('rx') || 0) : steps(a.d), cap = get(d, 'stroke-linecap'), dash = get(d, 'stroke-dasharray');
-        if (!stroke) add(' stroke="none"', fill, list, 0);
-        else if (fill === 'none') add((dash ? ` stroke-dasharray="${dash.split(' ').map((v) => num(+v * K)).join(' ')}"` : '') + (cap ? ` stroke-linecap="${cap}"` : '') + ' fill="none"' + width(w), stroke, list, w / 2);
-        else if (stroke === INK) add(` stroke="${INK}"` + width(w), fill, list, w / 2);
+        if (!stroke) add({ stroke: 'none' }, fill, list, 0);
+        else if (fill === 'none') add({ fill, ...width(w), ...(cap && { 'stroke-linecap': cap }), ...(dash && { 'stroke-dasharray': dash.split(' ').map((v) => num(+v * K)).join(' ') }) }, stroke, list, w / 2);
+        else if (stroke === INK) add({ stroke, ...width(w) }, fill, list, w / 2);
         else throw new Error(id + ': 적을 줄 모르는 칠 ' + d);
       }
     }
-    return `<g transform="translate(0 ${PITCH})">` + runs.map(({ how, color, list }) => `<path d="${write(list)}"${how} color="${color}"/>`).join('');
-  }).join('').replace(/^<g [^>]*>/, '') + '</g>'.repeat(icons.length - 1);
-  // 색: 어두운 화면에서도 같은 값은 그 자리에 바로 적고, 달라지는 것만 변수로
-  const fixed = (s) => s.replace(/var\((--[\w-]+)\)/g, (v, n) => { if (!light[n]) throw new Error('없는 값 ' + n); return dark[n] && dark[n] !== light[n] ? v : fixed(light[n]); });
-  body = fixed(body);
-  const vars = new Set(), need = (s) => { for (const [, n] of s.matchAll(/var\((--[\w-]+)\)/g)) if (!vars.has(n)) { vars.add(n); need(fixed(light[n])); need(fixed(dark[n])); } };
-  need(body);
-  const put = (from) => [...vars].map((n) => `${n}:${fixed(from[n])}`).join(';');
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" stroke="currentColor" stroke-width="${ROUND}" stroke-linecap="round" stroke-linejoin="round"><style>:root{${put(light)}}@media (prefers-color-scheme:dark){:root{${put(dark)}}}</style>${body}</svg>\n`.replace(/, /g, ',');
-  // 변수 이름은 자주 쓰는 차례로 한 글자씩
-  const n = new Map();
-  for (const [m] of svg.matchAll(/--[a-z][\w-]*/g)) n.set(m, (n.get(m) || 0) + 1);
-  const names = new Map([...n].sort((a, b) => b[1] - a[1]).map(([m], i) => [m, '--' + LETTERS[i]]));
-  return svg.replace(/--[a-z][\w-]*/g, (m) => names.get(m));
+    return { id, runs };
+  });
+  // 변수 이름은 나온 차례로 한 글자씩
+  const names = new Map([...vars].map((n, i) => [n, '--' + LETTERS[i]])), short = (s) => s.replace(/--[a-z][\w-]*/g, (m) => names.get(m));
+  for (const { runs } of list) for (const { attrs } of runs) for (const k of Object.keys(attrs)) attrs[k] = short(attrs[k]);
+  return { list, vars: [...vars].map((n) => ({ name: names.get(n), light: short(fixed(light[n])), dark: short(fixed(dark[n])) })), attrs: ATTRS };
+};
+const apart = (a, b) => a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3];
+/** 두 묶음의 차례를 바꿔도 그림이 같은가 */
+exports.free = (a, b) => a.boxes.every((x) => b.boxes.every((y) => apart(x, y)));
+
+/** 묶음 하나의 글. 한 번 만든 것은 그대로 쓴다: 차례를 찾을 때 수십만 번 부른다 */
+const path = (r, attrs) => {
+  if (!r.text) { r.text = write(r.bits.flat()); r.tag = ''; }
+  const key = attrs.join();
+  if (!r.tag || r.key !== key) { r.key = key; r.tag = '<path ' + attrs.filter((k) => k === 'd' || k in r.attrs).map((k) => `${k}="${k === 'd' ? r.text : r.attrs[k]}"`).join(' ') + '/>'; }
+  return r.tag;
+};
+/** 묶음들을 SVG 글로 @param {ReturnType<typeof exports.parts>} from */
+exports.render = ({ list, vars, attrs }) => {
+  const body = list.map(({ runs }) => runs.map((r) => path(r, attrs)).join('')).join(`<g transform="translate(0 ${PITCH})">`) + '</g>'.repeat(list.length - 1);
+  const put = (k) => vars.map((v) => `${v.name}:${v[k]}`).join(';');
+  return `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" stroke="currentColor" stroke-width="${ROUND}" stroke-linecap="round" stroke-linejoin="round"><style>:root{${put('light')}}@media (prefers-color-scheme:dark){:root{${put('dark')}}}</style>${body}</svg>\n`;
 };

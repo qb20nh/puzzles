@@ -1,7 +1,5 @@
 /* 테마가 함께 쓰는 화면 짜임 (js/theme/theme.js). 색·모양은 테마 파일(glass.css 따위)이 맡는다.
    style.css가 뒤에 오므로 모든 규칙을 .themed 아래에 적어 이긴다. 테마 파일은 이 뒤에 온다 */
-@font-face { font-family: "Simsim Sans"; src: url(theme.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
-
 /* ---- 화면 짜임 ---- 내용은 캔버스 안에, 막대와 단추는 그 위에 고정 */
 .themed .themepage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; touch-action: pan-y pinch-zoom; }
 .themed .themeworld { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; padding-top: var(--theme-top, 72px); }
@@ -30,20 +28,19 @@
 .themed dialog:not([open]) { pointer-events: none; }
 .themed :is(.sheet, .sheet *) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 38%, transparent) transparent; }
 
-/* 켤 때 잠깐 두는 준비 (theme.js) */
-.themed .themedrill { position: fixed; z-index: 6; left: 4px; top: 4px; width: 60px; height: 40px; opacity: .012; filter: brightness(.9); pointer-events: none; will-change: transform; }
+/* 켤 때 잠깐 두는 준비 (theme.js): 창이 덮은 막대 글자의 오림, 자라는 창의 마스크 */
+.themed .themedrill { position: fixed; z-index: 6; left: 4px; top: 4px; width: 60px; height: 40px; opacity: .012; pointer-events: none; will-change: transform; }
 .themed .themedrill p { margin: 0; background: var(--accent); will-change: transform, opacity; opacity: .5; clip-path: path(evenodd, "M-9 -9h99v99h-99zM9 3h9a5 5 0 0 1 5 5v9a5 5 0 0 1 -5 5h-9a5 5 0 0 1 -5 -5v-9a5 5 0 0 1 5 -5z"); }
-.themed .themedrill::after { content: "나"; position: absolute; inset: 0; clip-path: inset(0 9px 9px 0 round 9px); will-change: transform, opacity; opacity: .5; }
-.themed .themepit { position: fixed; z-index: 6; left: 70px; top: 4px; width: 60px; height: 30px; overflow: auto; border-radius: 9px; opacity: .012; pointer-events: none; will-change: transform; } /* 창처럼 둥글게 잘리며 굴러가는 것: 다른 묶음 안에 넣으면 창과 다른 길로 그려져 미리 데워지지 않는다 */
-.themed .themepit b { display: block; height: 60px; width: 30px; border-radius: 9px; background: var(--accent); will-change: transform; }
-/* 창 뒤로 어두워지는 막대와 자라는 창의 마스크. 투명도를 주면 또 다른 길이 되므로 색을 거의 안 보이게 옅게 한다 */
-.themed .themeshade { position: fixed; z-index: 6; left: 140px; top: 4px; width: 60px; height: 30px; filter: brightness(.9); color: color-mix(in srgb, var(--ink) 1%, transparent); pointer-events: none; will-change: transform; }
-.themed .themeshade i { position: absolute; inset: 0 30px 0 0; background: color-mix(in srgb, var(--ink) 1%, transparent); will-change: transform; }
-.themed .themeshade + .themeshade { rotate: .02deg; }
-.themed .themeshade i + i { inset: 0 0 0 30px; }
-.themed .themenook { position: absolute; left: 4px; top: 4px; width: 60px; height: 40px; contain: strict; overflow: hidden; border-radius: 12px; color: color-mix(in srgb, var(--ink) 1%, transparent); background: color-mix(in srgb, var(--ink) 1%, transparent); pointer-events: none; } /* 판처럼 둥글게 오린 것. 캔버스 안에 두어야 판과 같은 길로 그려진다 */
-.themed .themenook svg { display: block; width: 60px; height: 40px; fill: currentColor; stroke: currentColor; }
-.themed .themeveil { filter: none; mask-image: linear-gradient(var(--ink) 6px, transparent 30px); }
+.themed .themeveil { position: fixed; z-index: 6; left: 140px; top: 4px; width: 60px; height: 30px; color: color-mix(in srgb, var(--ink) 1%, transparent); pointer-events: none; will-change: transform; }
+
+.themeread { position: fixed; inset: 0 0 auto; height: 100px; contain: strict; visibility: hidden; pointer-events: none; } /* 새 글꼴로 미리 배치해 보는 곳 (theme.js의 rehearse) */
+
+/* ---- 둥근 것 ---- 크롬은 둥글게 오려 내는 그림(둥근 요소의 그림자, 둥근 판과 창 안의 내용)을 처음 그릴 때 0.2~0.7초 멈춘다.
+   그래서 판과 창은 네모로 두고 --round만 적는다. 둥근 모양과 그림자는 캔버스가 그린다 (theme.js의 drops) */
+.themed :is(.sheet, .done, .board) { border-radius: 0; box-shadow: none; }
+.themed :is(.sheet, .done) > * { --round: initial; }
+.themed .board:focus-visible { outline: none; } /* 초점 테두리도 받침과 함께 캔버스가 그린다 */
+.themed .cards > li::before { content: none; }
 
 /* 뒤가 반대로 어둡거나 밝으면 작은 것은 글자색도 뒤집는다 */
 .themed .themeflip { --ink: var(--flip); color: var(--ink); }

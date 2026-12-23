@@ -19,6 +19,7 @@ export function buildCards() {
     a.addEventListener('pointerdown', warm);
     a.addEventListener('pointerenter', (/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') warm(); });
     a.addEventListener('focus', warm);
+    for (const type of ['focus', 'blur']) a.addEventListener(type, () => a.parentElement?.classList.toggle('aim', a.matches(':focus-visible'))); // 카드 뒤에 깔린 그림자를 드러낸다 (style.css)
   }
 }
 

@@ -26,6 +26,9 @@
  * @property {boolean} [wave]  누른 자리에서 물결이 번진다 (pane.wave)
  * @property {boolean} [bend]  끝까지 굴리면 내용이 늘어났다 돌아온다
  * @property {boolean} [still]  빛과 흐림을 쓰지 않는다: 마우스를 따라 그리거나 뒤를 흐리게 할 일이 없다
+ * @property {[string, any][]} [drops]  캔버스 안의 둥근 것의 그림자와 받침 [고르개, { near, far: 그림자 [아래로, 번짐, 넓힘, 세기], hot: 마우스를 올렸을 때, ring: 받침의 너비, body: 받침의 색 }]
+ * @property {(brand: HTMLElement, now: { dpr: number, colors: any, turn: number }) => void} [glint]  제목 옆 아이콘에 빛을 그린다 (turn: 빛이 오는 쪽)
+ * @property {() => void} [off]  끌 때 치울 것
  * @property {(draw: (name: string, box: number[], values: any) => void, pane: any, now: any) => void} lay  떠 있는 것 하나를 그린다
  */
 
@@ -68,6 +71,16 @@ const shared = (SCENE) => ({
     }`,
   // 끝까지 굴렸을 때 내용이 늘어난다. pull: 늘어난 비율 (+는 위 끝, -는 아래 끝)
   bend: GLSL + 'in vec2 at; out vec4 o; uniform vec2 view; uniform sampler2D from; uniform float pull; void main() { float y = pull > 0. ? at.y / (1. + pull) : view.y - (view.y - at.y) / (1. - pull); o = vec4(texture(from, vec2(at.x / view.x, 1. - y / view.y)).rgb, 1); }',
+  // 그림자와 받침. 크롬이 그리게 하면 처음에 0.2~0.7초 멈춘다 (theme.css의 '둥근 것'). 안쪽 네모(rect)는 비워 두고 모서리만 덮어 둥글게 보이게 한다. halo: 초점 테두리
+  drop: GLSL + SHAPE + `in vec2 at; out vec4 o; uniform vec2 view, edge, fade; uniform vec4 rect, near, far; uniform vec3 body, tone, focus; uniform float r, ring, px, on, halo;
+    float soft(vec4 s) { return s.w > 0. ? s.w * smoothstep(s.y, -s.y, box1(at - vec2(0, s.x), rect, r, 0.) - s.z) : 0.; }
+    void main() {
+      float d = box1(at, rect, r, 0.), band = ring > 0. ? clamp(.5 - d + ring, 0., 1.) : 0., a = 1. - (1. - soft(near)) * (1. - soft(far));
+      vec4 c = vec4(tone * a, a) * (1. - band) + vec4(body * band, band);
+      float line = halo * clamp(2. - abs(d - ring - 3.5 * px) / px, 0., 1.); c = c * (1. - line) + vec4(focus * line, line);
+      float up = edge.x > 0. ? smoothstep(edge.x * 1.25, edge.x * .55, at.y) * fade.x : 0., low = edge.y > 0. ? smoothstep(edge.y * 1.25, edge.y * .4, view.y - at.y) * .7 * fade.y : 0.;
+      o = c * clamp(d + .5, 0., 1.) * (1. - max(up, low)) * on;
+    }`,
   dark: GLSL + 'in vec2 at; out vec4 o; uniform float dim; void main() { o = vec4(0, 0, 0, dim + at.x * 0.); }',
   // 작게 줄이기 (네 곳을 이웃과 함께 읽어 고르게)
   small: SCENE + `uniform float step1; void main() { vec4 s = vec4(0); for (int i = 0; i < 4; i++) s += content(at + (vec2(i & 1, i >> 1) - .5) * step1 * .5); s /= 4.; o = vec4(s.rgb + field(at) * (1. - s.a), 1); }`,
@@ -77,11 +90,30 @@ const shared = (SCENE) => ({
 /** 스스로 움직이는 조각이 있는 퍼즐: 판이 바뀔 때 앞 모습을 겹치면 조각이 둘로 보인다 */
 const MOVING = ['klotski', 'tilt', 'pipes'];
 
+/** 다음 장면까지 쉰다: 그 사이에 화면이 그려지고 누른 것도 받는다. 탭이 가려져 장면이 오지 않으면 기다리지 않는다 */
+const breath = () => new Promise((r) => { const go = () => setTimeout(r); requestAnimationFrame(go); setTimeout(go, 80); });
+/** 지금 화면의 글을 새 글꼴로 보이지 않게 한 조각씩 배치해 본다. 처음 쓰는 글자는 배치가 느려서, 한꺼번에 바꾸면 0.2초쯤 멈춘다 @param {string} name */
+const rehearse = async (name) => {
+  const host = document.createElement('div'); host.className = 'themeread ' + name; host.inert = true; host.setAttribute('aria-hidden', 'true');
+  document.body.append(host); host.textContent = '가'; void host.offsetHeight; await document.fonts.ready; // 여기서 글꼴을 받기 시작한다
+  let from = performance.now();
+  for (const el of document.querySelectorAll('.brand, main p, main h1, .card, .cards ~ *, .playhead, .actions, #pad, .foot')) {
+    if (!el.checkVisibility()) continue;
+    const copy = /** @type {HTMLElement} */ (el.cloneNode(true));
+    for (const e of [copy, ...copy.querySelectorAll('[id]')]) e.removeAttribute('id');
+    for (const e of copy.querySelectorAll('img, svg')) e.remove();
+    host.replaceChildren(copy); void host.offsetHeight;
+    if (performance.now() - from > 8) { await breath(); from = performance.now(); }
+  }
+  host.remove();
+};
+
 let noise = /** @type {Uint8Array | null} */ (null);
 /** 테마의 셰이더 전부 (공통 + 테마 것) */
 const fragsOf = (skin) => { const SCENE = sceneOf(skin.field); return { ...shared(SCENE), ...skin.frag(SCENE) }; };
 /** 켜기 전에 뒤에서 다 마쳐 둘 것: 노이즈(tests/noise.js)를 받고 셰이더를 번역한다. 다 된 다음에 화면을 넘겨받으므로 빈 화면이 비치지 않는다. 돌려주는 것을 start에 넘긴다 */
 export async function ready(skin) {
+  const read = rehearse(skin.name);
   if (!noise) {
     const r = await fetch(new URL('noise.bin', import.meta.url)); if (!r.ok) throw new Error('noise.bin');
     noise = new Uint8Array(await r.arrayBuffer());
@@ -93,18 +125,29 @@ export async function ready(skin) {
   const aside = gl.getExtension('KHR_parallel_shader_compile'), rest = (ms) => new Promise((r) => setTimeout(r, ms));
   const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); return s; };
   const vert = shader(gl.VERTEX_SHADER, VERT), prog = {};
-  for (const [name, text] of Object.entries(fragsOf(skin))) {
+  for (const [name, text] of Object.entries(fragsOf(skin)).sort((a, b) => b[1].length - a[1].length)) { // 긴 것부터: 번역하는 줄은 몇 개뿐이라 오래 걸리는 것이 뒤에 서면 그만큼 늦어진다
     const p = gl.createProgram(), at = {};
     gl.attachShader(p, vert); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, text)); gl.linkProgram(p);
     prog[name] = { p, at };
   }
+  // 그래픽 쪽의 대답을 기다려야 하는 것은 번역하는 동안 여기서 마친다: 켜는 동안에는 그래픽 쪽이 바빠 0.1초씩 멈춘다
+  const deepColor = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); // 색을 16비트로 섞을 수 있는지
+  const fit = devicePixelRatio || 1; canvas.width = Math.round(innerWidth * fit); canvas.height = Math.round(innerHeight * fit); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
+  await breath();
+  const dot = /** @type {any} */ (new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })); dot.fillRect(0, 0, 1, 1); dot.getImageData(0, 0, 1, 1);
+  await breath();
+  // 위는 다 보이고 맨 끝만 옅어지는 그림. 그러데이션으로 두면 처음 쓸 때 크롬이 0.5~1초 멈추므로 작은 그림으로 만들어 둔다
+  const c = document.createElement('canvas'); c.width = 1; c.height = 256; const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true })), d = x.createImageData(1, 256);
+  for (let i = 0; i < 256; i++) d.data[i * 4 + 3] = 255 * (1 - smooth(243, 255, i));
+  x.putImageData(d, 0, 0); const veil0 = 'url("' + c.toDataURL() + '")';
   // 다 됐는지는 기다리지 않고 묻는다: 바로 결과를 물으면 번역이 끝날 때까지 화면이 멈춘다
   for (let i = 0; aside && i < 400 && Object.values(prog).some(({ p }) => !gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR)); i++) await rest(16);
   for (const [name, { p, at }] of Object.entries(prog)) { // 다 맡긴 뒤에 묻는다: 하나씩 물으면 번역을 차례로 기다리게 된다
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p) + gl.getShaderInfoLog(gl.getAttachedShaders(p)[1]));
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(p, i); at[u.name.replace('[0]', '')] = [gl.getUniformLocation(p, u.name), u.type]; }
   }
-  return { canvas, gl, prog };
+  await read;
+  return { canvas, gl, prog, deepColor, dot, veil0 };
 }
 
 /** 용수철: 놓으면 살짝 지나쳤다가 돌아온다 */
@@ -116,12 +159,17 @@ const spring = (x = 0, to = 0, near = .002) => ({ x, to, v: 0, step(dt, stiff, d
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const lerp = (a, b, k) => a + (b - a) * k;
+/** 네 모서리의 둥글기(px). 판과 창은 CSS로 둥글게 하지 않고 --round에 적는다 (theme.css) @param {CSSStyleDeclaration} s */
+export const rounds = (s) => {
+  const own = s.getPropertyValue('--round').trim(), [a, b = a, c = a, d = b] = own ? own.split(/\s+/) : [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius];
+  return [a, b, c, d].map((v) => parseFloat(v) || 0);
+};
 
-/** 켠다. made: ready가 준비한 것, options: 테마마다 고를 수 있는 것 (skin.colors가 읽는다), lost: 그래픽 연결이 끊기면 부른다 @param {Skin} skin @param {{ made: any, options: any, lost: () => void }} how */
-export function start(skin, { made, options, lost }) {
+/** 켠다. 한 장면에 다 하면 0.5초 멈추므로 옮기기, 재기, 카드를 몇 장씩 드러내기를 여러 장면에 나눈다 (그동안은 js/app/theme.js가 화면을 덮는다). made: ready가 준비한 것, options: 테마마다 고를 수 있는 것 (skin.colors가 읽는다), lost: 그래픽 연결이 끊기면 부른다 @param {Skin} skin @param {{ made: any, options: any, lost: () => void }} how */
+export async function start(skin, { made, options, lost }) {
   const doc = document, root = doc.documentElement, $ = (id) => /** @type {any} */ (doc.getElementById(id));
   const make = (tag, name) => { const e = doc.createElement(tag); e.className = name; return e; };
-  const { canvas, gl, prog } = made, world = make('div', 'themeworld'), tall = make('div', 'themetall'), foot = make('div', 'playfoot themefoot'), cbar = make('div', 'creditbar'), probe = make('i', ''), thumb = make('div', 'themebar');
+  const { canvas, gl, prog, deepColor, dot, veil0 } = made, world = make('div', 'themeworld'), tall = make('div', 'themetall'), foot = make('div', 'playfoot themefoot'), cbar = make('div', 'creditbar'), probe = make('i', ''), thumb = make('div', 'themebar');
   world.setAttribute('drawable', ''); probe.hidden = true; thumb.setAttribute('aria-hidden', 'true');
 
   const stop = new AbortController();
@@ -131,17 +179,30 @@ export function start(skin, { made, options, lost }) {
   const main = $('main'), head = doc.querySelector('.playhead'), acts = $('bcheck').parentNode, foots = doc.querySelector('.foot'), cback = doc.querySelector('.credits .back'), brand = /** @type {HTMLElement} */ (doc.querySelector('.brand'));
   const homes = [main, foots, head, acts, cback].map((el) => { const mark = doc.createComment(''); el.before(mark); return [el, mark]; });
   const move = (to, el, before = null) => (to.moveBefore ? to.moveBefore(el, before) : to.insertBefore(el, before));
+  // 내용은 접어 두었다가 다 옮긴 다음에 몇 개씩 펼친다: 배치와 처음 그리는 글자가 많아 한꺼번에 하면 0.3초 멈춘다. 초점이 있는 것은 접으면 초점을 잃으므로 그대로 둔다.
+  // 높이는 옮기기 전에 잰다: 옮긴 뒤에 재면 배치를 한 번 더 한다. 화면 가운데에서 가까운 것부터 펼친다
+  const at0 = scrollY, folds = /** @type {HTMLElement[]} */ ([...main.querySelectorAll('.cards > li, .cards ~ *, #pad'), foots]).filter((el) => el.checkVisibility() && !el.contains(doc.activeElement))
+    .map((el) => { const q = el.getBoundingClientRect(); return { el, h: q.height, far: Math.abs(q.top + q.height / 2 - innerHeight / 2) }; }).sort((a, b) => a.far - b.far);
   main.before(canvas); canvas.append(world); canvas.before(cbar); canvas.after(foot, tall, probe, thumb);
   move(world, main); move(world, foots); move(doc.body, head, canvas); move(foot, acts); move(cbar, cback);
-  root.classList.add('themed', skin.name);
+  for (const { el, h } of folds) { el.style.containIntrinsicHeight = h + 'px'; el.style.contentVisibility = 'hidden'; }
+  const unfold = (n) => { for (const { el } of folds.splice(0, n)) { el.style.contentVisibility = ''; el.style.containIntrinsicHeight = ''; } };
+  // 색도 함께 적는다: 나중에 적으면 모든 요소의 모양을 한 번 더 계산한다
+  let ownVars = /** @type {string[]} */ ([]);
+  const writeVars = () => {
+    const vars = skin.vars ? skin.vars(options, root.classList.contains('playing') ? location.hash.slice(1).split('/')[0] : '') : {};
+    for (const [k, v] of Object.entries(vars)) if (root.style.getPropertyValue(k) !== v) root.style.setProperty(k, v);
+    ownVars = Object.keys(vars);
+  };
+  writeVars(); root.classList.add('themed', skin.name);
   for (const img of /** @type {NodeListOf<HTMLImageElement>} */ (world.querySelectorAll('img[loading=lazy]'))) img.loading = 'eager'; // 캔버스 안의 그림은 화면에 들어와도 브라우저가 알지 못해 늦게 받기(lazy)가 끝나지 않는다
   const bars = [doc.querySelector('.top'), head, foot, cbar];
+  await breath();
 
   // ---------- 그래픽 ----------
   const SET = { [gl.FLOAT]: 'uniform1fv', [gl.FLOAT_VEC2]: 'uniform2fv', [gl.FLOAT_VEC3]: 'uniform3fv', [gl.FLOAT_VEC4]: 'uniform4fv' };
   const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
   const target = () => ({ t: tex(), f: gl.createFramebuffer(), w: 0, h: 0 });
-  const deepColor = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); // 색을 16비트로 섞을 수 있는지
   const room = (s, w, h, fine = false) => { // 그림을 담을 자리. 크기가 같으면 그대로 쓴다
     if (s.w === w && s.h === h) return;
     s.w = w; s.h = h;
@@ -168,7 +229,6 @@ export function start(skin, { made, options, lost }) {
   // ---------- 색 ----------
   const media = (q) => matchMedia(q), dark = media('(prefers-color-scheme: dark)'), calm = media('(prefers-reduced-motion: reduce)');
   const solid = media('(prefers-reduced-transparency: reduce)'), sharp = media('(prefers-contrast: more)');
-  const dot = /** @type {any} */ (new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })); let ownVars = /** @type {string[]} */ ([]);
   /** CSS 색 → 0–1 셋. 한 번 읽은 색은 적어 둔다 @param {string} v @returns {number[]} */
   const rgb = (v) => {
     let c = cached.get(v); if (c) return c;
@@ -179,10 +239,8 @@ export function start(skin, { made, options, lost }) {
   const cached = /** @type {Map<string, number[]>} */ (new Map());
   const readColors = (soft = false) => {
     const old = colors; cached.clear(); version++;
-    const vars = skin.vars ? skin.vars(options, viewOf() === 'play' ? location.hash.slice(1).split('/')[0] : '') : {};
-    for (const [k, v] of Object.entries(vars)) if (root.style.getPropertyValue(k) !== v) root.style.setProperty(k, v);
-    ownVars = Object.keys(vars);
-    colors = { paper: rgb('var(--paper)'), card: rgb('var(--card)'), ink: rgb('var(--ink)'), main: rgb('var(--accent)'), fill: 0, ...skin.colors(rgb, { solid: solid.matches, sharp: sharp.matches, options }) };
+    writeVars();
+    colors = { drop: rgb('var(--drop)'), paper: rgb('var(--paper)'), card: rgb('var(--card)'), ink: rgb('var(--ink)'), main: rgb('var(--accent)'), fill: 0, ...skin.colors(rgb, { solid: solid.matches, sharp: sharp.matches, options }) };
     if (soft && old.paper && !calm.matches) { soak = { from: old, to: colors, t: 0 }; colors = old; wake(0); }
   };
 
@@ -198,7 +256,8 @@ export function start(skin, { made, options, lost }) {
   const size = () => {
     const d = devicePixelRatio || 1, w = root.clientWidth, h = innerHeight;
     if (d !== dpr || w !== wide || h !== high) {
-      dpr = d; wide = w; high = h; W = canvas.width = Math.round(w * d); H = canvas.height = Math.round(h * d);
+      dpr = d; wide = w; high = h; W = Math.round(w * d); H = Math.round(h * d); if (canvas.width !== W) canvas.width = W; if (canvas.height !== H) canvas.height = H; // 같은 크기라도 다시 적으면 그래픽 쪽의 대답을 기다린다
+     
       room(page, W, H); room(whole, W, H, true); trans = null; small.forEach((s, i) => room(s, Math.ceil(w / (i < 2 ? 4 : 8)), Math.ceil(h / (i < 2 ? 4 : 8)), true));
       scrolled = -1; stale = true; filled = false; trans = null; go = [0, 0, 1, 0]; snap = true;
     }
@@ -249,19 +308,22 @@ export function start(skin, { made, options, lost }) {
     for (const el of els) { if (!el) continue; let q = el.getBoundingClientRect(); if (!q.width || !q.height) continue; for (const put of puts) q = bare(q, put); l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); }
     return r > l + 1 ? [l, t, r - l, b - t] : null;
   };
-  const corner = (el, h) => Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, h / 2);
+  const corner = (el, h) => Math.min(rounds(getComputedStyle(el))[0], h / 2);
+  const drops = skin.drops || [], insides = [skin.inside, ...drops.map(([css]) => css)].join(', ');
   const measureKeys = () => {
     const seen = new Set();
-    for (const el of /** @type {NodeListOf<HTMLElement>} */ (world.querySelectorAll(skin.inside))) {
+    for (const el of /** @type {NodeListOf<HTMLElement>} */ (world.querySelectorAll(insides))) {
+      if (folds.length && folds.some((f) => f.el.contains(el))) continue; // 접힌 것을 재면 브라우저가 그 안을 배치해 접은 보람이 없다
       const q = el.getBoundingClientRect();
       if (!q.width || !q.height || q.bottom < -60 || q.top > high + 60) continue;
       let p = keys.get(el);
-      if (!p) { p = pane({ icon: el.classList.contains('cardicon') }, [el]); p.r = corner(el, q.height); if (p.icon || trans) p.on = 1; keys.set(el, p); }
+      if (!p) { p = pane({ icon: el.classList.contains('cardicon') }, [el]); p.r = corner(el, q.height); p.drop = drops.find(([css]) => el.matches(css))?.[1]; if (p.icon || p.drop || trans) p.on = 1; keys.set(el, p); }
       p.box = [q.left, q.top, q.width, q.height]; p.want = 1; seen.add(el);
+      if (p.drop) { p.halo = el.matches('.board:focus-visible') ? 1 : 0; continue; }
       if (!p.icon) p.main = el.getAttribute('aria-pressed') === 'true';
       if (skin.read && (p.seen !== version || p.was !== p.main)) { p.seen = version; p.was = p.main; skin.read(rgb, p, el); }
     }
-    for (const [el, p] of keys) if (!seen.has(el)) { if (p.icon) keys.delete(el); else p.want = 0; }
+    for (const [el, p] of keys) if (!seen.has(el)) { if (p.icon || p.drop) keys.delete(el); else p.want = 0; }
   };
   const measure = () => {
     root.classList.toggle('themeopen', !!doc.querySelector('dialog[open]'));
@@ -365,7 +427,7 @@ export function start(skin, { made, options, lost }) {
     return { box: [x + w / 2 - w * s / 2 + dx, y + h / 2 - h * s / 2 + dy, Math.max(1, w * s), Math.max(1, h * s)], r: Math.max(1, Math.min(r * s, h * s / 2, w * s / 2)), s: k, dx, dy, cx: x + w / 2, cy: y + h / 2 };
   };
   // 카드가 커져 판이 되는(또는 되돌아가는) 동안 판 화면은 머리와 아래 단추까지 통째로 상자 안에 있다: 상자와 함께 커지고 상자 밖에는 보이지 않는다
-  let riding = false, topOff = false;
+  let riding = false, landed = false, topOff = false;
   const inBar = new Set(panes.filter((p) => !p.deep && !p.over && p.els[0] && (head.contains(p.els[0]) || foot.contains(p.els[0]))));
   const rides = (p) => !!trans && trans.kind > 2 && inBar.has(p);
   /** 지금 상자: 자리, 안의 화면의 배율, 안이 드러난 정도, 바깥이 어두워진 정도 */
@@ -376,7 +438,13 @@ export function start(skin, { made, options, lost }) {
   const RIDE = ['transform', 'transformOrigin', 'clipPath', 'opacity', 'visibility', 'transition', 'pointerEvents'];
   const ride = () => {
     const now = !!trans && trans.kind > 2 && !!trans.card;
-    if (!now) { if (riding) { riding = false; for (const b of [bars[0], head, foot]) for (const k of RIDE) css(b, k, ''); } return; }
+    if (!now) {
+      // 걸어 둔 것을 걷을 때 CSS의 옅어짐이 새로 시작되면 이미 가려진 막대가 잠깐 비친다: 옅어짐 없이 걷고, 그다음 장면에서 옅어짐을 돌려준다
+      if (riding) { riding = false; css($('pinfo'), 'overflow', ''); landed = true; for (const b of [bars[0], head, foot]) for (const k of RIDE) css(b, k, k === 'transition' ? 'none' : ''); wake(0); next(); }
+      else if (landed) { landed = false; for (const b of [bars[0], head, foot]) css(b, 'transition', ''); }
+      return;
+    }
+    if (!riding) css($('pinfo'), 'overflow', 'visible'); // 줄어드는 동안 넘침을 자르면(말줄임) 크롬이 처음에 0.1초 멈춘다
     riding = true;
     const { into, b: [x, y, w, h], zoom, r, see, dim: shade } = boxNow();
     for (const el of [head, foot]) {
@@ -386,16 +454,19 @@ export function start(skin, { made, options, lost }) {
     }
     if (!topOff) return; // 윗막대가 두 화면에 다 있으면 그대로 떠 있다
     const top0 = bars[0], X = x - top0.offsetLeft, Y1 = y - top0.offsetTop, a = 'a' + r + ' ' + r + ' 0 0 1 ';
-    css(top0, 'transition', 'none'); css(top0, 'visibility', 'visible'); css(top0, 'opacity', '1'); css(top0, 'pointerEvents', into ? 'none' : ''); css(top0, 'filter', 'brightness(' + (1 - shade).toFixed(3) + ')');
+    css(top0, 'transition', 'none'); css(top0, 'visibility', 'visible'); css(top0, 'opacity', (1 - shade).toFixed(3)); css(top0, 'pointerEvents', into ? 'none' : '');
     css(top0, 'clipPath', 'path(evenodd, "M-999 -999h9999v9999h-9999zM' + (X + r) + ' ' + Y1 + 'h' + (w - 2 * r) + a + r + ' ' + r + 'v' + (h - 2 * r) + a + -r + ' ' + r + 'h' + -(w - 2 * r) + a + -r + ' ' + -r + 'v' + -(h - 2 * r) + a + r + ' ' + -r + 'z")');
   };
+  /** 위에서 end까지만 보인다 (0보다 작으면 다 보인다) */
+  const veiled = (el, end) => { css(el, 'maskImage', end < 0 ? '' : veil0); css(el, 'maskRepeat', end < 0 ? '' : 'no-repeat'); css(el, 'maskSize', end < 0 ? '' : '100% ' + Math.round(end) + 'px'); };
   /** 창 안의 글이 드러난 정도: 창이 거의 다 자란 뒤에 */
   const reveal = (p) => smooth(.74, .99, p.morph.x);
   const css = (el, name, v) => { if (el && el.style[name] !== v) el.style[name] = v; };
   /** 유리 위의 진짜 글자를 유리와 함께 움직인다 */
   const dress = () => {
-    const f = dim > 0 ? 'brightness(' + (1 - dim * skin.dim(dark.matches)).toFixed(3) + ')' : '';
-    for (const b of bars) css(b, 'filter', f);
+    // 뒤의 캔버스가 어두워지므로 글자는 그만큼 비치게만 한다 (밝기 필터는 처음 쓸 때 크롬이 0.3초 멈춘다)
+    const f = dim > 0 ? (1 - dim * skin.dim(dark.matches)).toFixed(3) : '';
+    if (!(trans && trans.kind > 2) && (f || dimmed)) { dimmed = !!f; for (const b of bars) { const see = f && getComputedStyle(b).getPropertyValue('--off') !== '1'; css(b, 'transition', see ? 'none' : ''); css(b, 'opacity', see ? f : ''); } }
     ride();
     const cover = sheets.filter((p) => p.on > .5).map((p) => ({ p, q: shape(p) }));
     for (const p of panes) {
@@ -403,13 +474,13 @@ export function start(skin, { made, options, lost }) {
         const el = p.els[0], q = shape(p), [x, y, w, h] = p.box, still = p.morph.x === 1 && p.grow.x === 0 && !p.at.some((s) => s.x !== s.to);
         css(el, 'opacity', p.rise ? (p.on ? '1' : '0') : p.want || p.on ? (p.src && !calm.matches ? reveal(p) * p.on : p.on).toFixed(3) : '0');
         css(el, 'willChange', still && p.want ? '' : 'transform, opacity');
-        if (still || !w) { css(el, 'transform', ''); css(el, 'maskImage', ''); p.put = null; continue; }
+        if (still || !w) { css(el, 'transform', ''); veiled(el, -1); p.put = null; continue; }
         // 글의 크기는 바꾸지 않는다: 배율이 달라질 때마다 브라우저가 글자를 새로 그려 창이 멈칫한다. 단추에서 자라는 창은 유리만 자라고 글은 처음부터 마지막 자리에 있다:
         // 움직이는 동안 눌러도 보고 누른 바로 그것이 눌린다. 아직 유리가 닿지 않은 아래쪽은 마스크로 부드럽게 감춘다.
         // clip-path로 오리면 그곳을 누른 것이 창 바깥을 누른 것이 되어, 열자마자 누르면 창이 닫힌다
         const dx = p.src ? 0 : q.box[0] + q.box[2] / 2 - x - w / 2, dy = p.src ? 0 : q.box[1] - y, end = p.rise ? h : q.box[1] + q.box[3] - y - dy - Math.max(0, 1 - p.morph.x) * h * .3;
         css(el, 'transform', dx || dy ? 'translate(' + dx + 'px,' + dy + 'px)' : '');
-        css(el, 'maskImage', end < h && reveal(p) > 0 ? 'linear-gradient(#000 ' + Math.max(0, end - 24) + 'px, transparent ' + Math.max(0, end) + 'px)' : '');
+        veiled(el, end < h && reveal(p) > 0 ? Math.max(0, end) : -1);
         p.put = { x, y, dx, dy, s: 1 };
       } else if (!p.deep && !p.thumb) {
         const q = shape(p), still = q.s === 1 && !q.dx && !q.dy;
@@ -421,28 +492,31 @@ export function start(skin, { made, options, lost }) {
       }
     }
     // 막대의 글자는 캔버스보다 위에 있다: 창이 덮은 만큼 오려 내어 창 아래에 있게 한다
-    const cut = (el, src) => {
-      if (!el) return;
+    const cut = (el, src, e) => {
       let path = '', see = '';
       for (const { p, q } of cover) {
         if (p.src && src === p.src && p.morph.x < .35) { see = (1 - p.on).toFixed(3); continue; }
-        const e = el.getBoundingClientRect(), [x, y, w, h] = q.box, k = q.r;
+        const [x, y, w, h] = q.box, k = q.r;
         if (e.right < x || e.left > x + w || e.bottom < y || e.top > y + h) continue;
         const X = x - e.left, Y1 = y - e.top;
         path += 'M' + (X + k) + ' ' + Y1 + 'h' + (w - 2 * k) + 'a' + k + ' ' + k + ' 0 0 1 ' + k + ' ' + k + 'v' + (h - 2 * k) + 'a' + k + ' ' + k + ' 0 0 1 ' + -k + ' ' + k + 'h' + -(w - 2 * k) + 'a' + k + ' ' + k + ' 0 0 1 ' + -k + ' ' + -k + 'v' + -(h - 2 * k) + 'a' + k + ' ' + k + ' 0 0 1 ' + k + ' ' + -k + 'z';
       }
       css(el, 'clipPath', path ? 'path(evenodd, "M-99 -99h9999v9999h-9999z' + path + '")' : ''); css(el, 'opacity', see);
     };
-    if (cover.length || cutting) { for (const p of panes) if (!p.deep && !p.over) for (const el of p.els) cut(el, p); cut(ptitle, null); }
+    if (cover.length || cutting) { // 먼저 다 재고 나서 쓴다: 번갈아 하면 쓸 때마다 배치를 다시 한다
+      const all = [...panes.filter((p) => !p.deep && !p.over).flatMap((p) => p.els.map((el) => [el, p])), [ptitle, null]].filter(([el]) => el).map(([el, p]) => [el, p, el.getBoundingClientRect()]);
+      for (const [el, p, e] of all) cut(el, p, e);
+    }
     cutting = cover.length > 0;
-    css(brand, 'filter', f);
-    brand.style.setProperty('--lit', Math.round(Math.atan2(light.y, light.x) * 180 / Math.PI + 90) + 'deg');
+    skin.glint?.(brand, { dpr, colors, turn: Math.round(Math.atan2(light.y, light.x) * 90 / Math.PI) * 2 + 90 });
   };
-  let cutting = false, snapBar = false;
+  let cutting = false, snapBar = false, dimmed = false;
 
   // ---------- 그리기 ----------
   const lumas = watchLuma();
+  let drawn = () => {}; const first = new Promise((r) => { drawn = () => r(0); });
   const draw = (e) => {
+    if (!W) return; // 아직 크기를 정하기 전
     const changed = e.changedElements && e.changedElements.length;
     place();
     if (stale || changed) {
@@ -470,6 +544,11 @@ export function start(skin, { made, options, lost }) {
     const lay = (p, more = {}) => { // 떠 있는 것 하나. 모양은 테마가 그린다
       const on = p.on * (more.on ?? 1); if (on <= .003 || p.bare) return;
       const q = more.shape || shape(p), [x, y, w, h] = q.box.map((v) => v * dpr), ox = more.dx || 0, inside = !!more.inside;
+      if (p.drop) {
+        const D = p.drop, k = q.box[2] / Math.max(p.box[2], 1) * dpr, [hn, hf] = D.hot || [], part = (a, b) => (a ? a.map((v, i) => lerp(v, b ? b[i] : v, p.hot) * (i < 3 ? k : 1)) : [0, 0, 0, 0]), m = 44 * dpr;
+        pass('drop', whole, [x + ox - m, y - m, w + 2 * m, h + 2 * m], { on, rect: [x + ox, y, w, h], r: q.r * dpr, ring: (D.ring || 0) * k, body: colors[D.body || 'card'], tone: colors.drop, focus: colors.main, near: part(D.near, hn), far: part(D.far, hf), halo: p.halo, edge: hold.map((v) => v * dpr), fade: prog.over ? [0, 0] : fade });
+        return;
+      }
       skin.lay((name, box, values) => pass(name, whole, box, values), p, { ...now, q, on, inside, rect: [x + ox, y, w, h], r: q.r * dpr, plate: p.over ? 1 : 0, pressed: pressed === p,
         own: { page: more.old ? prev.t : page.t, shift: ox }, label: !inside ? [0, 0, 0] : more.zoom ? [more.off[0] * dpr / (1 - more.zoom || 1), more.off[1] * dpr / (1 - more.zoom || 1), more.zoom] : [q.cx * dpr + ox + q.dx * dpr, q.cy * dpr + q.dy * dpr, q.s],
         wave: p.wave, paneOf: (el) => keys.get(el) });
@@ -477,7 +556,7 @@ export function start(skin, { made, options, lost }) {
     // 캔버스 안의 단추와 아이콘은 제 화면과 함께 밀려 다닌다
     const clip = (x0, x1) => { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.max(0, x0), 0, Math.max(0, x1 - Math.max(0, x0)), H); };
     const over = () => { if (prog.over) pass('over', whole, [0, 0, W, H], { edge: hold.map((v) => v * dpr), fade }); };
-    const under = (p) => { if (prog.over) return 1; // 막대 바탕이 덮어 준다
+    const under = (p) => { if (prog.over || p.drop) return 1; // 막대 바탕이 덮어 준다
       const y = p.box[1] + p.box[3] / 2; return 1 - Math.max(hold[0] ? smooth(hold[0] * 1.15, hold[0] * .5, y) * fade[0] : 0, hold[1] ? smooth(hold[1] * 1.1, hold[1] * .4, high - y) * fade[1] : 0); };
     if (trans && trans.kind > 2 && trans.card) {
       const { into, k, b, zoom, r, see, dim: shade } = boxNow(), put = (p) => { const q = shape(p), [x, y, w, h] = q.box; return { zoom, off: [b[0], b[1]], shape: { ...q, box: [b[0] + x * zoom, b[1] + y * zoom, w * zoom, h * zoom], r: q.r * zoom } }; };
@@ -508,7 +587,7 @@ export function start(skin, { made, options, lost }) {
       gl.disable(gl.SCISSOR_TEST);
     }
     for (const p of panes) if (p.deep && p.deep !== 1) lay(p);
-    gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다
+    gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); if (folds.length) { unfold(3); wake(0); } else drawn(); // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다
     draws++;
   };
   let blurry = false, near1 = 0;
@@ -577,9 +656,10 @@ export function start(skin, { made, options, lost }) {
   for (const m of [dark, solid, sharp, calm]) on(m, 'change', () => { soak = null; readColors(); stale = true; snap = true; wake(0); });
   on($('toast'), 'toggle', () => wake(350));
   /** 이 단추가 놓인 유리 */
-  const ownerOf = (t) => {
+  const ownerOf = (t, any = false) => {
     const b = t instanceof Element && t.closest('button:enabled, a'); if (!b) return null;
-    return keys.get(/** @type {any} */ (b)) || panes.find((p) => !p.deep && p.els.some((el) => el && el.contains(b))) || null;
+    const k = keys.get(/** @type {any} */ (b)); if (k) return k.drop && !any ? null : k;
+    return panes.find((p) => !p.deep && p.els.some((el) => el && el.contains(b))) || null;
   };
   // 누른 뒤의 바뀜은 앞 모습에서 이어지게 한다
   const arm = (e) => { const t = e.target; if (was === 'play' && t instanceof Element && !MOVING.includes(wasHash.split('/')[0]) && t.closest('#board, #pad, .actions')) armed = performance.now() + 160; };
@@ -603,7 +683,7 @@ export function start(skin, { made, options, lost }) {
       pressed.lean = calm.matches ? [0, 0] : [pull(e.clientX - start0[0]), pull(e.clientY - start0[1])];
       glow.x = e.clientX; glow.y = e.clientY; next();
     } else if (e.pointerType === 'mouse' && !e.buttons) {
-      const p = ownerOf(e.target); warm(p); // 마우스를 올리면 빛이 마우스를 따라 유리 안을 지나간다
+      const p = ownerOf(e.target, true); warm(p); // 마우스를 올리면 빛이 마우스를 따라 유리 안을 지나간다
       if (skin.still) return;
       lamp = +(was === 'list'); if (p || lamp) { glow.x = e.clientX; glow.y = e.clientY; next(); }
       if (!calm.matches && (was === 'list' || e.clientY < top + 90 || e.clientY > high - bottom - 90 || root.classList.contains('themeopen'))) aim(-.5 + (e.clientX / wide - .5) * 1.5, -.86 + (e.clientY / high - .5) * .7); // 유리 가까이에서는 빛이 마우스를 따라 돈다
@@ -617,7 +697,9 @@ export function start(skin, { made, options, lost }) {
   on(thumb, 'pointerdown', (e) => { held = { y: scrollY, at: e.clientY, k: (root.scrollHeight - high) / Math.max(1, high - 8 - thumb.offsetHeight) }; e.preventDefault(); });
   on(window, 'pointermove', (e) => { if (e.pointerType === 'mouse' && e.clientX > wide - 14 && !e.buttons) showThumb(); }, { passive: true }); // 오른쪽 끝에 마우스를 대면 굴림 막대가 나온다
   // 캔버스 안의 요소로 초점이 가도 브라우저가 화면을 굴려 주지 않는다: 막대에 가리지 않는 자리까지 직접 굴린다
+  on(world, 'focusout', () => wake(0));
   on(world, 'focusin', (e) => {
+    wake(0);
     if (!e.target.matches(':focus-visible')) return;
     const r = e.target.getBoundingClientRect(), t = top + 12, b = high - bottom - 12;
     if (r.top < t || r.height > b - t) scrollBy(0, r.top - t); else if (r.bottom > b) scrollBy(0, r.bottom - b);
@@ -634,35 +716,38 @@ export function start(skin, { made, options, lost }) {
   const sized = new ResizeObserver(() => { later = later || requestAnimationFrame(() => { later = 0; if (stop.signal.aborted) return; if (root.clientWidth !== wide) size(); else { fitTall(); wake(0); } }); });
   for (const el of [world, head, foot, ...panes.flatMap((p) => p.els)]) if (el) sized.observe(el);
   was = viewOf(); wasHash = location.hash.slice(1);
-  readColors(); size(); measure(); size();
+  readColors(); await breath(); size(); await breath(); measure(); size(); await breath();
   for (const name of Object.keys(prog)) for (const to of name === 'show' ? [null] : name === 'flat' ? [page] : [whole]) { gl.enable(gl.BLEND); pass(name, to, [0, 0, 1, 1], { from: small[0].t, body: colors.card, see: 1, dim: 0, pull: .01, noise: grain, step1: 1, beat: 0, rect: [0, 0, 1, 1], card: colors.card, light: [0, 1], label: [0, 0, 1], accent: [0, 0, 0, 0], glow: [0, 0, 1, 0] }); } // 셰이더는 처음 쓸 때 준비하느라 멈칫한다: 켤 때 한 번씩 써 둔다
   for (const p of sheets) if (p.want) { p.morph.x = 1; p.on = 1; }
   doc.dispatchEvent(new Event('pz-look')); // 판을 새 자리와 새 굵기에 맞춘다 (PZ.crisp)
-  // 크롬도 어둡게 하기·오려 내기·녹이기를 처음 쓸 때 그래픽을 준비하느라 0.1~0.2초 멈춘다. 창을 여는 순간이 아니라 켜는 순간에 하도록, 보이지 않게 한 번 써 둔다
-  const drill = make('div', 'themedrill'), part = make('p', ''); part.textContent = '가 1'; const pit = make('div', 'themepit'); const shades = make('div', 'themeshade'); shades.append(make('i', ''), make('i', '')); const lone = make('div', 'themeshade'), veil = make('div', 'themeshade themeveil'); lone.textContent = '다'; veil.textContent = '라';
-  pit.append(make('b', '')); drill.append(part); const nook = make('div', 'themenook'), warmers = [drill, pit, shades, lone, veil, nook];
-  { const NS = 'http://www.w3.org/2000/svg', art = doc.createElementNS(NS, 'svg'), of = (tag, o) => { const e = doc.createElementNS(NS, tag); for (const [k, v] of Object.entries(o)) e.setAttribute(k, v); art.append(e); return e; };
-    of('rect', { width: 60, height: 20 }); of('path', { d: 'M0 30H60M30 0V40' }); of('circle', { cx: 8, cy: 8, r: 9 }); of('text', { x: 2, y: 34 }).textContent = '1'; nook.append(art); }
+  // 크롬도 오려 내기와 마스크를 처음 쓸 때 그래픽을 준비하느라 0.1초쯤 멈춘다. 창을 여는 순간이 아니라 켜는 순간에 하도록, 보이지 않게 한 번 써 둔다
+  const drill = make('div', 'themedrill'), part = make('p', ''), veil = make('div', 'themeveil'), warmers = [drill, veil];
+  part.textContent = '가 1'; veil.textContent = '라'; drill.append(part); veiled(veil, 28);
   // 한꺼번에 넣으면 준비가 이어져 몇 초를 멈춘다: 하나를 그린 다음에 다음 것을 넣어, 그 사이에 화면이 움직이고 누른 것도 받는다
   (async () => {
     for (const el of warmers) {
       if (stop.signal.aborted) return;
-      (el === nook ? world : doc.body).append(el);
+      doc.body.append(el);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))));
     }
     setTimeout(() => { for (const el of warmers) el.remove(); }, 1000); // 테마가 떠오르는 동안(js/app/theme.js)에는 다른 길로 그려지므로 그 뒤까지 둔다
   })();
   doc.fonts.ready.then(() => { if (!stop.signal.aborted) wake(100); });
 
+  await Promise.race([first, new Promise((r) => setTimeout(r, doc.hidden ? 0 : 1200))]);
+  unfold(99); if (Math.abs(scrollY - at0) > 1) scrollTo(0, at0);
+  size(); measure();
+
   const off = () => {
     stop.abort(); seen.disconnect(); ready.disconnect(); sized.disconnect(); cancelAnimationFrame(frame); clearTimeout(thumbTimer);
     const y = scrollY;
     for (const el of doc.querySelectorAll('.themeflip')) el.classList.remove('themeflip');
-    for (const el of [...bars, brand, ptitle, ...panes.flatMap((p) => p.els)]) if (el) for (const k of ['transform', 'willChange', 'transformOrigin', 'clipPath', 'maskImage', 'opacity', 'filter', 'visibility', 'transition', 'pointerEvents', '--lit']) if (k[0] === '-') el.style.removeProperty(k); else el.style[k] = '';
+    for (const el of [...bars, brand, ptitle, ...panes.flatMap((p) => p.els)]) if (el) for (const k of ['transform', 'willChange', 'transformOrigin', 'clipPath', 'maskImage', 'maskRepeat', 'maskSize', 'opacity', 'filter', 'visibility', 'transition', 'pointerEvents']) el.style[k] = '';
     for (const [el, mark] of homes) { move(mark.parentNode, el, mark); mark.remove(); }
     for (const el of [...warmers, canvas, foot, cbar, tall, probe, thumb]) el.remove();
+    $('pinfo').style.overflow = '';
     root.classList.remove('themed', skin.name, 'themeopen'); root.style.removeProperty('--theme-top'); root.style.removeProperty('--theme-bottom'); for (const k of ownVars) root.style.removeProperty(k);
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    skin.off?.(); gl.getExtension('WEBGL_lose_context')?.loseContext();
     scrollTo(0, y); doc.dispatchEvent(new Event('pz-look'));
   };
   /** 고른 것이 바뀌었다 */

@@ -1,7 +1,7 @@
 // 머티리얼 테마. 사용자가 받겠다고 할 때만 받는다 (js/app/theme.js). 화면을 옮기고 움직이는 일은 공통 엔진(theme.js)이 맡고, 여기에는 모양만 있다.
 // 구글 머티리얼 3 익스프레시브(https://m3.material.io)의 수치를 따른다: 색 하나에서 모든 색을 만들고, 누르면 모서리가 바뀌고, 누른 자리에서 물결이 번지고, 카드가 커져 화면이 된다.
 // 바탕색은 CSS의 --fill에 적는다 (단추의 글자는 캔버스보다 위에 있으므로 background에 칠하면 물결이 가려진다). tests/contrast.js도 --fill로 잰다
-import { GLSL, clamp, lerp, smooth, ready as prepare, start as run } from './theme.js';
+import { GLSL, rounds, clamp, lerp, smooth, ready as prepare, start as run } from './theme.js';
 
 /** 퍼즐마다의 색상: 그 퍼즐 아이콘의 주된 색 */
 const HUES = { skyscraper: 225, numberlink: 15, shikaku: 135, hashi: 195, futoshiki: 285, numbrix: 165, binairo: 75, seen: 225, queens: 75, jigsaw: 345, nonogram: 255, kakuro: 45, hitori: 315, masyu: 135, klotski: 15, tilt: 15, pipes: 225, tapa: 285, lits: 105, chess: 45, sumpath: 165 };
@@ -79,7 +79,7 @@ const COOKIES = [[8, .05, 5, .06], [4, .07, 8, .045], [12, .03, 4, .08], [6, .05
 
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'material', panes, inside, field, frag, vars, grow: true, rise: true, wave: true, bend: true, still: true,
+  name: 'material', panes, inside, field, frag, vars, drops: [['#board.blank > .boardph, #board:not(.blank) > .board', { ring: 8, body: 'band' }]], grow: true, rise: true, wave: true, bend: true, still: true,
   colors: (rgb) => ({ band: rgb('var(--band)'), low: rgb('var(--low)'), pc: rgb('var(--pc)') }),
   press: { size: 0, px: 0, lean: 0 },
   springs: { press: [800, 34], open: [380, 31], close: [380, 39], view: [200, 22.6] }, // 공간 용수철 fast(잦아듦 .6)·default(.8)·slow(.8). 닫을 때는 튀지 않는다
@@ -87,8 +87,8 @@ const skin = {
   edge: (scrolled) => scrolled > 0,
   flip: () => false,
   read(rgb, p, el) {
-    const s = getComputedStyle(el), h = p.box[3], round = (v) => Math.min(parseFloat(v) || 0, h / 2);
-    p.rr = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map(round);
+    const s = getComputedStyle(el), h = p.box[3], round = (v) => Math.min(v, h / 2);
+    p.rr = rounds(s).map(round);
     if (p.icon) { p.kind = p.kind ?? [...document.querySelectorAll('.cardicon')].indexOf(el) % COOKIES.length; return; }
     p.tint = rgb(s.getPropertyValue('--fill') || 'var(--tonal)'); p.text = rgb(s.color);
   },

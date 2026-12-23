@@ -6,10 +6,10 @@ import { toast } from './toast.js';
 
 /** 테마 목록. kb: 이 테마만의 크기. 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 @type {Record<string, { title: string, note: string, kb: number }>} */
 const THEMES = {
-  glass: { title: '유리', note: '뒤가 비치고 휘어 보이는 단추', kb: 9 },
-  material: { title: '머티리얼', note: '고른 색으로 물드는 둥근 모양', kb: 9 },
+  glass: { title: '유리', note: '뒤가 비치고 휘어 보이는 단추', kb: 91 },
+  material: { title: '머티리얼', note: '고른 색으로 물드는 둥근 모양', kb: 95 },
 };
-const SHARED = 121; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
+const SHARED = 44; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
 /** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */
 const TONES = { 파랑: 258, 청록: 200, 초록: 150, 노랑: 95, 주황: 55, 빨강: 25, 분홍: 350, 보라: 300, '퍼즐마다 다르게': -1 };
 
@@ -81,12 +81,14 @@ const load = async (name) => {
 };
 
 // ---------- 켜고 끄기 ----------
-/** 켜고 끌 때 옅어졌다가 새 모습으로 다시 떠오른다. startViewTransition은 바뀌는 동안 누른 것을 버리므로 쓰지 않는다 @param {() => void} change */
+/** 켜고 끌 때 바탕색으로 덮였다가 새 모습이 드러난다. 화면 전체의 투명도를 바꾸면 크롬이 처음에 0.2초 멈추므로 단색 막을 덮는다.
+    startViewTransition은 바뀌는 동안 누른 것을 버리므로 쓰지 않는다 @param {() => void | Promise<void>} change */
 const blend = async (change) => {
-  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
-  const fade = document.body.animate({ opacity: [1, 0] }, { duration: 110, easing: 'ease-in', fill: 'forwards' });
-  await fade.finished;
-  try { change(); } finally { document.body.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease-out' }); fade.cancel(); }
+  const slow = document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+  const cover = make('div', ''); cover.style.cssText = 'position:fixed;inset:0;z-index:99;background:var(--paper)';
+  document.body.append(cover);
+  await cover.animate({ opacity: [0, 1] }, { duration: 110 * slow, easing: 'ease-in', fill: 'forwards' }).finished;
+  try { await change(); } finally { cover.style.pointerEvents = 'none'; cover.animate({ opacity: [1, 0] }, { duration: 260 * slow, easing: 'ease-out', fill: 'forwards' }).finished.then(() => cover.remove()); }
 };
 /** 누르고 있던 것(끌기 등)을 뗄 때까지 기다린다: 손 밑에서 화면이 바뀌지 않게 */
 const letGo = async () => { while (document.querySelector(':active')) await new Promise((r) => setTimeout(r, 50)); };
@@ -99,10 +101,11 @@ async function turnOn(name) {
     const m = await load(name), made = await m.ready();
     await letGo();
     if (forced.matches) throw new Error('forced-colors');
-    await blend(() => {
+    await blend(async () => {
       turnOff();
-      live = { name, ...m.start({ made, options: options(), lost: () => { turnOff(); toast('그래픽 연결이 끊겨 테마를 껐습니다.'); } }) };
+      live = { name, ...await m.start({ made, options: options(), lost: () => { turnOff(); toast('그래픽 연결이 끊겨 테마를 껐습니다.'); } }) };
     });
+    if (forced.matches || made.gl.isContextLost()) { turnOff(); throw new Error('켜는 동안 바뀜'); }
     setTheme(name);
     addTheme(name);
   } catch (e) {

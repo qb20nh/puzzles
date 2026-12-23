@@ -37,6 +37,9 @@ export function richText(el, str) {
 /** 열려 있는 창 (규칙, 스테이지 고르기, 완료) @returns {HTMLDialogElement | null} */
 export const openDialog = () => document.querySelector('dialog[open]');
 
+/** 창을 맨 위부터 보이게 연다. 단추에 초점이 가면 브라우저가 거기까지 굴려, 화면보다 긴 창은 제목이 잘린 채 열린다 @param {HTMLDialogElement} dlg */
+export const openTop = (dlg) => { dlg.show(); dlg.scrollTop = 0; };
+
 // 창은 showModal이 아니라 show로 연다. showModal은 바깥을 모두 잠그느라 브라우저가 판의 모든 요소를 다시 계산해, 느린 휴대폰이
 // 여닫을 때마다 0.2~0.6초 멈춘다. 모달이 하던 일은 이렇게 나눠 맡는다:
 // - 바깥을 누르지 못하게: 창 바로 뒤의 .shade가 화면을 덮는다 (index.html, style.css)

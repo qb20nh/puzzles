@@ -36,9 +36,9 @@ if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join
   const zip = (f) => require('zlib').brotliCompressSync(fs.readFileSync(at(f)), { params: { [require('zlib').constants.BROTLI_PARAM_QUALITY]: 4 } }).length;
   const src = fs.readFileSync(at('js/app/theme.js'), 'utf8'), flat = (f) => fs.statSync(at('js/theme/' + f)).size;
   const size = (what, bytes, said) => { const kb = bytes / 1024; if (!(Math.abs(kb - said) <= 1.5)) { console.log(`${what}의 크기는 ${kb.toFixed(1)}KB인데 ${said}KB라고 적혀 있습니다 (js/app/theme.js)`); fail++; } };
-  size('테마 공통 파일', zip('js/theme/theme.js') + zip('js/theme/theme.css') + flat('theme.woff2') + flat('noise.bin'), +(/SHARED = (\d+)/.exec(src) || [])[1]);
+  size('테마 공통 파일', zip('js/theme/theme.js') + zip('js/theme/theme.css') + flat('noise.bin'), +(/SHARED = (\d+)/.exec(src) || [])[1]);
   const kinds = [...src.matchAll(/^  (\w+): \{ title: '([^']+)'.*kb: (\d+) \}/gm)];
-  for (const [, name, title, kb] of kinds) size(title + ' 테마', zip(`js/theme/${name}.js`) + zip(`js/theme/${name}.css`), +kb);
+  for (const [, name, title, kb] of kinds) size(title + ' 테마', zip(`js/theme/${name}.js`) + zip(`js/theme/${name}.css`) + fs.readdirSync(at('js/theme')).filter((f) => f.startsWith(name) && f.endsWith('.woff2')).reduce((sum, f) => sum + flat(f), 0), +kb);
   if (!kinds.length) { console.log('js/app/theme.js에서 테마 목록을 읽지 못했습니다'); fail++; }
 }
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }

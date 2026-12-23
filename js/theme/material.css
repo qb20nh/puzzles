@@ -2,6 +2,10 @@
    --fill은 캔버스가 칠할 바탕색이다. 이 색 위에 캔버스가 물결을 그리고, 글자는 그 위의 진짜 요소다 */
 
 /* ---- 색 ---- 고른 색상 하나(--h)와 화면이 낼 수 있는 채도(--c-…, material.js)에서 모두 만든다. tests/contrast.js가 색상마다 잰다 */
+/* 로마자·숫자·문장부호는 Google Sans Flex, 한글과 기호는 Noto Sans KR (tests/font.js). 두 글꼴의 위아래 치수를 같게 해 섞여도 줄이 흔들리지 않는다 */
+@font-face { font-family: "Simsim Flex"; src: url(material-latin.woff2) format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+20-7E, U+A9, U+B0, U+B7, U+D7, U+2013, U+2018-2019, U+2026, U+2212; ascent-override: 95%; descent-override: 24%; line-gap-override: 0%; }
+@font-face { font-family: "Simsim Noto"; src: url(material.woff2) format("woff2"); font-weight: 400 900; font-display: swap; ascent-override: 95%; descent-override: 24%; line-gap-override: 0%; }
+:is(:root, .themeread).material { font-family: "Simsim Flex", "Simsim Noto", "Noto Sans KR", sans-serif; }
 :root.material {
   --paper: oklch(.982 .008 var(--h)); --card: oklch(.998 .002 var(--h)); --ink: oklch(.2 .015 var(--h)); --muted: oklch(.35 .025 var(--h)); --line: oklch(.825 .025 var(--h));
   --accent: oklch(.44 var(--c-day) var(--h)); --on-ink: oklch(.995 .003 var(--h)); --good: #1e7a34; --bad: #b2000d; --sel: oklch(.93 var(--c-soft) var(--h));
@@ -11,7 +15,6 @@
   --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 27%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
   --mix-piece: 21%; --bin-up: .155; --mix-pipe: 36%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in srgb, var(--ink) 86%, var(--card)); --mix-quiet: 29%;
   --r-s: 8px; --r-m: 14px; --r: 20px; --r-l: 28px;
-  font-family: "Google Sans", Roboto, "Simsim Sans", "Noto Sans KR", sans-serif;
   scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent;
 }
 @media (prefers-color-scheme: dark) {
@@ -25,7 +28,8 @@
   }
 }
 
-/* ---- 글자 ---- 익스프레시브: 제목은 크고 굵게 */
+/* ---- 글자 ---- 익스프레시브: 제목은 크고 굵게. 제목과 단추와 판의 숫자는 끝이 둥근 획(ROND)으로 */
+.material :is(.brand, .pagetitle, .donebig, .cardtitle, .titlebar h1, .sheettitle, .back, .rulesbtn, .btn, .chip, .stagenow, .stageb, .stagetab, .key, .tkey, .statusinfo, .board text) { font-variation-settings: "ROND" 100; }
 .material :is(.brand, .pagetitle, .donebig) { font-weight: 800; letter-spacing: -.03em; }
 .material :is(.cardtitle, .titlebar h1, .sheettitle) { font-weight: 700; letter-spacing: -.02em; }
 .material .sheettitle { font-size: var(--fs-h2); }
@@ -54,7 +58,7 @@
 .material .btn:disabled, .material :is(.playhead, .themefoot) :is(.stagestep, .btn):disabled { --fill: color-mix(in srgb, var(--ink) 10%, var(--paper)); opacity: 1; color: color-mix(in srgb, var(--ink) 38%, transparent); }
 
 /* ---- 창과 알림 ---- */
-.material :is(.sheet, .done), .material .sheet.early { --fill: var(--low); background: none; border: 0; border-radius: 28px; box-shadow: none; }
+.material :is(.sheet, .done), .material .sheet.early { --fill: var(--low); background: none; border: 0; --round: 28px; }
 .material :is(#rulesdlg, #done) { --fill: var(--band); } /* 가운데 뜨는 창은 아래에서 올라오는 창보다 한 단계 짙다 */
 .material .toast { --fill: var(--ink); background: none; color: var(--paper); border-radius: 16px; border: 0; }
 .material .toastx { color: var(--paper); }
@@ -80,11 +84,11 @@
 
 /* ---- 목록 ---- 이어 붙은 줄: 처음과 끝만 크게 둥글다. 카드의 바탕은 캔버스가 그린다 */
 .material .cards { gap: 2px; }
-.material .card { --fill: var(--low); background: none; border: 0; border-radius: 4px; min-height: 92px; padding: 14px 18px 14px 92px; box-shadow: none; }
+.material .card { --fill: var(--low); background: none; border: 0; border-radius: 4px; min-height: 92px; padding: 14px 18px 14px 92px; }
 .material .cards > li:first-child > .card { border-top-left-radius: 20px; border-top-right-radius: 20px; }
 .material .cards > li:last-child > .card { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
 @media (min-width: 700px) { .material .cards { gap: 10px; } .material .cards > li > .card { border-radius: 20px; } }
-.material .card:is(:hover, :focus-visible, :active) { box-shadow: none; transform: none; }
+.material .card:is(:hover, :focus-visible, :active) { transform: none; }
 .material .cardicon { left: 18px; top: calc(50% - 29px); width: 58px; height: 58px; padding: 12px; box-sizing: border-box; }
 .material .cardmarks { top: 10px; right: 14px; }
 .material :is(.cardbadge, .cardresume) { border: 0; }
@@ -94,7 +98,7 @@
 .material .foot button { --fill: var(--tonal); color: var(--ink); text-decoration: none; min-height: 40px; padding: 0 20px; border-radius: 20px; }
 
 /* ---- 단추 ---- */
-.material :is(.btn, .back, .rulesbtn, .chip, .key, .stagestep, .stagenow, .stageb, .stagetab):is(:hover, :active, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { box-shadow: none; transform: none; }
+.material :is(.btn, .back, .rulesbtn, .chip, .key, .stagestep, .stagenow, .stageb, .stagetab):is(:hover, :active, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { filter: none; transform: none; }
 .material .key, .material .tray .tkey { --fill: var(--tonal); border: 0; border-radius: 27px; font-weight: 600; font-size: 1.5rem; background: none; box-shadow: none; transition: none; }
 .material .key.wide, .material .tray .tkey { font-size: var(--fs-ml); }
 .material :is(.key, .tkey, .retry):active { background: none; transform: none; } /* 눌린 모양은 캔버스가 그린다. 기본 화면의 바탕이 남으면 모서리가 둘로 보인다 */
@@ -111,9 +115,8 @@
 .material .themeopt:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .material .loading { border: 0; border-radius: 28px; background: var(--pc); color: var(--ink); }
 
-/* ---- 판 ---- 한 단계 짙은 받침 위의 둥근 판. 받침은 그림자로 넓혀 판 크기를 바꾸지 않는다 */
-.material .board { background: var(--card); border-radius: 12px; box-shadow: 0 0 0 8px var(--band); }
-.material .board:focus-visible { outline-offset: 10px; }
+/* ---- 판 ---- 한 단계 짙은 받침 위의 둥근 판. 받침은 캔버스가 판 둘레에 그리므로 판 크기는 그대로다 */
+.material .board { background: var(--card); --round: 12px; }
 .material .corners { display: inline; fill: var(--band); pointer-events: none; }
 .material .frame { stroke: color-mix(in srgb, var(--ink) 62%, var(--card)); stroke-width: .45; rx: 2.4px; }
 .material .cell { stroke-width: .25; }
@@ -154,11 +157,12 @@
 
 /* 세로로 쌓는 화면 */
 @media (max-width: 520px) and (min-height: 561px) {
-  .material dialog.stagesheet { width: 100%; max-width: none; border-radius: 28px 28px 0 0; padding-top: 34px; }
+  .material dialog.stagesheet { width: 100%; max-width: none; --round: 28px 28px 0 0; padding-top: 34px; }
   .material dialog.stagesheet::before { content: ""; position: absolute; top: 14px; left: calc(50% - 16px); width: 32px; height: 4px; border-radius: 2px; background: var(--muted); }
 }
 @media (max-width: 599px) { .material .themefoot #bcheck { margin-right: 8px; } }
 @media (prefers-contrast: more) {
+  .material :is(.sheet, .done) { border-radius: 28px; }
   .material :is(.playhead .back, #brules, .stagenav > *, .themefoot .btn, .toast, .sheet, .done, .card, .key) { outline: 2px solid var(--ink); outline-offset: -2px; }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -1,5 +1,5 @@
 // 규칙 창. 규칙은 판 위를 차지하지 않고 창으로 본다. 처음 여는 퍼즐이면 문제를 다 만든 뒤 저절로 한 번 연다
-import { $, richText, breathe, openDialog } from './dom.js';
+import { $, richText, breathe, openDialog, openTop } from './dom.js';
 import { firstVisit } from './store.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
@@ -22,7 +22,7 @@ dlg.addEventListener('close', () => {
 $('brules').addEventListener('click', async () => {
   const from = location.hash;
   await readyRules(); // 대개 이미 익혀 두었다. 아직이면 화면을 멈추지 않고 마저 익힌 뒤 연다
-  if (!openDialog() && !$('play').hidden && location.hash === from) dlg.show(); // 그사이 다른 판으로 갔으면 열지 않는다
+  if (!openDialog() && !$('play').hidden && location.hash === from) openTop(dlg); // 그사이 다른 판으로 갔으면 열지 않는다
 });
 
 /** @param {Puzzle} p */
@@ -93,5 +93,5 @@ export async function fillEarly(p) {
 export async function firstRules(p, here) {
   if (openDialog() || !firstVisit(p.id)) return; // 판이 오기 전에 번호 창을 열었으면 규칙은 다음에 이 퍼즐을 열 때 보인다
   await readyRules();
-  if (here() && !openDialog() && !$('play').hidden) { dlg.show(); auto = true; }
+  if (here() && !openDialog() && !$('play').hidden) { openTop(dlg); auto = true; }
 }

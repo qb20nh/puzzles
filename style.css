@@ -101,12 +101,17 @@ html { scroll-padding-top: 72px; }
   background: var(--card); border: 1.5px solid var(--ink); border-radius: var(--r);
   padding: 18px 18px 18px 80px; text-decoration: none; min-height: 124px; /* 설명이 두 줄일 때의 높이. 한 줄이면 가운데에 놓여 빈칸이 한쪽에 몰리지 않는다 */
 }
-.card:focus-visible { box-shadow: 4px 4px 0 var(--ink); outline: 3px solid var(--accent); outline-offset: 3px; }
-@media (hover: hover) { .card:hover { box-shadow: 4px 4px 0 var(--ink); } }
+.card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* 올린 카드의 그림자: 카드 뒤에 깔아 둔 같은 모양이 비스듬히 나온다. 둥근 요소의 box-shadow는 크롬이 처음 그릴 때 윈도우에서 0.6초 멈춘다(요소 자리를 둥글게 오려 내야 해서) */
+.cards > li { position: relative; }
+.cards > li::before { content: ""; position: absolute; inset: 0; border-radius: var(--r); background: var(--ink); visibility: hidden; }
+.cards > li.aim::before { visibility: visible; transform: translate(4px, 4px); }
+@media (hover: hover) { .cards > li:hover::before { visibility: visible; transform: translate(4px, 4px); } }
 @media (prefers-reduced-motion: no-preference) {
-  .card { transition: transform .12s, box-shadow .12s; }
+  .card, .cards > li::before { transition: transform .12s; }
   .card:focus-visible { transform: translateY(-2px); }
-  @media (hover: hover) { .card:hover { transform: translateY(-2px); } }
+  .cards > li.aim::before { transform: translate(4px, 2px); }
+  @media (hover: hover) { .card:hover { transform: translateY(-2px); } .cards > li:hover::before { transform: translate(4px, 2px); } }
 }
 .cardicon { position: absolute; left: 17px; top: calc(50% - 24px); } /* 그림이 늦게 와도 글이 밀리지 않게 자리를 따로 둔다 */
 .cardtitle { margin: 0; font-size: var(--fs-h3); font-weight: 800; letter-spacing: -0.02em; }
@@ -185,7 +190,9 @@ dialog[open] + .shade { display: block; }
 .themeopt:focus-visible, .tone:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .tones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .tone { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: oklch(var(--pal-l) var(--pal-c) var(--tone)); cursor: pointer; }
-.tone.many { background: oklch(var(--pal-l) var(--pal-c) 258); box-shadow: inset 0 0 0 4px oklch(var(--pal-l) var(--pal-c) 25), inset 0 0 0 9px oklch(var(--pal-l) var(--pal-c) 80), inset 0 0 0 14px oklch(var(--pal-l) var(--pal-c) 150); } /* 겹친 고리. 돌아가는 그러데이션은 크롬이 처음 그릴 때 1초쯤 멈춘다 */
+.tone.many { position: relative; border: 5px solid oklch(var(--pal-l) var(--pal-c) 25); background: oklch(var(--pal-l) var(--pal-c) 80); } /* 겹친 고리. 돌아가는 그러데이션과 안쪽 그림자는 크롬이 처음 그릴 때 멈춘다 */
+.tone.many::before, .tone.many::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: oklch(var(--pal-l) var(--pal-c) 150); }
+.tone.many::after { inset: 10px; background: oklch(var(--pal-l) var(--pal-c) 258); }
 .tone[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
 .themeclear { margin-top: 12px; }
 :is(.tones, .themeclear)[hidden] { display: none; }
@@ -297,12 +304,12 @@ dialog[open] + .shade { display: block; }
 }
 /* 누를 수 있는 것은 모두 같은 반응: 마우스를 올리면 카드처럼 그림자, 누르면 살짝 내려앉는다 */
 @media (hover: hover) {
-  .btn:not(:disabled):hover, .back:hover, .rulesbtn:hover, .chip:not(.on):hover, .key:hover, :is(.stagestep, .stagenow, .stageb, .stagetab):not(:disabled):hover { box-shadow: 2px 2px 0 var(--ink); }
+  .btn:not(:disabled):hover, .back:hover, .rulesbtn:hover, .chip:not(.on):hover, .key:hover, :is(.stagestep, .stagenow, .stageb, .stagetab):not(:disabled):hover { filter: drop-shadow(2px 2px 0 var(--ink)); }
   .timebtn:hover { text-decoration-style: solid; }
 }
-.btn:not(:disabled):active, .back:active, .rulesbtn:active, .chip:active, .key:active, :is(.stagestep, .stagenow, .stageb, .stagetab):not(:disabled):active { transform: translateY(1px); box-shadow: none; }
+.btn:not(:disabled):active, .back:active, .rulesbtn:active, .chip:active, .key:active, :is(.stagestep, .stagenow, .stageb, .stagetab):not(:disabled):active { transform: translateY(1px); filter: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .back, .rulesbtn, .chip, .key { transition: box-shadow .12s, transform .06s; }
+  .btn, .back, .rulesbtn, .chip, .key { transition: filter .12s, transform .06s; }
 }
 .btn:disabled { opacity: .45; cursor: default; transform: none; } /* 되돌릴 것이 없을 때 (쓸 수 없는 단추는 대비 기준에서 빠진다) */
 .msg { text-align: center; font-size: var(--fs-ml); min-height: 1.6em; margin: 12px 0 0; font-weight: 600; }

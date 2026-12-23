@@ -1,6 +1,9 @@
-// 테마들이 함께 쓰는 글꼴(js/theme/theme.woff2)을 만든다: bun tests/font.js <PretendardVariable.woff2> <subset-font를 깔아 둔 폴더>
+// 테마의 글꼴(js/theme/*.woff2)을 만든다: bun tests/font.js <원본 글꼴 폴더> <subset-font를 깔아 둔 폴더>
 // 사이트가 쓰는 글자만 잘라 담고, 담은 글자를 tests/font.json에 적는다. 글이 바뀌어 없는 글자가 생기면 tests/check.js가 알린다.
-// 원본은 Pretendard v1.3.9 (https://github.com/orioncactus/pretendard, SIL OFL 1.1). 고친 글꼴에는 원래 이름을 쓸 수 없어 'Simsim Sans'로 바꾼다
+// 원본 (모두 SIL OFL 1.1). 원본 폴더에 이 이름으로 둔다. 고친 글꼴에 원래 이름(예약된 이름이나 상표)을 쓰지 않게 바꾼다
+//   PretendardVariable.woff2  유리: Pretendard v1.3.9 → Simsim Sans      https://github.com/orioncactus/pretendard
+//   GoogleSansFlex.ttf        머티리얼의 로마자와 숫자 → Simsim Sans Flex   https://github.com/google/fonts/tree/main/ofl/googlesansflex
+//   NotoSansKR.ttf            머티리얼의 한글과 기호                       https://github.com/google/fonts/tree/main/ofl/notosanskr
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 
@@ -31,9 +34,17 @@ const rename = (font, from, to) => {
 if (require.main === module) (async () => {
   const [src, tools] = process.argv.slice(2), need = (m) => require(require.resolve(m, { paths: [tools] }));
   const letters = exports.letters();
-  const cut = await need('subset-font')(fs.readFileSync(src), letters.join(''), { targetFormat: 'truetype', variationAxes: { wght: { min: 400, max: 900 } } });
-  const out = await need('fontverter').convert(rename(Buffer.from(cut), 'Pretendard', 'SimsimSans'), 'woff2');
-  fs.writeFileSync(path.join(root, 'js/theme/theme.woff2'), out);
+  const wght = { min: 400, max: 900 }, own = (c) => c <= '~' || '©°·×–‘’…−'.includes(c), latin = letters.filter(own), rest = letters.filter((c) => !own(c)); // 문장부호도 로마자 쪽 것을 쓴다: 한글 글꼴의 가운뎃점과 줄임표는 자리가 넓다 (material.css의 unicode-range와 같게)
+  for (const [from, to, text, variationAxes, names] of /** @type {[string, string, string[], any, string[][]][]} */ ([
+    ['PretendardVariable.woff2', 'glass.woff2', letters, { wght }, [['Pretendard', 'SimsimSans']]],
+    ['GoogleSansFlex.ttf', 'material-latin.woff2', latin, { wght, ROND: { min: 0, max: 100 }, opsz: 18, slnt: 0, wdth: 100 }, [['Google Sans Flex', 'Simsim Sans Flex'], ['GoogleSansFlex', 'SimsimSansFlex']]],
+    ['NotoSansKR.ttf', 'material.woff2', rest, { wght }, []],
+  ])) {
+    const cut = Buffer.from(await need('subset-font')(fs.readFileSync(path.join(src, from)), text.join(''), { targetFormat: 'truetype', variationAxes }));
+    for (const [x, y] of names) rename(cut, x, y);
+    const out = await need('fontverter').convert(cut, 'woff2');
+    fs.writeFileSync(path.join(root, 'js/theme', to), out);
+    console.log(`${to}: 글자 ${text.length}개, ${out.length}바이트`);
+  }
   fs.writeFileSync(path.join(__dirname, 'font.json'), JSON.stringify(letters.join('')) + '\n');
-  console.log(`글자 ${letters.length}개, ${out.length}바이트`);
 })();

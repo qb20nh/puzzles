@@ -101,9 +101,25 @@ const frag = (SCENE) => ({
     }`,
 });
 
+/** 그림자. 카드는 마우스를 올리면 조금 더 뜬다 (hot). 판은 흰 받침까지 */
+const drops = /** @type {[string, any][]} */ ([
+  ['.card', { near: [1, 2, 0, .05], far: [6, 20, 0, .06], hot: [[2, 4, 0, .06], [12, 32, 0, .12]] }], ['.stargets li', { near: [1, 6, 0, .09] }],
+  ['#board.blank > .boardph, #board:not(.blank) > .board', { ring: 7, body: 'card', far: [8, 30, 4, .1] }], ['.loading', { far: [4, 24, 0, .16] }],
+]);
+/** 막대의 아이콘 가장자리에서 빛이 도는 쪽이 빛난다. 돌아가는 그러데이션을 CSS로 두면 크롬이 처음 그릴 때 1초 넘게 멈추므로, 그래픽 장치를 거치지 않는 작은 그림에 직접 그린다 */
+let lit = /** @type {HTMLCanvasElement | null} */ (null), litWas = '';
+const glint = (brand, { dpr, colors, turn }) => {
+  if (!lit) { lit = document.createElement('canvas'); lit.className = 'themelit'; litWas = ''; brand.append(lit); }
+  const now = [dpr, turn, colors.card].join(); if (now === litWas) return; litWas = now;
+  const n = lit.width = lit.height = Math.round(28 * dpr), c = /** @type {CanvasRenderingContext2D} */ (lit.getContext('2d', { willReadFrequently: true }));
+  const g = c.createConicGradient((turn - 150) * Math.PI / 180, n / 2, n / 2), tone = (a) => 'rgb(' + colors.card.map((v) => Math.round(v * 255)).join(' ') + ' / ' + a + ')';
+  for (const [at, a] of [[0, 0], [60, .85], [120, 0], [180, 0], [240, .5], [300, 0], [360, 0]]) g.addColorStop(at / 360, tone(a));
+  c.fillStyle = g; c.beginPath(); c.roundRect(0, 0, n, n, 6.5 * dpr); c.roundRect(dpr, dpr, n - 2 * dpr, n - 2 * dpr, 5.5 * dpr); c.fill('evenodd');
+};
+
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'glass', panes, inside, field, frag,
+  name: 'glass', panes, inside, field, frag, drops, glint, off: () => { lit?.remove(); lit = null; },
   colors: (rgb, { solid, sharp, options }) => { // options.clear: 기기에서 투명 효과를 껐어도 투명하게
     const hue = (h) => rgb('oklch(var(--field-l) var(--field-c) ' + h + ')');
     return { hue: [...hue(285), ...hue(195), ...hue(45)], tint: sharp ? 0 : TINT, fill: sharp ? 1 : solid && !options.clear ? .9 : 0 };

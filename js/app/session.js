@@ -1,8 +1,7 @@
 // 푸는 판 하나: 걸린 시간, 되돌리기·다시 하기, 이어 풀기 저장, 완료 확인.
 // 퍼즐과는 mount가 돌려준 손잡이(Controller)로만 이야기한다 (js/types.d.ts)
-import { $ } from './dom.js';
+import { $, breathe, openTop } from './dom.js';
 import { toast } from './toast.js';
-import { breathe } from './dom.js';
 import { readSave, writeSave, addSolved, timeHidden, setTimeHidden, stageCleared, clearStage } from './store.js';
 import { setRules, whenAutoClosed, warm, textsIn, readyRules } from './rules.js';
 import { busy, placed } from './space.js';
@@ -163,7 +162,7 @@ let doneDue = false;
 function openDone() {
   if (!doneDue) return;
   doneDue = false;
-  if (finished && ctrl && !done.open) done.show();
+  if (finished && ctrl && !done.open) openTop(done);
 }
 
 // 확인 글·완료 창·목록의 글자를 한가할 때 미리 익혀 둔다. 처음 보는 한글 글자마다 배치 시간이 들어, 느린 휴대폰은 처음 보일 때 0.1초 넘게 멈춘다

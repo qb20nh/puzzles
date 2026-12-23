@@ -49,7 +49,7 @@ const INJECT = `(() => {
     if (views.length !== 1) bad.push('보이는 화면이 하나가 아님: ' + views);
     if (document.querySelectorAll('dialog[open]').length > 1) bad.push('창이 둘 열림');
     if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('옆으로 넘침 ' + document.documentElement.scrollWidth + ' > ' + innerWidth);
-    if (views[0] !== 'play' && document.querySelector('dialog[open]')) bad.push('퍼즐 화면이 아닌데 창이 열려 있음');
+    if (views[0] !== 'play' && document.querySelector('dialog[open]:not(#themedlg)')) bad.push('퍼즐 화면이 아닌데 창이 열려 있음');
     if (views[0] === 'play') {
       const svg = document.querySelectorAll('#board > svg');
       if (svg.length !== 1) bad.push('판이 ' + svg.length + '개');

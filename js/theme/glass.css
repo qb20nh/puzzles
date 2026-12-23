@@ -1,6 +1,9 @@
 /* 유리 테마의 색·글꼴·모양 (glass.js). 유리의 바탕·흐림·테두리 빛은 캔버스가 그리고, 화면 짜임은 theme.css가 맡는다 */
 
 /* ---- 색 ---- 기본 색 열 가지와 섞는 비율만 바꾼다. 애플 시스템 색 가운데 대비가 높은 쪽을 쓴다. tests/contrast.js가 함께 잰다 */
+/* 애플 기기에서는 시스템 글꼴(SF Pro와 산돌고딕 네오). SF Pro는 사용권 때문에 사이트에 담을 수 없어, 그 밖의 기기에서는 직접 깔아 둔 것이 있으면 쓰고 없으면 닮은 글꼴을 받는다 */
+@font-face { font-family: "Simsim Sans"; src: url(glass.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+:is(:root, .themeread).glass { font-family: -apple-system, "SF Pro Text", "SF Pro", "Simsim Sans", "Apple SD Gothic Neo", "Segoe UI Symbol", sans-serif; }
 :root.glass {
   --paper: #f2f2f7; --ink: #1c1c1e; --muted: #404044; --line: #c6c6c8; --accent: #0057b8; --good: #1e7a34; --bad: #b2000d; --sel: #dcebff; --card: #fff; --on-ink: #fff;
   --pal-l: .62; --pal-c: .16; --field-l: .83; --field-c: .12;
@@ -8,8 +11,6 @@
   --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 29%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
   --mix-piece: 21%; --bin-up: .155; --mix-pipe: 36%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in srgb, var(--ink) 86%, var(--card)); --mix-quiet: 29%;
   --r-s: 10px; --r-m: 14px; --r: 18px; --r-l: 30px;
-  /* 애플 기기에서는 시스템 글꼴, 그 밖에서는 함께 받은 글꼴 */
-  font-family: -apple-system, "Simsim Sans", "Apple SD Gothic Neo", "Segoe UI Symbol", sans-serif;
   scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent;
   letter-spacing: -.012em; -webkit-font-smoothing: antialiased;
 }
@@ -25,14 +26,14 @@
 :root.glass .top { inset: 10px 12px auto; height: 44px; box-sizing: border-box; display: flex; align-items: center; max-width: 876px; margin-inline: auto; padding: 0 16px; border: 0; border-radius: 22px; background: none; }
 .glass .mark { width: 28px; height: 28px; border-radius: 6.5px; }
 .glass .brand { position: relative; }
-.glass .brand::before { content: ""; position: absolute; left: 0; top: calc(50% - 14px); width: 28px; height: 28px; box-sizing: border-box; padding: 1px; border-radius: 6.5px; background: conic-gradient(from calc(var(--lit, -30deg) - 60deg), transparent, color-mix(in srgb, var(--card) 85%, transparent) 60deg, transparent 120deg, transparent 180deg, color-mix(in srgb, var(--card) 50%, transparent) 240deg, transparent 300deg); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.glass .themelit { position: absolute; left: 0; top: calc(50% - 14px); width: 28px; height: 28px; } /* 아이콘 가장자리의 빛 (glass.js) */
 .glass :is(.playhead, .themefoot, .creditbar) :is(.back, .rulesbtn, .stagestep, .stagenow, .btn) { border-radius: 24px; }
 .glass :is(.playhead, .themefoot) .btn.primary { color: var(--on-ink); }
 .glass .stagenav { gap: 0; border-radius: 24px; }
 .glass .statusinfo:not(:empty) { flex: 0 1 auto; padding: 0 16px; border-radius: 24px; min-height: 44px; justify-content: center; line-height: 1.25; font-size: var(--fs-s); color: var(--ink); }
 
 /* 창과 알림. 유리 위에 유리를 놓지 않으므로 안의 단추는 옅게 칠한다 */
-.glass :is(.sheet, .done), .glass .sheet.early { background: none; border: 0; border-radius: 30px; box-shadow: none; }
+.glass :is(.sheet, .done), .glass .sheet.early { background: none; border: 0; --round: 30px; }
 .glass .toast { background: none; color: var(--ink); border-radius: 24px; }
 .glass .toastx { color: var(--ink); }
 .glass dialog :is(.btn, .chip, .stageb, .stagetab) { border-color: transparent; border-radius: 24px; box-shadow: none; }
@@ -48,6 +49,7 @@
 
 /* 대비를 높인 화면: 불투명한 바탕에 뚜렷한 테두리 (바탕은 theme.js가 칠한다) */
 @media (prefers-contrast: more) {
+  .glass :is(.sheet, .done) { border-radius: 30px; }
   .glass :is(.top, .playhead .back, #brules, .stagenav, .statusinfo, .themefoot .btn, .toast, .sheet, .done) { outline: 2px solid var(--ink); outline-offset: -2px; }
 }
 @media (prefers-reduced-motion: reduce) { .glass .toast { scale: 1; transition: display .2s allow-discrete, overlay .2s allow-discrete, opacity .2s; } }
@@ -63,10 +65,9 @@
 
 /* ---- 목록 ---- */
 .glass .cards { gap: 14px; }
-.glass .card { border: 0; border-radius: 26px; padding: 18px 20px 18px 90px; min-height: 112px; box-shadow: 0 1px 2px color-mix(in srgb, var(--drop) 5%, transparent), 0 6px 20px color-mix(in srgb, var(--drop) 6%, transparent); }
-.glass .card:is(:hover, :focus-visible) { box-shadow: 0 2px 4px color-mix(in srgb, var(--drop) 6%, transparent), 0 12px 32px color-mix(in srgb, var(--drop) 12%, transparent); }
+.glass .card { border: 0; border-radius: 26px; padding: 18px 20px 18px 90px; min-height: 112px; } /* 그림자는 캔버스가 그린다 (glass.js의 drops) */
 .glass .card:active { transform: scale(.975); }
-.glass .cardicon { left: 20px; top: calc(50% - 26px); width: 52px; height: 52px; padding: 6px; border-radius: 13px; } /* 바탕과 빛은 theme.js가 유리로 그린다 */
+.glass .cardicon { left: 20px; top: calc(50% - 26px); width: 52px; height: 52px; padding: 6px; --round: 13px; } /* 바탕과 빛은 theme.js가 유리로 그린다 */
 .glass .cardmarks { top: 12px; right: 16px; }
 .glass :is(.cardbadge, .cardresume) { border: 0; }
 .glass .foot { border: 0; }
@@ -77,7 +78,7 @@
 .glass .creditrow { border-width: .5px; }
 
 /* ---- 단추 ---- 유리 밖의 단추는 채움으로만 구분하고, 누르면 작아진다 */
-.glass :is(.btn, .back, .rulesbtn, .chip, .key, .stagestep, .stagenow, .stageb, .stagetab):is(:hover, :active, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { box-shadow: none; transform: none; }
+.glass :is(.btn, .back, .rulesbtn, .chip, .key, .stagestep, .stagenow, .stageb, .stagetab):is(:hover, :active, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { filter: none; transform: none; }
 .glass :is(.stageb, .stagetab) { transition: transform .25s cubic-bezier(.2, 1.6, .4, 1); }
 .glass :is(.stageb, .stagetab):not(:disabled):active { transform: scale(.93); }
 .glass .key, .glass .tray .tkey { border: 0; border-radius: 15px; font-weight: 500; font-size: 1.5rem; background: none; box-shadow: none; transition: none; }
@@ -85,17 +86,16 @@
 .glass :is(.key, .tkey, .retry):active { background: none; transform: none; }
 .glass .tray .tkey[aria-pressed="true"] { background: none; color: var(--on-ink); }
 .glass .retry { border: 0; background: none; color: var(--accent); border-radius: 16px; min-height: 32px; padding: 0 14px; }
-.glass .stargets li { border: 0; border-radius: 15px; font-weight: 600; box-shadow: 0 1px 6px color-mix(in srgb, var(--drop) 9%, transparent); }
+.glass .stargets li { border: 0; border-radius: 15px; font-weight: 600; }
 .glass .stargets li.on { background: var(--accent); }
 .glass .choose { gap: 0; padding: 3px; border-radius: 25px; } /* 난이도: 분할 단추 */
 .glass dialog .choose .chip { background: none; color: var(--ink); min-height: 44px; border-radius: 22px; }
 .glass dialog .choose .chip.on { background: none; color: var(--ink); }
 .glass dialog :is(.stageb.now, .stagetab[aria-selected="true"]) { background: var(--accent); color: var(--on-ink); }
-.glass .loading { border: 0; border-radius: 22px; background: var(--card); box-shadow: 0 4px 24px color-mix(in srgb, var(--drop) 16%, transparent); }
+.glass .loading { border: 0; border-radius: 22px; background: var(--card); }
 
-/* ---- 판 ---- 흰 둥근 카드 위에 가는 선과 색으로만 그린다. 카드는 그림자로 넓혀 판 크기를 바꾸지 않는다 */
-.glass .board { background: var(--card); border-radius: 12px; box-shadow: 0 0 0 7px var(--card), 0 8px 30px 4px color-mix(in srgb, var(--drop) 10%, transparent); }
-.glass .board:focus-visible { outline-offset: 3px; }
+/* ---- 판 ---- 흰 둥근 카드 위에 가는 선과 색으로만 그린다. 둥근 카드는 캔버스가 판 둘레에 그리므로 판 크기는 그대로다 */
+.glass .board { background: var(--card); --round: 12px; }
 .glass .corners { display: inline; fill: var(--card); pointer-events: none; }
 .glass .frame { stroke: color-mix(in srgb, var(--ink) 62%, var(--card)); stroke-width: .45; rx: 2.4px; }
 .glass .cell { stroke-width: .25; }
@@ -130,7 +130,6 @@
 .glass .tblock rect { rx: 2.4px; }
 .glass .pipe { stroke-width: 2.1; }
 .glass .pjoint:not(.end) { stroke-width: 1.5; }
-.glass :is(.kpiece, .tblock) { filter: drop-shadow(0 .35px .5px color-mix(in srgb, var(--drop) 38%, transparent)); }
 .glass .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
 .glass .ccell { fill: var(--unlit); }
 .glass .ccell.lit { fill: var(--lit); }

@@ -3,7 +3,7 @@ import { $, DIFF_NAMES, scriptURL, dialogs, openDialog, breathe } from './dom.js
 import { buildCards, refreshCards, unfoldCards, focusCard, fillCredits } from './menu.js';
 import { loadPuzzle, findPuzzle, seedsOf, urlOf } from './loader.js';
 import { generate, makeAhead, warmUp } from './maker.js';
-import { setGoalOnly, firstRules, fillEarly } from './rules.js';
+import { setGoalOnly, firstRules, fillEarly, rulesWith } from './rules.js';
 import { holdSpace, stopLoading } from './space.js';
 import * as session from './session.js';
 import { dropOldSaves, stageOpen } from './store.js';
@@ -84,6 +84,7 @@ function showMenu(from) {
 function showPuzzle(c, mode, seed) {
   const entering = play.hidden || !booted; // 퍼즐 주소로 열면 js/boot.js가 이미 화면을 보여 두었다
   if (entering && booted) window.scrollTo(0, 0); // 목록에서 들어올 때는 맨 위부터 (처음 열었을 때는 이미 맨 위다)
+  if (entering && booted && document.documentElement.classList.contains('themegrow')) rulesWith(c, findPuzzle(c.id));
   only(play);
   document.title = `${c.title} · 심심풀이 퍼즐`;
   const me = session.begin(c, mode, seed);

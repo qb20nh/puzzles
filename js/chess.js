@@ -334,7 +334,7 @@
         b.textContent = '';
         const icon = PZ.el('svg', { viewBox: '-4 -4 8 8', class: 'ticon', 'aria-hidden': 'true' }, b);
         PZ.el('path', { d: KINDS[t].shape }, icon);
-        b.append(` ${KINDS[t].name} ${left}`);
+        PZ.el('span', { class: 'long' }, b, ` ${KINDS[t].name}`); b.append(` ${left}`); // long: 아주 좁은 화면에서는 그림과 수만 보인다 (js/theme/c64.css)
         b.setAttribute('aria-label', `${KINDS[t].name} ${left}개 남음`); // 보이는 글자(이름과 개수)가 이름 안에 그대로 들어가게
         b.setAttribute('aria-pressed', String(pick === t));
         b.disabled = !left;

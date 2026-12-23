@@ -1,4 +1,4 @@
-/* 코모도어 64 테마의 배치와 색 (c64.js). 여기의 1px은 화면의 점 하나다: 화면 전체가 384×272점(세로로 긴 화면은 폭 272)이고, 브라운관에 비출 때 커진다.
+/* 코모도어 64 테마의 배치와 색 (c64.js). 여기의 1px은 화면의 점 하나다: 화면 전체가 384×272점(세로로 긴 화면은 폭 272~416)이고, 브라운관에 비출 때 커진다.
    밝은 화면과 어두운 화면이 같다. 색은 그 컴퓨터의 열여섯 색뿐이고, 섞은 색은 c64.js가 가장 가까운 것으로 바꾼다.
    style.css가 뒤에 오고 창의 크기에 따라 배치가 달라지므로, 모든 규칙을 :root.c64 아래에 적고 배치를 처음부터 다시 정한다 */
 @font-face { font-family: "Simsim Pixel"; src: url(c64.woff2) format("woff2"); font-display: swap; }
@@ -16,7 +16,7 @@
 }
 
 /* ---- 화면 ---- */
-:root.c64 .themepage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y pinch-zoom; }
+:root.c64 .themepage { image-rendering: pixelated; position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y pinch-zoom; }
 :root.c64.playing body { display: block; }
 :root.c64 .c64tv { position: absolute; left: 0; top: 0; width: var(--cols); height: var(--rows); overflow: clip; contain: layout paint; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 20px; word-break: keep-all; overflow-wrap: anywhere; }
 :root.c64 .c64tv::after { content: ""; position: absolute; inset: 0; z-index: 40; border: var(--edge) solid var(--rim); pointer-events: none; }
@@ -113,29 +113,47 @@
 :root.c64 :is(.boardph, .lines) { border-radius: 0; }
 :root.c64 .padph { --key: 30px; --between: 4px; }
 
-/* 눕힌 화면: 왼쪽 한 칸에 머리와 단추, 오른쪽에 판 */
-:root.c64.c64wide .play { display: grid; grid-template-columns: 116px 240px; grid-template-rows: auto 1fr; gap: 6px 4px; padding: 6px 0 6px 4px; align-items: start; min-height: 0; }
+/* 방향 단추 넷과 긴 단추 하나가 한 줄에 */
+:root.c64 .pad:is([data-for="klotski"], [data-for="tilt"]) .keypad { grid-template-columns: repeat(4, minmax(0, 1fr)) 100px; }
+:root.c64 .pad:is([data-for="klotski"], [data-for="tilt"]) .key.wide { grid-column: auto; padding: 0; white-space: nowrap; }
+
+/* 눕힌 화면: 왼쪽 한 칸에 머리와 단추, 오른쪽에 판. 높이가 256점뿐이라 굴리지 않고 다 보이도록 빈틈없이 쌓는다. 가장 긴 것은 제목이 두 줄인 숫자 퍼즐과 목표 수가 다섯인 셈 길 찾기다 */
+:root.c64.c64wide .play { display: grid; grid-template-columns: 116px 240px; grid-template-rows: auto 1fr; gap: 4px; padding: 6px 0 0 4px; align-items: start; min-height: 0; }
 :root.c64.c64wide .playhead { grid-column: 1; grid-row: 1; justify-self: stretch; }
 :root.c64.c64wide .playfoot { grid-column: 1; grid-row: 2; justify-self: stretch; }
 :root.c64.c64wide .stage { grid-column: 2; grid-row: 1 / 3; align-self: start; }
 :root.c64.c64wide #board :is(.board, .board.wide, .board.tall) { width: 240px; }
 :root.c64.c64wide #board .board.tall { width: 192px; }
-:root.c64.c64wide .titlebar { flex-wrap: wrap; gap: 4px; }
-:root.c64.c64wide .titlebar h1 { order: 3; flex: 1 0 100%; text-align: left; white-space: normal; word-break: keep-all; }
+:root.c64.c64wide :is(.playhead, .playfoot) :is(.back, .rulesbtn, .stagestep, .stagenow, .btn, .key, .tkey, .retry) { min-height: 22px; }
+:root.c64.c64wide .titlebar { flex-wrap: wrap; gap: 2px 4px; margin: 0 0 2px; }
+:root.c64.c64wide .titlebar h1 { order: 3; flex: 1 0 100%; line-height: 18px; text-align: left; white-space: normal; word-break: keep-all; }
 :root.c64.c64wide :is(.back, .rulesbtn) { flex: 1; }
 :root.c64.c64wide .status { flex-direction: column; align-items: stretch; gap: 2px; }
 :root.c64.c64wide .stagestep { width: 18px; padding: 0; }
 :root.c64.c64wide .stagenow { min-width: 0; padding: 0 0 0 2px; justify-content: flex-start; }
 :root.c64.c64wide .statusinfo { align-items: flex-start; }
-:root.c64.c64wide #pinfo { text-align: left; }
+:root.c64.c64wide :is(#pinfo, .timebtn, .timebtn *) { line-height: 17px; }
+:root.c64.c64wide #pinfo { min-height: 17px; text-align: left; }
 :root.c64.c64wide .playfoot { gap: 4px; }
 :root.c64.c64wide .playfoot .actions { order: 1; display: flex; flex-wrap: wrap; gap: 2px; }
-:root.c64.c64wide .playfoot .actions .btn { flex: 1 1 auto; min-height: 24px; }
+:root.c64.c64wide .playfoot .actions .btn { flex: 1 1 auto; }
 :root.c64.c64wide .playfoot #pad { order: 2; }
 :root.c64.c64wide .keypad { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
-:root.c64.c64wide .key { min-height: 22px; padding: 0; }
+:root.c64.c64wide .key { padding: 0; }
 :root.c64.c64wide .key.wide { grid-column: 1 / -1; }
-:root.c64.c64wide .tkey { flex: 1 1 52px; min-height: 22px; padding: 0 2px; }
+:root.c64.c64wide .key.wide:nth-child(7) { grid-column: 2 / -1; } /* 숫자가 여섯이나 일곱이면 지우기는 남은 자리에 */
+:root.c64.c64wide .key.wide:nth-child(8) { grid-column: 3 / -1; }
+:root.c64.c64wide .pad:is([data-for="klotski"], [data-for="tilt"], [data-for="sumpath"]) .keypad { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:root.c64.c64wide .pad:is([data-for="klotski"], [data-for="tilt"]) .key.wide { grid-column: 1 / -1; }
+:root.c64.c64wide .long { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; } /* 말의 이름과 '숫자': 읽어 주기는 그대로 한다 */
+:root.c64.c64wide .tray { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+:root.c64.c64wide .tkey { padding: 0; gap: 0; border-width: 1px; }
+:root.c64.c64wide .ticon { width: 16px; height: 16px; }
+:root.c64.c64wide .stargets { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+:root.c64.c64wide .stargets li { flex-direction: row; justify-content: center; align-items: center; gap: 0; min-width: 0; padding: 0 1px; border-width: 1px; }
+:root.c64.c64wide .stargets small::before { content: ':'; margin-right: 4px; } /* '12 2개'는 한 수로 읽힌다: '12: 2개' */
+:root.c64.c64wide .stargets :is(li, li *) { line-height: 18px; }
+:root.c64.c64wide .pad[data-for="sumpath"] { gap: 2px; }
 :root.c64.c64wide .msg { text-align: left; }
 :root.c64.c64wide .padph { --key: 22px; --between: 2px; }
 

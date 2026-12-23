@@ -12,7 +12,7 @@
  * @property {any[]} panes  띄울 곳. css가 둘 이상이면 모두를 감싸는 한 장. deep: 1은 창, 그보다 작으면 알림. over: 어느 창 위에 있는지. main: 주된 단추, slide: 자리가 바뀌면 미끄러져 간다, twin: 화면을 바꿀 때 서로 이어지는 막대, thumb: 고른 것 표지
  * @property {string} inside  캔버스 안에 있는 단추와 아이콘. 글자는 그려진 내용에서 가져와 얹는다
  * @property {string} field  바탕을 칠하는 GLSL: vec3 field(vec2 p)
- * @property {(scene: string) => Record<string, string>} frag  셰이더. page(내용을 화면에 까는 것)는 꼭 있어야 한다. over가 있으면 내용과 카드 위, 떠 있는 단추 아래에 덧그린다 (제자리에 있는 막대 바탕)
+ * @property {(scene: string) => Record<string, string>} frag  셰이더. page(내용을 화면에 까는 것)는 꼭 있어야 한다. over가 있으면 내용과 카드 위, 떠 있는 단추 아래에 덧그린다 (제자리에 있는 막대 바탕). last가 있으면 다 그린 화면(from)을 마지막에 한 번 거른다
  * @property {(rgb: (css: string) => number[], state: { solid: boolean, sharp: boolean, options: any }) => any} colors  셰이더에 넘길 색
  * @property {{ size: number, px: number, lean: number }} press  누르면 커지는 비율과 그 한계(px), 끄는 쪽으로 늘어나는 정도
  * @property {{ press: number[], open: number[], close: number[], view: number[] }} springs  움직임의 용수철 [세기, 잦아듦]: 누름, 창 열기, 창 닫기, 화면 바꾸기
@@ -29,6 +29,7 @@
  * @property {boolean | ((panes: any[]) => boolean)} [still]  빛과 흐림을 쓰지 않는다: 마우스를 따라 그리거나 뒤를 흐리게 할 일이 없다. 함수면 흐림만 그때그때 정한다 (뒤가 비치는 것이 떠 있을 때만 흐린다)
  * @property {number} [pop]  창이 단추에서 자라나는 대신 제자리에서 이 배율로부터 제 크기로 내려앉는다. pane의 hang: 1이면 위에서 아래로 펼쳐진다
  * @property {number} [enter]  화면을 바꿀 때 새 화면이 이만큼(px) 아래에서 올라오며 나타나고, 돌아갈 때는 아래로 내려가며 사라진다
+ * @property {{ glsl: string, ms: number }} [turn]  화면을 바꿀 때 새 화면이 드러나는 모양: vec4 turn(vec4 앞, vec4 새, vec2 자리, float 0~1)과 걸리는 시간
  * @property {{ hot: number, came: number, left: number, sheet: number }} [pace]  마우스를 올림, 막대가 나타남·사라짐, 창이 나타남·사라짐에 걸리는 시간(ms)
  * @property {[string, any][]} [drops]  캔버스 안의 둥근 것의 그림자와 받침 [고르개, { near, far: 그림자 [아래로, 번짐, 넓힘, 세기], hot: 마우스를 올렸을 때, ring: 받침의 너비, body: 받침의 색 }]
  * @property {(brand: HTMLElement, now: { dpr: number, colors: any, turn: number }) => void} [glint]  제목 옆 아이콘에 빛을 그린다 (turn: 빛이 오는 쪽)
@@ -41,16 +42,17 @@ const VERT = GLSL + `
 uniform vec4 box; uniform vec2 view; uniform float up; out vec2 at; // box: 그릴 자리(화소, 위에서부터)
 void main() { at = box.xy + box.zw * vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(at.x / view.x * 2. - 1., (1. - at.y / view.y * 2.) * up, 0, 1); }`;
 // 유리 뒤의 장면: 은은한 색 바탕 위에 내용. 화면을 옮기는 동안에는 앞 화면(prev)과 새 화면(page)이 함께 있다
-const sceneOf = (field) => GLSL + `
+const sceneOf = (field, turn) => GLSL + `
 in vec2 at; out vec4 o;
 uniform vec2 view; uniform sampler2D page, prev; uniform vec4 go; uniform vec2 sink; uniform vec3 paper; uniform float px, dusty, beat0; uniform sampler2D dust;
 vec4 one(sampler2D s, vec2 p) { return p.x < 0. || p.x > view.x || p.y < 0. || p.y > view.y ? vec4(0) : texture(s, p / view); }
 vec4 shaded(vec4 c, float d) { float s = .16 * exp(-d / (px * 26.)) * min(1., 4. * (1. - go.z)) * min(1., 6. * go.z); return c * (1. - s) + vec4(0, 0, 0, s); } // 위에 있는 화면이 아래 화면에 드리우는 그림자
+${turn ? turn.glsl : ''}
 vec4 content(vec2 p) { // sink: 새 화면과 앞 화면이 아래로 내려간 만큼. go: 새 화면이 밀린 만큼, 앞 화면이 밀린 만큼, 새 화면이 나타난 정도, 0 녹아듦·1 새 화면이 덮음·2 앞 화면이 걷힘
   if (go.z >= 1.) return texture(page, p / view);
   vec4 a = one(page, p - vec2(go.x, sink.x)), b = one(prev, p - vec2(go.y, sink.y));
   if (go.w < .2) return mix(b, a, go.z);
-  if (go.w < .5) return b * (1. - smoothstep(0., .42, go.z)) + a * smoothstep(.22, 1., go.z); // 화면을 통째로 바꿀 때는 둘이 겹쳐 비치지 않게, 앞 화면이 먼저 물러난다
+  if (go.w < .5) return ${turn ? 'turn(b, a, p, 1. - pow(1. - go.z, 1. / 3.)); // ' : ''}b * (1. - smoothstep(0., .42, go.z)) + a * smoothstep(.22, 1., go.z); // 화면을 통째로 바꿀 때는 둘이 겹쳐 비치지 않게, 앞 화면이 먼저 물러난다
   float d = p.x - (go.w < 1.5 ? go.x : go.y), k = smoothstep(-px, px, d);
   return go.w < 1.5 ? mix(shaded(b, max(-d, 0.)), a, k) : mix(shaded(a, max(-d, 0.)), b, k);
 }
@@ -144,7 +146,7 @@ export const paper = () => {
 
 let noise = /** @type {Uint8Array | null} */ (null);
 /** 테마의 셰이더 전부 (공통 + 테마 것) */
-const fragsOf = (skin) => { const SCENE = sceneOf(skin.field); return { ...shared(SCENE), ...skin.frag(SCENE) }; };
+const fragsOf = (skin) => { const SCENE = sceneOf(skin.field, skin.turn); return { ...shared(SCENE), ...skin.frag(SCENE) }; };
 /** 켜기 전에 뒤에서 다 마쳐 둘 것: 노이즈(tests/noise.js)를 받고 셰이더를 번역한다. 다 된 다음에 화면을 넘겨받으므로 빈 화면이 비치지 않는다. 돌려주는 것을 start에 넘긴다 */
 export async function ready(skin) {
   const read = rehearse(skin.name);
@@ -221,7 +223,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
       if (!own) clearCard(el); else { for (const [k, v] of Object.entries(own)) if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); el.classList.add('hued'); }
     }
   };
-  writeVars(); root.classList.add('themed', skin.name);
+  writeVars(); root.classList.add('themed', skin.name); if (skin.grow) root.classList.add('themegrow'); // js/app/main.js: 규칙 창을 화면과 함께 연다
   for (const img of /** @type {NodeListOf<HTMLImageElement>} */ (world.querySelectorAll('img[loading=lazy]'))) img.loading = 'eager'; // 캔버스 안의 그림은 화면에 들어와도 브라우저가 알지 못해 늦게 받기(lazy)가 끝나지 않는다
   const bars = [doc.querySelector('.top'), head, foot, cbar];
   await breath();
@@ -246,7 +248,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
   const pass = (name, to, box, values) => {
     const { p, at } = prog[name]; let unit = 0;
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H);
-    for (const [k, v] of Object.entries({ ...colors, box, up: to && to !== whole && to !== bent ? -1 : 1, view: [W, H], px: dpr, page: page.t, prev: prev.t, dust: grain, beat0: draws, go, sink, soft: small[0].t, softer: small[2].t, ...values })) {
+    for (const [k, v] of Object.entries({ ...colors, box, up: to && to !== whole && to !== bent ? -1 : 1, view: [W, H], px: dpr, page: page.t, prev: prev.t, dust: grain, beat0: draws, roll: scrolled * dpr, go, sink, soft: small[0].t, softer: small[2].t, ...values })) {
       const u = at[k]; if (!u) continue;
       if (u[1] === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(u[0], unit++); } else gl[SET[u[1]]](u[0], [].concat(v));
     }
@@ -316,7 +318,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
     const k = trans.ms ? 1 - (1 - trans.t) ** 3 : clamp(trans.s.x, 0, .9999);
     if (trans.kind > 2) { go = [0, 0, trans.kind === 3 ? 0 : .9999, 0]; return; } // 바깥은 목록 그대로 두고 상자만 자란다
     const far = trans.kind ? W : trans.far * dpr;
-    go = trans.kind === 1 ? [(1 - k) * far, -k * far * .3, k, 1] : trans.kind === 2 ? [-(1 - k) * far * .3, k * far, k, 2] : [(1 - k) * far, -k * far * .5, Math.min(k, .9999), trans.view ? .3 : 0];
+    go = trans.kind === 1 ? [(1 - k) * far, -k * far * .3, k, 1] : trans.kind === 2 ? [-(1 - k) * far * .3, k * far, k, 2] : [(1 - k) * far, -k * far * .5, Math.min(k, .9999), trans.view && !(skin.turn && calm.matches) ? .3 : 0];
     if (trans.sinks) sink = (trans.sinks > 0 ? [1 - k, 0] : [0, k]).map((v) => Math.round(v * skin.enter * dpr));
     go[0] = Math.round(go[0]); go[1] = Math.round(go[1]); // 화소에 맞춰 글자가 흐려지지 않게
   };
@@ -368,12 +370,15 @@ export async function start(skin, { made, options, lost, keep, from }) {
       if (p.thumb || !p.els[0]) p.els = [doc.querySelector(p.css[0])]; // 고른 것은 바뀌고, 테마 고르기 창의 단추는 처음 열 때 만들어진다
       const el = p.els[0]; if (!el && !p.thumb) continue;
       const open = sheet ? el.open : p.over ? over.els[0].open : p.deep ? el.matches(':popover-open') : getComputedStyle(p.els[p.els.length - 1]).getPropertyValue('--off') !== '1';
+      const fresh = sheet && open && !p.want && !!trans && trans.kind === 3 && trans.s.x < .1 && !calm.matches; // 화면과 함께 열린 창: 커지는 상자 안에 처음부터 다 열려 있다
       let b = open || !p.on ? around(p.els, [lowered && !p.deep && !p.over ? { x: 0, y: 0, dx: 0, dy: lowered, s: 1 } : null, over && over.put, p.put]) : null;
       if (sheet && open && p.put && b) b = [p.box[0], p.hang ? p.box[1] : p.box[1] + (p.box[3] - el.offsetHeight) / (getComputedStyle(el).marginBottom === '0px' || p.low ? 1 : 2), p.box[2], el.offsetHeight]; // 자라는 동안에는 크기만 다시 잰다
       const want = b && open ? 1 : 0;
       if (want !== p.want) {
         if (sheet) { // 창은 누른 단추가 커지며 나타나고, 닫으면 그 단추로 되돌아간다. 저절로 열린 창은 제자리에서 떠오른다
-          if (want) { p.rise = !!skin.rise && !calm.matches && b[1] + b[3] > high - 2; p.src = !p.rise && !skin.pop && opener && opener.want ? opener : null; if (!p.on) { p.morph.x = 0; p.morph.v = 0; } }
+          if (want) { p.rise = !!skin.rise && !calm.matches && b[1] + b[3] > high - 2; p.src = !p.rise && !skin.pop && opener && opener.want ? opener : null; if (!p.on) { p.morph.x = 0; p.morph.v = 0; }
+            p.boxed = fresh; if (fresh) { p.rise = false; p.morph.x = 1; p.morph.v = 0; p.src = skin.pop ? null : panes.find((q) => q.css[0] === '#brules' && q.want) || null; } }
+          else if (p.boxed) { p.boxed = false; p.rise = !!skin.rise && p.box[1] + p.box[3] > high - 2; if (p.rise) p.src = null; }
           p.morph.to = want;
           if (calm.matches) { p.morph.x = 1; p.morph.to = 1; }
         } else if (p.twin) gone[want ? 'came' : 'left'] = p;
@@ -426,6 +431,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
       if (p.tint) { p.ink = p.ink || p.tint; let far = 0; p.ink = p.ink.map((v, i) => { const d = p.tint[i] - v; far = Math.max(far, Math.abs(d)); return v + d * Math.min(1, dt / 70); }); if (far > .004 && p.on > 0) moving = true; else p.ink = p.tint; }
       if (p.wave) { p.wave.t += dt; if (p.wave.up) p.wave.up += dt; if (p.wave.up > 420 && p.wave.t > 420) p.wave = null; moving = true; }
       if (p.want && p.over && panes.some((q) => q.rise && q.css[0] === p.over && q.morph.x < 1)) p.on = 1; // 밀려 올라오는 창의 단추는 창과 한 몸이다
+      if (p.boxed && p.want) p.on = 1; // 상자가 드러낸다
       if (rides(p)) { p.rode = true; p.on = trans.kind === 3 ? want : trans.rode.has(p) ? 1 : 0; } // 상자와 함께 움직이는 것은 상자가 드러내고 가린다
       else if (p.rode) { p.rode = false; if (!p.want) p.on = 0; } // 상자가 이미 가렸으므로 다시 옅어지며 비치지 않게 바로 거둔다
       p.on = rides(p) ? p.on : sheet ? near(p.on, want, dt / (p.rise ? 1 : p.src ? 60 : pace.sheet)) : p.deep || p.over || !p.css ? near(p.on, want, dt / (want ? pace.came : pace.left)) : flow(p.on, want, dt, pace.left); go1(p.on !== want);
@@ -438,7 +444,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
     for (const [el, p] of keys) if (!p.want && p.on <= 0) keys.delete(el);
     near1 = near(near1, lamp, dt / 260); go1(near1 !== lamp); // 목록 위의 마우스가 아이콘을 비춘다
     glow.on = near(glow.on, glow.want, dt / (glow.want ? 90 : 420)); go1(glow.on !== glow.want);
-    dim = Math.max(...sheets.map((p) => (p.clear ? 0 : p.on) * smooth(0, p.rise ? 1 : .8, p.src || p.rise ? p.morph.x : 1)));
+    dim = Math.max(...sheets.map((p) => (p.clear ? 0 : p.on) * (boxed(p) ? smooth(0, .8, boxNow().k) : 1) * smooth(0, p.rise ? 1 : .8, p.src || p.rise ? p.morph.x : 1)));
     { const a = [top && (skin.edge(scrolled, viewOf())) ? 1 : 0, bottom && !(trans && trans.kind > 2) ? 1 : 0], b = [top, bottom || hold[1]]; if (snapBar) { snapBar = false; fade[0] = a[0]; hold[0] = b[0]; } fade.forEach((f, i) => { fade[i] = near(f, a[i], dt / 220); go1(fade[i] !== a[i]); if (!hold[i]) hold[i] = b[i]; if (!i && trans && trans.kind > 2) { if (trans.kind === 3) { fade[0] = trans.bar[0]; hold[0] = trans.bar[1]; } else { fade[0] = a[0]; hold[0] = b[0]; } return; } hold[i] += (b[i] - hold[i]) * Math.min(1, dt / 70); if (Math.abs(b[i] - hold[i]) < .5) hold[i] = b[i]; else moving = true; }); }
     { const dx = light.tx - light.x, dy = light.ty - light.y; if (Math.abs(dx) + Math.abs(dy) > .01) { light.x += dx * Math.min(1, dt / 110); light.y += dy * Math.min(1, dt / 110); moving = true; } }
     if (trans && trans.kind === 4 && !trans.card) { // 돌아갈 카드의 자리는 굴린 자리를 되돌린 다음에야 안다. 화면 밖이면 그 자리에서 옅어진다
@@ -450,8 +456,11 @@ export async function start(skin, { made, options, lost, keep, from }) {
     canvas.requestPaint();
     if (moving) next();
   };
+  /** 커지는 상자 안에 있는 창 */
+  const boxed = (p) => p.boxed && !!trans && trans.kind === 3 && !!trans.card;
   /** 지금 그릴 네모와 배율 */
   const shape = (p) => {
+    if (boxed(p)) { const { b, zoom } = boxNow(), [x, y, w, h] = p.slide ? p.at.map((s) => s.x) : p.box; return { box: [b[0] + x * zoom, b[1] + y * zoom, w * zoom, h * zoom], r: p.r * zoom, s: zoom, dx: 0, dy: 0, cx: b[0] + (x + w / 2) * zoom, cy: b[1] + (y + h / 2) * zoom }; }
     let [x, y, w, h] = p.slide ? p.at.map((s) => s.x) : p.box, r = p.r; const m = p.morph.x;
     if (p.rise && m !== 1) { y += (1 - m) * h; h += Math.max(0, m - 1) * h; } // 살짝 지나쳐 올라가도 아래에 틈이 보이지 않게 그만큼 길게 그린다
     else if (p.hang) h *= lerp(.5, 1, m);
@@ -487,13 +496,13 @@ export async function start(skin, { made, options, lost, keep, from }) {
     riding = true;
     const { into, b: [x, y, w, h], zoom, r, see, dim: shade } = boxNow();
     for (const el of [head, foot]) {
-      css(el, 'transition', 'none'); css(el, 'visibility', 'visible'); css(el, 'pointerEvents', into ? '' : 'none'); css(el, 'opacity', see.toFixed(3));
+      css(el, 'transition', 'none'); css(el, 'visibility', 'visible'); css(el, 'pointerEvents', into ? '' : 'none'); css(el, 'opacity', (see * (1 - dim * skin.dim(dark.matches))).toFixed(3));
       css(el, 'transformOrigin', '0 0'); css(el, 'transform', 'translate(' + (x + (zoom - 1) * el.offsetLeft) + 'px,' + (y + (zoom - 1) * el.offsetTop) + 'px) scale(' + zoom + ')');
       css(el, 'clipPath', 'inset(-99px -999px ' + Math.max(-99, el.offsetTop + el.offsetHeight - h / zoom) + 'px -999px)');
     }
     if (!topOff) return; // 윗막대가 두 화면에 다 있으면 그대로 떠 있다
     const top0 = bars[0], X = x - top0.offsetLeft, Y1 = y - top0.offsetTop, a = 'a' + r + ' ' + r + ' 0 0 1 ';
-    css(top0, 'transition', 'none'); css(top0, 'visibility', 'visible'); css(top0, 'opacity', (1 - shade).toFixed(3)); css(top0, 'pointerEvents', into ? 'none' : '');
+    css(top0, 'transition', 'none'); css(top0, 'visibility', 'visible'); css(top0, 'opacity', ((1 - shade) * (1 - dim * skin.dim(dark.matches))).toFixed(3)); css(top0, 'pointerEvents', into ? 'none' : '');
     css(top0, 'clipPath', 'path(evenodd, "M-999 -999h9999v9999h-9999zM' + (X + r) + ' ' + Y1 + 'h' + (w - 2 * r) + a + r + ' ' + r + 'v' + (h - 2 * r) + a + -r + ' ' + r + 'h' + -(w - 2 * r) + a + -r + ' ' + -r + 'v' + -(h - 2 * r) + a + r + ' ' + -r + 'z")');
   };
   /** 위에서 end까지만 보인다 (0보다 작으면 다 보인다) */
@@ -514,9 +523,13 @@ export async function start(skin, { made, options, lost, keep, from }) {
     for (const p of panes) {
       if (p.deep === 1) { // 창 안의 글은 창과 함께 커지며, 창이 제 모습을 갖출 때쯤 드러난다
         const el = p.els[0], q = shape(p), [x, y, w, h] = p.box, still = p.morph.x === 1 && p.grow.x === 0 && !p.at.some((s) => s.x !== s.to);
+        if (boxed(p)) { // 상자와 함께 커진다
+          const { b, zoom, see } = boxNow(); css(el, 'opacity', see.toFixed(3)); css(el, 'willChange', 'transform, opacity'); css(el, 'transformOrigin', '0 0'); const end = b[3] / zoom - y; veiled(el, end < h ? Math.max(0, end) : -1); // 상자 밖으로 나간 아래쪽은 보이지 않는다
+          p.put = { x, y, dx: b[0] + x * zoom - x, dy: b[1] + y * zoom - y, s: zoom }; css(el, 'transform', 'translate(' + p.put.dx + 'px,' + p.put.dy + 'px) scale(' + zoom + ')'); continue;
+        }
         css(el, 'opacity', p.rise ? (p.on ? '1' : '0') : p.want || p.on ? (p.src && !calm.matches ? reveal(p) * p.on : p.on).toFixed(3) : '0');
         css(el, 'willChange', still && p.want ? '' : 'transform, opacity');
-        if (still || !w) { css(el, 'transform', ''); veiled(el, -1); p.put = null; continue; }
+        if (still || !w) { css(el, 'transform', ''); css(el, 'transformOrigin', ''); veiled(el, -1); p.put = null; continue; }
         // 글의 크기는 바꾸지 않는다: 배율이 달라질 때마다 브라우저가 글자를 새로 그려 창이 멈칫한다. 단추에서 자라는 창은 유리만 자라고 글은 처음부터 마지막 자리에 있다:
         // 움직이는 동안 눌러도 보고 누른 바로 그것이 눌린다. 아직 유리가 닿지 않은 아래쪽은 마스크로 부드럽게 감춘다.
         // clip-path로 오리면 그곳을 누른 것이 창 바깥을 누른 것이 되어, 열자마자 누르면 창이 닫힌다
@@ -616,13 +629,15 @@ export async function start(skin, { made, options, lost, keep, from }) {
     if (dim > 0) pass('dark', whole, [0, 0, W, H], { dim: dim * skin.dim(dark.matches) });
     for (const p of sheets) {
       if (p.on <= 0) continue;
-      lay(p);
+      const bx0 = boxed(p) ? boxNow() : null, seen1 = bx0 ? bx0.see : 1, low1 = bx0 ? bx0.b[1] + bx0.b[3] : high;
+      if (bx0) { gl.enable(gl.SCISSOR_TEST); gl.scissor(bx0.b[0] * dpr, H - low1 * dpr, bx0.b[2] * dpr, bx0.b[3] * dpr); } lay(p, { on: seen1 });
       const q = shape(p), s = p.put ? p.put.s : 1, [bx, by] = p.put ? [p.put.x, p.put.y] : [0, 0], [tx, ty] = p.put ? [p.put.x + p.put.dx, p.put.y + p.put.dy] : [0, 0], text = p.src && !calm.matches ? reveal(p) : 1;
-      gl.enable(gl.SCISSOR_TEST); gl.scissor(q.box[0] * dpr, H - (q.box[1] + q.box[3]) * dpr, q.box[2] * dpr, q.box[3] * dpr); // 창 안에서 굴러 나간 단추는 창 밖에 그리지 않는다
-      for (const b of panes) if (b.over === p.css[0]) { const z = shape(b); lay(b, { on: text * p.on, shape: { ...z, box: [tx + (z.box[0] - bx) * s, ty + (z.box[1] - by) * s, z.box[2] * s, z.box[3] * s], r: z.r * s } }); }
+      gl.enable(gl.SCISSOR_TEST); { const e = Math.min(low1, q.box[1] + q.box[3]); gl.scissor(q.box[0] * dpr, H - e * dpr, q.box[2] * dpr, Math.max(0, e - q.box[1]) * dpr); } // 창 안에서 굴러 나간 단추는 창 밖에 그리지 않는다
+      for (const b of panes) if (b.over === p.css[0]) { const z = shape(b); lay(b, { on: text * p.on * seen1, shape: { ...z, box: [tx + (z.box[0] - bx) * s, ty + (z.box[1] - by) * s, z.box[2] * s, z.box[3] * s], r: z.r * s } }); }
       gl.disable(gl.SCISSOR_TEST);
     }
     for (const p of panes) if (p.deep && p.deep !== 1) lay(p);
+    if (prog.last) { room(bent, W, H, true); gl.disable(gl.BLEND); pass('last', bent, [0, 0, W, H], { from: whole.t, edge: hold.map((v) => v * dpr), fade }); [whole, bent] = [bent, whole]; }
     gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); show.drawImage(canvas, 0, 0); lower(); if (folds.length) { unfold(3); wake(0); } else drawn(); // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다
     draws++;
   };
@@ -682,7 +697,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
       const back = now === 'list'; ghosts = [...keys.values()].filter((p) => p.want); keys.clear();
       const link = skin.grow && !calm.matches && /** @type {HTMLElement | null} */ (world.querySelector('.card[href^="#' + (back ? id0 : id) + '"]')), from = link && (back ? null : ghosts.find((p) => p.els[0] === link));
       const grows = link && was !== 'credits' && now !== 'credits' && (back || from);
-      begin(grows ? (back ? 4 : 3) : far || skin.grow || skin.enter ? 0 : back ? 2 : 1, skin.enter ? 0 : back ? -56 : 56, skin.enter ? 300 : 0); if (trans) { trans.view = true; if (skin.enter && !calm.matches) trans.sinks = back ? -1 : 1; if (grows) { trans.link = link; trans.bar = [fade[0], hold[0]]; // 목록의 막대 바탕은 상자가 다 덮을 때까지 그대로 둔다
+      begin(grows ? (back ? 4 : 3) : far || skin.grow || skin.enter || skin.turn ? 0 : back ? 2 : 1, skin.enter || skin.turn ? 0 : back ? -56 : 56, skin.turn ? skin.turn.ms : skin.enter ? 300 : 0); if (trans) { trans.view = true; if (skin.enter && !calm.matches) trans.sinks = back ? -1 : 1; if (grows) { trans.link = link; trans.bar = [fade[0], hold[0]]; // 목록의 막대 바탕은 상자가 다 덮을 때까지 그대로 둔다
         trans.rode = new Set([...inBar].filter((p) => p.on > .5)); if (from) { trans.card = from.box; trans.r = from.r; } } steer(); }
     } else if (now === 'play' && hash !== wasHash) begin(0, id === id0 && +n < +n0 ? -28 : 28); // 다음 스테이지는 앞에서, 이전 스테이지는 뒤에서
     if (skin.vars) readColors(true);
@@ -786,7 +801,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
     for (const [el, mark] of homes) { move(mark.parentNode, el, mark); mark.remove(); }
     for (const el of [...warmers, canvas, glass, lid, foot, cbar, tall, probe, thumb]) el.remove();
     $('pinfo').style.overflow = '';
-    root.classList.remove('themed', skin.name, 'themeopen'); root.style.removeProperty('--theme-top'); root.style.removeProperty('--theme-bottom'); for (const k of ownVars) root.style.removeProperty(k);
+    root.classList.remove('themed', 'themegrow', skin.name, 'themeopen'); root.style.removeProperty('--theme-top'); root.style.removeProperty('--theme-bottom'); for (const k of ownVars) root.style.removeProperty(k);
     for (const el of main.querySelectorAll('.hued')) clearCard(el);
     skin.off?.(); gl.getExtension('WEBGL_lose_context')?.loseContext();
     scrollTo(0, y); doc.dispatchEvent(new Event('pz-look'));

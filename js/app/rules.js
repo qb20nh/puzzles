@@ -89,6 +89,23 @@ export async function fillEarly(p) {
   dlg.classList.remove('wait');
 }
 
+/** 화면이 바뀌면서 창도 처음부터 열려 있어야 하는 테마(카드가 커져 판이 되는 것)에서: 처음 여는 퍼즐이면 화면을 바꾸기 전에 규칙 창을 열어 둔다. 퍼즐 파일이 아직이면 js/boot.js처럼 목표 한 줄만 보인다 @param {CatalogEntry} c @param {Puzzle | undefined} p */
+export function rulesWith(c, p) {
+  if (openDialog() || !firstVisit(c.id)) return;
+  if (p) setRules(p);
+  else {
+    setGoalOnly(c);
+    dlg.classList.add('wait');
+    const box = PZ.el('div', { class: 'rwait' });
+    PZ.el('div', { class: 'loading go' }, box, '불러오는 중…');
+    dlg.querySelector('.rwait')?.remove();
+    $('pgoal').after(box);
+  }
+  dlg.classList.add('early');
+  openTop(dlg);
+  auto = true;
+}
+
 /** 처음 여는 퍼즐이면 규칙 창을 연다 (다른 창이 열려 있거나 그 퍼즐 화면이 아니면 그냥 넘어간다) @param {Puzzle} p @param {() => boolean} here 아직 그 판을 보고 있는지 */
 export async function firstRules(p, here) {
   if (openDialog() || !firstVisit(p.id)) return; // 판이 오기 전에 번호 창을 열었으면 규칙은 다음에 이 퍼즐을 열 때 보인다

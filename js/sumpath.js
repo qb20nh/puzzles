@@ -325,7 +325,7 @@
         const big = PZ.el('span', {}, li);
         if (on) PZ.el('span', { 'aria-hidden': 'true' }, big, '✓ ');
         big.append(String(t));
-        PZ.el('small', {}, li, `숫자 ${d}개`);
+        const small = PZ.el('small', {}, li); PZ.el('span', { class: 'long' }, small, '숫자 '); small.append(`${d}개`); // long: 아주 좁은 화면에서는 감춘다 (js/theme/c64.css)
         if (on) PZ.el('span', { class: 'visually-hidden' }, li, ', 맞춤');
       });
     }

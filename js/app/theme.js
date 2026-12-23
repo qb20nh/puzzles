@@ -9,7 +9,7 @@ const THEMES = {
   glass: { title: '유리', note: '뒤가 비치고 휘어 보이는 단추', kb: 91 },
   material: { title: '머티리얼', note: '고른 색으로 물드는 둥근 모양', kb: 95 },
   winui: { title: 'WinUI', note: '반듯한 네모와 은은한 색', font: 81, kb: 10 },
-  c64: { title: '코모도어 64', note: '파란 화면과 브라운관의 줄무늬', kb: 26 },
+  c64: { title: '코모도어 64', note: '파란 화면과 브라운관의 줄무늬', kb: 29 },
 };
 const SHARED = 46; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
 /** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */

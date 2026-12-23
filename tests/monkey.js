@@ -112,7 +112,9 @@ const INJECT = `(() => {
   const click = async (css) => {
     await settled(css);
     await run(`document.querySelector(${JSON.stringify(css)})?.scrollIntoView({ block: 'nearest' }); 0`);
-    const r = await boxOf(css);
+    let r = await boxOf(css);
+    // 휜 화면(js/theme/c64.js)에서는 요소의 자리가 마우스가 가리키는 곳에 맞춰 옮겨진다: 사람처럼 마우스를 보이는 자리로 옮긴 다음에 누른다
+    if (THEME === 'c64') for (let i = 0; i < 4 && r; i++) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r[0] + r[2] / 2, y: r[1] + r[3] / 2 }); r = await boxOf(css); }
     if (r) await tap(r[0] + r[2] / 2, r[1] + r[3] / 2);
     return !!r;
   };

@@ -4,9 +4,9 @@ import { $ } from './dom.js';
 import { toast } from './toast.js';
 import { breathe } from './dom.js';
 import { readSave, writeSave, addSolved, timeHidden, setTimeHidden, stageCleared, clearStage } from './store.js';
-import { setRules, whenAutoClosed, warm, textsIn } from './rules.js';
+import { setRules, whenAutoClosed, warm, textsIn, readyRules } from './rules.js';
 import { busy, placed } from './space.js';
-import { showStage } from './stages.js';
+import { showStage, prepareStages } from './stages.js';
 
 /** @typedef {import('../types').Controller} Controller */
 /** @typedef {import('../types').Puzzle} Puzzle */
@@ -160,10 +160,12 @@ function openDone() {
 // 확인 글·완료 창·목록의 글자를 한가할 때 미리 익혀 둔다. 처음 보는 한글 글자마다 배치 시간이 들어, 느린 휴대폰은 처음 보일 때 0.1초 넘게 멈춘다
 let warmed = false;
 export function warmLater() {
+  setTimeout(readyRules, 1500); // 규칙 글은 퍼즐마다 다르다
   if (warmed) return;
   warmed = true;
   const msg = $('msg'), says = ['다 맞았습니다!', '규칙에 어긋난 곳이 있습니다. 점선 테두리나 밑줄이 붙은 곳을 보십시오.', '지금까지 틀린 곳은 없습니다. 남은 칸 0123456789.', '처음 상태로 돌렸습니다. 되돌리기를 누르면 방금 전으로 돌아갑니다.'];
-  setTimeout(() => warm([...says.map((s) => /** @type {[string, Element]} */ ([s, msg])), ...textsIn(done), ...textsIn($('stagedlg')), ...textsIn($('menu'))]), 1500);
+  setTimeout(prepareStages, 1500);
+  setTimeout(() => warm([...says.map((s) => /** @type {[string, Element]} */ ([s, msg])), ...textsIn(done), ...textsIn($('stagedlg')), ...textsIn($('menu'))]), 1600);
 }
 
 // '확인' 단추

@@ -68,6 +68,10 @@ function showMode(mode) {
 }
 const showTab = (page) => { if (page) tabs.children[page].scrollIntoView({ block: 'nearest', inline: 'center' }); };
 
+/** 한가할 때 창의 내용을 미리 만들어 둔다. 처음 만들 때가 가장 느리고, 글자도 있어야 익혀 둘 수 있다 (js/app/session.js의 warmLater) */
+export function prepareStages() {
+  if (at && !dlg.open) showMode(at.mode);
+}
 open.addEventListener('click', () => {
   if (!at || dlg.open) return;
   showMode(at.mode);

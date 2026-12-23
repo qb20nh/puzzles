@@ -19,7 +19,11 @@ dlg.addEventListener('close', () => {
   if (dlg.classList.contains('early') && document.activeElement === document.body) $('ptitle').focus();
   dlg.classList.remove('early');
 });
-$('brules').addEventListener('click', () => { if (!dlg.open) dlg.show(); });
+$('brules').addEventListener('click', async () => {
+  const id = rules.dataset.id;
+  await readyRules(); // 대개 이미 익혀 두었다. 아직이면 화면을 멈추지 않고 마저 익힌 뒤 연다
+  if (!openDialog() && !$('play').hidden && rules.dataset.id === id) dlg.show();
+});
 
 /** @param {Puzzle} p */
 export function setRules(p) {
@@ -68,6 +72,14 @@ export const textsIn = (box) => {
   return out;
 };
 
+/** 지금 규칙 글의 글자를 익혀 둔다. 같은 퍼즐에서는 한 번만 한다 */
+let readyFor = '', ready = Promise.resolve();
+export function readyRules() {
+  const id = rules.dataset.id || '';
+  if (readyFor !== id) { readyFor = id; ready = warm(textsIn(dlg)); }
+  return ready;
+}
+
 /** 퍼즐 파일이 왔을 때: 미리 열어 둔 규칙 창(js/boot.js)에 규칙 글을 채운다 @param {Puzzle} p */
 export async function fillEarly(p) {
   if (!dlg.classList.contains('wait')) return;
@@ -80,6 +92,6 @@ export async function fillEarly(p) {
 /** 처음 여는 퍼즐이면 규칙 창을 연다 (다른 창이 열려 있거나 그 퍼즐 화면이 아니면 그냥 넘어간다) @param {Puzzle} p @param {() => boolean} here 아직 그 판을 보고 있는지 */
 export async function firstRules(p, here) {
   if (openDialog() || !firstVisit(p.id)) return; // 판이 오기 전에 번호 창을 열었으면 규칙은 다음에 이 퍼즐을 열 때 보인다
-  await warm(textsIn(dlg));
+  await readyRules();
   if (here() && !openDialog() && !$('play').hidden) { dlg.show(); auto = true; }
 }

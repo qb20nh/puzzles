@@ -284,22 +284,11 @@
         const [x, y] = center(c);
         PZ.el('rect', { x: x - S / 2, y: y - S / 2, width: S, height: S, class: isNum(cells[c]) ? 'cell' : 'cell ssign' }, svg);
       }
-      // 길이 지나는 칸은 그 길 색으로 옅게 칠한다 (겹치면 겹쳐 칠해진다). 칸 선에 닿지 않게 안쪽에 들여 칠한다
-      // 고리를 두르는 끝 칸은 칠하지 않는다 (칠한 네모 모서리가 고리 둘레로 비죽이 보이지 않게)
-      const ringed = (/** @type {number[]} */ pt, /** @type {number} */ k) => pt.length >= 2 && (ev.info[k].open ? [pt[0]] : [pt[0], pt[pt.length - 1]]);
-      paths.forEach((pt, k) => {
-        const ends = ringed(pt, k) || [];
-        for (const c of pt) {
-          if (ends.includes(c)) continue;
-          const [x, y] = center(c);
-          PZ.el('rect', { x: x - S / 2 + 1.2, y: y - S / 2 + 1.2, width: S - 2.4, height: S - 2.4, rx: 1.2, class: 'stint', style: `fill:${PZ.tint(color(k))}` }, svg);
-        }
-      });
       board.frame();
       paths.forEach((pt, k) => {
         if (pt.length < 2) return;
-        const x = ev.info[k];
-        PZ.el('path', { d: 'M' + pt.map((c) => center(c).join(',')).join('L'), class: 'spath' + (!x.open && !x.ok ? ' bad' : ''), style: `stroke:${color(k)}` }, svg);
+        const x = ev.info[k]; // 맞지 않는 길은 끝 칸의 값에 밑줄을 그어 알린다
+        PZ.el('path', { d: 'M' + pt.map((c) => center(c).join(',')).join('L'), class: 'spath', style: `stroke:${color(k)}` }, svg);
         // 끝점 표시: 길 색 고리 (다른 길이 지나는 칸과 구별되게). 읽기 시작하는 첫 칸은 굵은 고리
         for (const c of x.open ? [pt[0]] : [pt[0], pt[pt.length - 1]]) {
           const [cx, cy] = center(c);
@@ -358,7 +347,7 @@
     ],
     howto: [
       '숫자나 − 칸에서 끌어 길을 그립니다. 길 끝에서 끌면 늘이거나 줄이고, 끝을 누르면 지웁니다.',
-      '맞춘 목표에는 ✓가, 맞지 않는 길에는 점선이 붙습니다.',
+      '맞춘 목표에는 ✓가, 맞지 않는 길은 끝 칸의 값에 밑줄이 붙습니다.',
       '끌기 어려우면 칸을 누른 뒤 화살표 단추로 한 칸씩 잇습니다.',
     ],
     diffs: { easy: '4×4', normal: '5×5', hard: '6×6' },

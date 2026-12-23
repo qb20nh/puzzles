@@ -1,9 +1,11 @@
 // 테마의 글꼴(js/theme/*.woff2)을 만든다: bun tests/font.js <원본 글꼴 폴더> <subset-font를 깔아 둔 폴더>
-// 사이트가 쓰는 글자만 잘라 담고, 담은 글자를 tests/font.json에 적는다. 글이 바뀌어 없는 글자가 생기면 tests/check.js가 알린다.
+// 사이트가 쓰는 글자만 잘라 담고, 담은 글자를 글꼴마다 따로 tests/font.json에 적는다(하나만 다시 만들어도 나머지에 빠진 글자를 놓치지 않게). 글이 바뀌어 없는 글자가 생기면 tests/check.js가 알린다.
 // 원본 (모두 SIL OFL 1.1). 원본 폴더에 이 이름으로 둔다. 고친 글꼴에 원래 이름(예약된 이름이나 상표)을 쓰지 않게 바꾼다
+// 끝에 파일 이름(crayon.woff2)을 더하면 그것만 만든다
 //   PretendardVariable.woff2  유리: Pretendard v1.3.9 → Simsim Sans      https://github.com/orioncactus/pretendard
 //   GoogleSansFlex.ttf        머티리얼의 로마자와 숫자 → Simsim Sans Flex   https://github.com/google/fonts/tree/main/ofl/googlesansflex
 //   NotoSansKR.ttf            머티리얼의 한글과 기호                       https://github.com/google/fonts/tree/main/ofl/notosanskr
+//   Gaegu-Bold.ttf            크레용: Gaegu → Simsim Hand (폭만 남긴다. 모양은 tests/strokes.js)  https://github.com/google/fonts/tree/main/ofl/gaegu
 //   neodgm.ttf                코모도어 64: Neo둥근모 v1.601 → Simsim Pixel   https://github.com/neodgm/neodgm
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
@@ -19,6 +21,12 @@ exports.letters = () => {
   return [...all].sort();
 };
 
+/** 이 파일에 담은 글자를 적어 둔다 */
+exports.note = (file, text) => {
+  const at = path.join(__dirname, 'font.json'), all = JSON.parse(fs.readFileSync(at, 'utf8'));
+  all[file] = text.join(''); fs.writeFileSync(at, JSON.stringify(all, null, 1) + '\n');
+};
+
 /** 글꼴 안의 이름을 바꾼다. 저작권(0)과 사용권(13) 글은 그대로 둔다 */
 const rename = (font, from, to) => {
   const at = [...Array(font.readUInt16BE(4)).keys()].map((i) => 12 + 16 * i).find((i) => font.toString('latin1', i, i + 4) === 'name');
@@ -30,6 +38,19 @@ const rename = (font, from, to) => {
     for (let i = font.indexOf(a, r.from); i >= 0 && i < r.from + r.size; i = font.indexOf(a, i + 1)) if (!keep.some(([x, y]) => i >= x && i < y)) b.copy(font, i);
   }
   return font;
+};
+
+/** 크레용: 글자는 획(tests/strokes.js)으로 긋고 글꼴은 줄을 나누고 자리를 잴 때만 쓴다. 그래서 글자의 폭만 남기고 모양은 비운다 */
+const hollow = (font) => {
+  const table = /** @type {Record<string, Buffer>} */ ({}); for (let i = 0, n = font.readUInt16BE(4); i < n; i++) { const at = 12 + 16 * i, o = font.readUInt32BE(at + 8); table[font.toString('latin1', at, at + 4)] = Buffer.from(font.subarray(o, o + font.readUInt32BE(at + 12))); }
+  const count = table.maxp.readUInt16BE(4), wides = table.hhea.readUInt16BE(34); // 빈 표는 브라우저가 받지 않으므로 첫 글자(없는 글자)에만 점 셋을 둔다
+  const one = Buffer.from([0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0]); table.glyf = one; table.loca = Buffer.alloc(4 * (count + 1)); for (let i = 1; i <= count; i++) table.loca.writeUInt32BE(one.length, 4 * i); table.head.writeInt16BE(1, 50);
+  for (let g = 0; g < count; g++) table.hmtx.writeInt16BE(0, g < wides ? 4 * g + 2 : 4 * wides + 2 * (g - wides));
+  for (const k of Object.keys(table)) if (!['OS/2', 'cmap', 'glyf', 'head', 'hhea', 'hmtx', 'loca', 'maxp', 'name', 'post'].includes(k)) delete table[k];
+  const tags = Object.keys(table).sort(), dir = Buffer.alloc(12 + 16 * tags.length), e = Math.floor(Math.log2(tags.length)); font.copy(dir, 0, 0, 4); [tags.length, 16 * 2 ** e, e, 16 * tags.length - 16 * 2 ** e].forEach((v, i) => dir.writeUInt16BE(v, 4 + 2 * i));
+  const sum = (b) => { let v = 0; for (let i = 0; i < b.length; i += 4) v = (v + b.readUInt32BE(i)) >>> 0; return v; }, bodies = []; let off = dir.length, head = 0; table.head.writeUInt32BE(0, 8);
+  tags.forEach((t, i) => { const b = Buffer.concat([table[t], Buffer.alloc(-table[t].length & 3)]), o = 12 + 16 * i; if (t === 'head') head = off; dir.write(t, o, 'latin1'); dir.writeUInt32BE(sum(b), o + 4); dir.writeUInt32BE(off, o + 8); dir.writeUInt32BE(table[t].length, o + 12); off += b.length; bodies.push(b); });
+  const all = Buffer.concat([dir, ...bodies]); all.writeUInt32BE((0xb1b0afba - sum(all)) >>> 0, head + 8); return all;
 };
 
 /** 코모도어 64의 작은 숫자(js/theme/c64-small.woff2): 폭 4점, 높이 7점. 좁은 칸의 단서에 쓴다. 우리가 그린 것이라 원본이 없다. 글자 크기 16px에서 점 하나가 1px이다 */
@@ -63,21 +84,22 @@ const small = () => {
 };
 
 if (require.main === module) (async () => {
-  const [src, tools] = process.argv.slice(2), need = (m) => require(require.resolve(m, { paths: [tools] }));
+  const [src, tools, only] = process.argv.slice(2), need = (m) => require(require.resolve(m, { paths: [tools] }));
   const letters = exports.letters();
   const wght = { min: 400, max: 900 }, own = (c) => c <= '~' || '©°·×–‘’…−'.includes(c), latin = letters.filter(own), rest = letters.filter((c) => !own(c)); // 문장부호도 로마자 쪽 것을 쓴다: 한글 글꼴의 가운뎃점과 줄임표는 자리가 넓다 (material.css의 unicode-range와 같게)
   for (const [from, to, text, variationAxes, names] of /** @type {[string, string, string[], any, string[][]][]} */ ([
     ['PretendardVariable.woff2', 'glass.woff2', letters, { wght }, [['Pretendard', 'SimsimSans']]],
     ['GoogleSansFlex.ttf', 'material-latin.woff2', latin, { wght, ROND: { min: 0, max: 100 }, opsz: 18, slnt: 0, wdth: 100 }, [['Google Sans Flex', 'Simsim Sans Flex'], ['GoogleSansFlex', 'SimsimSansFlex']]],
     ['NotoSansKR.ttf', 'material.woff2', rest, { wght }, []],
+    ['Gaegu-Bold.ttf', 'crayon.woff2', letters, undefined, [['Gaegu', 'Simsi']]],
     ['neodgm.ttf', 'c64.woff2', letters, undefined, [['NeoDunggeunmo', 'SimsimPixel64'], ['Neo둥근모', 'Simsim']]],
   ])) {
+    if (only && to !== only) continue;
     const cut = Buffer.from(await need('subset-font')(fs.readFileSync(path.join(src, from)), text.join(''), { targetFormat: 'truetype', variationAxes }));
     for (const [x, y] of names) rename(cut, x, y);
-    const out = await need('fontverter').convert(cut, 'woff2');
-    fs.writeFileSync(path.join(root, 'js/theme', to), out);
+    const out = await need('fontverter').convert(to === 'crayon.woff2' ? hollow(cut) : cut, 'woff2');
+    fs.writeFileSync(path.join(root, 'js/theme', to), out); exports.note(to, text);
     console.log(`${to}: 글자 ${text.length}개, ${out.length}바이트`);
   }
-  fs.writeFileSync(path.join(root, 'js/theme/c64-small.woff2'), await need('fontverter').convert(small(), 'woff2'));
-  fs.writeFileSync(path.join(__dirname, 'font.json'), JSON.stringify(letters.join('')) + '\n');
+  if (!only) fs.writeFileSync(path.join(root, 'js/theme/c64-small.woff2'), await need('fontverter').convert(small(), 'woff2'));
 })();

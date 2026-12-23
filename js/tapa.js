@@ -171,8 +171,8 @@
 
   // 틀린 단서 칸에서 빨갛게 할 수. 풀이를 대신 알려 주지 않도록, 둘레 8칸이 모두 정해졌을 때만
   // 실제 덩어리들과 짝이 맞지 않는 수를 고른다. 아직 모름 칸이 있으면 칸의 수 모두
-  function blame(clue, rc, g) {
-    if (rc.some((o) => o >= 0 && g[o] === 0)) return clue.map(() => true);
+  function blame(clue, rc, g, full) {
+    if (!full) return clue.map(() => true);
     const m = rc.reduce((acc, o, i) => acc | (o >= 0 && g[o] === 1 ? 1 << i : 0), 0);
     const runs = KEYS[m] === '0' ? [] : KEYS[m].split(',').map(Number);
     const out = clue.map((v) => { const i = runs.indexOf(v); if (i < 0) return true; runs.splice(i, 1); return false; });
@@ -190,8 +190,9 @@
       const rc = ring[c];
       const now = rc.reduce((acc, o, i) => acc | (o >= 0 && g[o] === 1 ? 1 << i : 0), 0);
       if (!ms.includes(now)) left++;
-      // 지금 칠한 칸과 · 표시로는 어떤 모양도 맞출 수 없으면 오류
-      if (!ms.some((m) => rc.every((o, i) => o < 0 || (m & (1 << i) ? g[o] !== 2 : g[o] !== 1)))) { bad[c] = true; errors++; badNum[c] = blame(p.clues[(c / n) | 0][c % n], rc, g); }
+      // 더 칠해서는 어떤 모양도 맞출 수 없으면(많이 칠했으면) 바로 오류. 모자란 것은 둘레를 다 정한 다음에만 오류로 본다
+      const full = rc.every((o) => o < 0 || g[o] !== 0 || p.clues[(o / n) | 0][o % n]), over = !ms.some((m) => !(now & ~m));
+      if (over || (full && !ms.includes(now))) { bad[c] = true; errors++; badNum[c] = blame(p.clues[(c / n) | 0][c % n], rc, g, full); }
     }
     const connected = PZ.connected(n, n, (a, b) => g[a * n + b] === 1);
     return { bad, badNum, errors, left, connected, done: !errors && !left && connected };

@@ -155,7 +155,8 @@
         for (let c = 0; c < n; c++) {
           const isSel = sel && sel[0] === r && sel[1] === c;
           const same = sv && entry.vals[r][c] === sv;
-          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' + (isSel ? ' sel' : same ? ' same' : ' jig'), style: isSel || same ? undefined : `--c:${TINTS[colors[p.region[r][c]]]}` }, svg);
+          PZ.el('rect', { x: M + c * S, y: M + r * S, width: S, height: S, class: 'cell' + (isSel ? ' sel' : ' jig'), style: isSel ? undefined : `--c:${TINTS[colors[p.region[r][c]]]}` }, svg);
+          if (same && !isSel) PZ.el('circle', { cx: M + c * S + S / 2, cy: M + r * S + S / 2, r: 4, class: 'samering' }, svg); // 고른 칸과 같은 수: 구역색을 가리지 않게 동그라미로
           const v = entry.vals[r][c];
           if (v) PZ.el('text', { x: M + c * S + S / 2, y: M + r * S + S / 2, class: 'num' + (entry.fixed(r, c) ? ' given' : ' user') + (ev.bad[r][c] ? ' err' : '') }, svg, v);
         }

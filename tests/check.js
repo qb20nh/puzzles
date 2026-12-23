@@ -30,15 +30,17 @@ for (const p of PZ.puzzles) if (cells[p.id]) ['easy', 'normal', 'hard'].forEach(
 if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join('|')) { console.log('js/boot.js의 숫자 입력 퍼즐 목록이 js/catalog.js의 entry와 다릅니다'); fail++; }
 // 테마: 글꼴에 사이트가 쓰는 글자가 다 있는지, 고르는 창에 적은 크기가 맞는지
 {
-  const fs = require('fs'), path = require('path'), at = (f) => path.join(__dirname, '..', f), have = new Set(JSON.parse(fs.readFileSync(at('tests/font.json'), 'utf8')));
-  const lost = require('./font.js').letters().filter((c) => !have.has(c));
-  if (lost.length) { console.log(`테마 글꼴에 없는 글자: ${lost.join('')} (bun tests/font.js로 다시 만드십시오)`); fail++; }
+  const fs = require('fs'), path = require('path'), at = (f) => path.join(__dirname, '..', f), have = JSON.parse(fs.readFileSync(at('tests/font.json'), 'utf8')), letters = require('./font.js').letters();
+  for (const files of [['glass.woff2'], ['material.woff2', 'material-latin.woff2'], ['c64.woff2'], ['crayon.woff2'], ['crayon.bin']]) { // 글꼴마다 따로 본다
+    const all = new Set(files.map((f) => (have[f] || '') + (f === 'crayon.bin' ? Object.keys(require('../js/theme/crayon-draw.js').MARKS).join('') : '')).join('')), lost = letters.filter((c) => !all.has(c));
+    if (lost.length) { console.log(`${files[0]}에 없는 글자: ${lost.join('')} (bun tests/${files[0] === 'crayon.bin' ? 'strokes' : 'font'}.js로 다시 만드십시오)`); fail++; }
+  }
   const zip = (f) => require('zlib').brotliCompressSync(fs.readFileSync(at(f)), { params: { [require('zlib').constants.BROTLI_PARAM_QUALITY]: 4 } }).length;
   const src = fs.readFileSync(at('js/app/theme.js'), 'utf8'), flat = (f) => fs.statSync(at('js/theme/' + f)).size;
   const size = (what, bytes, said) => { const kb = bytes / 1024; if (!(Math.abs(kb - said) <= 1.5)) { console.log(`${what}의 크기는 ${kb.toFixed(1)}KB인데 ${said}KB라고 적혀 있습니다 (js/app/theme.js)`); fail++; } };
   size('테마 공통 파일', zip('js/theme/theme.js') + zip('js/theme/theme.css') + flat('noise.bin'), +(/SHARED = (\d+)/.exec(src) || [])[1]);
   const kinds = [...src.matchAll(/^  (\w+): \{ title: '([^']+)'.*kb: (\d+) \}/gm)];
-  for (const [, name, title, kb] of kinds) size(title + ' 테마', zip(`js/theme/${name}.js`) + zip(`js/theme/${name}.css`) + fs.readdirSync(at('js/theme')).filter((f) => f.startsWith(name) && f.endsWith('.woff2')).reduce((sum, f) => sum + flat(f), 0), +kb);
+  for (const [, name, title, kb] of kinds) size(title + ' 테마', fs.readdirSync(at('js/theme')).filter((f) => f.startsWith(name)).reduce((sum, f) => sum + (f.endsWith('.woff2') ? flat(f) : zip('js/theme/' + f)), 0), +kb);
   if (!kinds.length) { console.log('js/app/theme.js에서 테마 목록을 읽지 못했습니다'); fail++; }
 }
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }

@@ -68,7 +68,6 @@
 .glass .card { border: 0; border-radius: 26px; padding: 18px 20px 18px 90px; min-height: 112px; } /* 그림자는 캔버스가 그린다 (glass.js의 drops) */
 .glass .card:active { transform: scale(.975); }
 .glass .cardicon { left: 20px; top: calc(50% - 26px); width: 52px; height: 52px; padding: 6px; --round: 13px; } /* 바탕과 빛은 theme.js가 유리로 그린다 */
-.glass .cardmarks { top: 12px; right: 16px; }
 .glass :is(.cardbadge, .cardresume) { border: 0; }
 .glass .foot { border: 0; }
 .glass .foot { align-items: center; }

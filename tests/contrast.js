@@ -133,7 +133,7 @@ function themeCss(name) {
     return split(sel.slice(i + 4, k - 1), /,/).flatMap((x) => plain(sel.slice(0, i) + x + sel.slice(k)));
   };
   return ['theme', name].map((f) => read('js/theme/' + f + '.css', null)).join('\n').replace(/@font-face[^}]*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/([^{}@]+)\{([^{}]*)\}/g, (_, sel, decl) =>
-    split(sel, /,/).flatMap(plain).map((x) => x.trim().replace(/^:root\.c64 (dialog )?/, '').replace(/^:root\.(themed|glass|material|winui|c64)/, ':root').replace(/^\.(themed|glass|material|winui|c64) (dialog |#stagedlg |\.tray |\.choose |:root )*/, '')).join(', ') + ' {' + decl + '}');
+    split(sel, /,/).flatMap(plain).map((x) => x.trim().replace(/^:root\.c64 (dialog )?/, '').replace(/^:root\.(themed|glass|material|winui|c64|crayon)/, ':root').replace(/^\.(themed|glass|material|winui|c64|crayon) (dialog |#stagedlg |\.tray |\.choose |:root )*/, '')).join(', ') + ' {' + decl + '}');
 }
 /** theme: 테마 이름, own: 테마가 <html>에 적는 변수 */
 function load(at, dark = false, theme = '', own = {}) {
@@ -243,6 +243,11 @@ function pairs(C, at, chromeOnly = false) {
   add('만든 분들 설명 (.creditrow dd)', css('.creditrow dd', 'color'), paper, 'text', C.rem('.creditrow dd', 1) * 16, 400);
   add('바닥글 (.foot)', css('.foot', 'color'), paper, 'text', C.rem('.foot', 1) * 16, 400);
   add('카드 제목 / 카드', ink, card, 'text', C.rem('.cardtitle', 1.375) * 16, 800);
+  if (C.theme === 'crayon') for (let i = 1; i <= 6; i++) { // 카드마다 다른 크레파스로 칠한다
+    const c = v('--c' + i), t = css('.cardtitle', 'color', null, { '--cr': `var(--c${i})` }), on = v('--paper'); // 카드 안은 칠하지 않은 종이다
+    add(`크레용 카드 ${i}: 제목 / 카드`, t, on, 'text', C.rem('.cardtitle', 1.375) * 16, 700); add(`크레용 카드 ${i}: 설명 / 카드`, css('.cardsub', 'color'), on, 'text', C.rem('.cardsub', 1) * 16, 700);
+    add(`크레용 카드 ${i}: 제목 / 올린 카드`, t, v('--sel'), 'text', C.rem('.cardtitle', 1.375) * 16, 700); add(`크레용 카드 ${i}: 테두리 / 종이`, c, v('--paper'), 'fine');
+  }
   add('카드 설명 (.cardsub)', css('.cardsub', 'color'), card, 'text', C.rem('.cardsub', 1) * 16, 400);
   add('푼 문제 수 (.cardbadge)', css('.cardbadge', 'color'), css('.cardbadge', 'background'), 'text', C.rem('.cardmarks', 0.875) * 16, 700);
   add('이어 풀기 (.cardresume)', css('.cardresume', 'color'), css('.cardresume', 'background'), 'text', C.rem('.cardmarks', 0.875) * 16, 700);
@@ -264,14 +269,13 @@ function pairs(C, at, chromeOnly = false) {
   add('알림 (.toast)', css('.toast', 'color'), css('.toast', 'background'), 'text', 16, 400);
   add('초점 테두리 / 바탕', v('--accent'), paper, 'fine');
   add('초점 테두리 / 카드', v('--accent'), card, 'fine');
-  add('알림 닫기 초점 / 알림', C.glass || C.theme === 'winui' ? ink : C.theme ? paper : v('--on-ink'), css('.toast', 'background'), 'fine');
+  add('알림 닫기 초점 / 알림', C.glass || C.theme === 'winui' || C.theme === 'crayon' ? ink : C.theme ? paper : v('--on-ink'), css('.toast', 'background'), 'fine');
   if (chromeOnly) return out;
   // 판 공통
   add('주어진 수 / 칸', ink, css('.cell', 'fill'), 'text', 22.8, 800);
   add('주어진 수 / 고른 칸', ink, sel, 'text', 22.8, 800);
   add('써넣은 수 (.num.user) / 칸', v('--accent'), css('.cell', 'fill'), 'text', 22.8, 700);
   add('써넣은 수 / 고른 칸', v('--accent'), sel, 'text', 22.8, 700);
-  add('써넣은 수 / 같은 수 칸', v('--accent'), css('.cell.same', 'fill'), 'text', 22.8, 700);
   add('틀린 수 (.num.err) / 칸', v('--bad'), css('.cell', 'fill'), 'text', 22.8, 700);
   add('틀린 수 / 고른 칸', v('--bad'), sel, 'text', 22.8, 700);
   add('판 테두리 (.frame) / 칸', ink, css('.cell', 'fill'), 'fine');
@@ -289,6 +293,7 @@ function pairs(C, at, chromeOnly = false) {
     add(`조각 스도쿠 구역색 ${i + 1}: 써넣은 수`, v('--accent'), t, 'text', 23.4, 700);
     add(`조각 스도쿠 구역색 ${i + 1}: 틀린 수`, v('--bad'), t, 'text', 23.4, 700);
     add(`조각 스도쿠 구역색 ${i + 1}: 구역 벽`, ink, t, 'fine');
+    add(`조각 스도쿠 구역색 ${i + 1}: 같은 수 동그라미`, css('.samering', 'stroke'), t, 'fine');
   }
   // 왕관 놓기
   for (const [i, c] of jsv('queens.js', 'REGION_COLORS').entries()) {
@@ -337,7 +342,7 @@ function pairs(C, at, chromeOnly = false) {
   add('보이는 칸: 파랑 / 빈칸', s1, s0, 'solid');
   add('보이는 칸: 벽 / 빈칸', s2, s0, 'solid');
   add('보이는 칸: 파랑 / 벽', s1, s2, 'solid');
-  add('보이는 칸: 주어진 칸 점 / 파랑', css(has('.pin.onaccent', 'fill') ? '.pin.onaccent' : '.pin.light', 'fill'), s1, 'fine');
+  add('보이는 칸: 주어진 칸 점 / 벽', css('.pin.onwall', 'fill'), s2, 'fine');
   // 네모 로직
   // 단서 크기는 판마다 다르다: 문제를 만들어 375px 화면에서 가장 작은 단서 크기를 잰다
   for (const px of [nonoPx(at)]) {
@@ -425,20 +430,19 @@ function pairs(C, at, chromeOnly = false) {
     add('체스: 키보드 커서 / 어두운 칸', css('.kcur', 'stroke'), css('.ccell', 'fill'), 'fine');
     add('체스: 고른 말 단추', v('--on-ink'), ink, 'text', 16.8, 700);
   }
-  // 셈 길 찾기: 6×6 판이 375px 화면(판 폭 343px)에서 단위 하나가 5.5px. 숫자·기호는 반투명(80%) 길 선 위에도 놓인다
+  // 셈 길 찾기: 6×6 판이 375px 화면(판 폭 343px)에서 단위 하나가 5.5px. 숫자·기호는 길 선 위에도 놓인다. 칸은 칠하지 않는다
   if (has('.ssign', 'fill')) {
     const u = 343 / 62, sg = css('.ssign', 'fill');
     add('셈 길: 숫자 / 칸', ink, W, 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
     add('셈 길: 기호 / 기호 칸', css('.ssym', 'fill'), sg, 'text', +(C.unit('.ssym', 6.6) * u).toFixed(1), 700);
     for (const [i, t] of pal.entries()) {
-      const tint = over(alpha(t, 0x24 / 255), W), line = over(alpha(t, 0.8), tint);
-      add(`셈 길 ${i + 1}: 길 선 / 칠한 칸`, line, tint, 'solid');
+      add(`셈 길 ${i + 1}: 길 선 / 칸`, t, W, 'solid');
       // 길 선 위의 숫자·기호는 흰 테두리(.snum·.ssym의 stroke) 위에 놓인다
       add(`셈 길 ${i + 1}: 숫자·기호 / 길 선 위 흰 테두리`, ink, css('.snum', 'stroke'), 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
-      add(`셈 길 ${i + 1}: 흰 테두리 / 길 선 (글자 둘레가 보이는지)`, css('.snum', 'stroke'), line, 'decor');
-      add(`셈 길 ${i + 1}: 끝점 고리 / 칠한 칸`, t, tint, 'solid');
-      add(`셈 길 ${i + 1}: 길 값 / 칠한 칸`, css('.sval', 'fill'), tint, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
-      add(`셈 길 ${i + 1}: 맞지 않는 길 값 / 칠한 칸`, css('.sval.err', 'fill'), tint, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
+      add(`셈 길 ${i + 1}: 흰 테두리 / 길 선 (글자 둘레가 보이는지)`, css('.snum', 'stroke'), t, 'decor');
+      add(`셈 길 ${i + 1}: 끝점 고리 / 칸`, t, W, 'solid');
+      add(`셈 길 ${i + 1}: 길 값 / 칸`, css('.sval', 'fill'), W, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
+      add(`셈 길 ${i + 1}: 맞지 않는 길 값 / 칸`, css('.sval.err', 'fill'), W, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
     }
     add('셈 길: 목표 수', ink, card, 'text', 20, 700);
     add('셈 길: 맞춘 목표 수', v('--on-ink'), ink, 'text', 20, 700);
@@ -499,7 +503,6 @@ function pairs(C, at, chromeOnly = false) {
     // 맞닿는 서로 다른 색은 적어도 경계가 보여야 한다 (구분선 기준 Lc 15): 칸 선과 옅게 칠한 칸, 옅게 칠한 칸과 빈칸
     const line = css('.cell', 'stroke');
     add('고른 칸 / 칸 선', v('--sel'), line, 'decor');
-    add('같은 수 칸 / 칸 선', css('.cell.same', 'fill'), line, 'decor');
     add('칸 선 / 빈칸', line, W, 'decor');
     add('부등호 / 바탕', css('.op', 'stroke'), paper, 'fine');
     add('틀린 부등호 / 바탕', css('.op.err', 'stroke'), paper, 'fine');
@@ -534,7 +537,7 @@ function pairs(C, at, chromeOnly = false) {
 
 function run(at) {
   const dark = splitDark(read('style.css', at))[1] ? pairs(load(at, true), at).map((p) => ({ ...p, name: '어두운 화면: ' + p.name })) : [];
-  const looks = at ? [] : [['유리 테마', 'glass', {}], ['WinUI 테마', 'winui', {}], ['코모도어 64 테마', 'c64', {}], ...TONES.map((tone) => [`머티리얼 테마 ${tone}`, 'material', vars({ tone })])];
+  const looks = at ? [] : [['투명 테마', 'glass', {}], ['모던 테마', 'winui', {}], ['레트로 테마', 'c64', {}], ['크레용 테마', 'crayon', {}], ...TONES.map((tone) => [`추상 테마 ${tone}`, 'material', vars({ tone })])];
   const themed = looks.flatMap(([title, theme, own]) => [false, true].flatMap((d) => pairs(load(at, d, theme, own), at).map((p) => ({ ...p, name: `${title}, ${d ? '어두운' : '밝은'} 화면: ${p.name}` }))));
   return [...pairs(load(at), at), ...dark, ...themed].map((p) => {
     // 보통 눈과 세 가지 색약 가운데 가장 나쁜 값

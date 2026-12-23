@@ -1,0 +1,115 @@
+/* 크레용 테마의 색·글꼴·모양 (crayon.js). 화면 짜임은 theme.css가 맡는다. 여기에 적은 상자와 색은 화면에 그대로 나오지 않고, crayon-draw.js가 읽어 크레용 획으로 긋는다.
+   --fill: 단추 바탕, --rim: 테두리, --hatch: 마우스를 올렸을 때 칠하는 빗금의 색 */
+@font-face { font-family: "Simsim Hand"; src: url(crayon.woff2) format("woff2"); font-weight: 400 900; font-display: swap; size-adjust: 124%; }
+:is(:root, .themeread).crayon { font-family: "Simsim Hand", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-synthesis: none; }
+
+/* ---- 색 ---- 밝은 화면은 흰 도화지, 어두운 화면은 검은 도화지 */
+:root.crayon {
+  --paper: #fdf9ee; --ink: #241914; --muted: #4d3d33; --line: #cbbea8; --accent: #1749a8; --good: #13622a; --bad: #a3150c; --sel: #ffdf78; --card: #fdf9ee; --on-ink: #fffaec;
+  --mix-tag: 20%; --mark: #ffb3d3; --wash: #ffc52e; --note: #ffe98a;
+  --c1: #b3201a; --c2: #a34600; --c3: #13622a; --c4: #1749a8; --c5: #6b2a96; --c6: #0a6070; /* 통에 든 크레용 */
+  --grass: #57b84a; --sun: #ffd21f; --ray: #f2831b; /* 도화지의 빈 곳에 그린 그림 */ --drop: #000;
+  --kwall: color-mix(in srgb, var(--accent) 22%, var(--card)); --kon: var(--ink); /* 가쿠로의 합계 칸: 검게 칠하면 작은 흰 숫자가 종이의 결에 묻힌다. 고른 칸은 노랑이라 파랑으로 */
+  --mix-pipe: 37%; --mix-piece: 26%; --r-s: 6px; --r-m: 10px; --r: 12px; --r-l: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root.crayon {
+    --paper: #232529; --ink: #fbf6e9; --muted: #ded7c8; --line: #6a6f79; --accent: #b3d8ff; --good: #a6e59b; --bad: #ffcfc9; --sel: #463d14; --card: #232529; --on-ink: #101214;
+    --mix-pipe: 47%; --mix-lit: 40%; --mix-piece: 44%; --mark: #7d2f58; --wash: #6d5f1d; --note: #4a4320;
+    --c1: #ff9d92; --c2: #ffbe7a; --c3: #a6e59b; --c4: #a5d0ff; --c5: #dcb4ff; --c6: #86dfe6;
+  }
+}
+
+.crayon .foot { padding-bottom: 214px; } /* 맨 아래에 그린 집과 나무의 자리 (crayon.js) */
+
+/* ---- 글자 ---- 손글씨는 작게 보이므로 조금 크게 (size-adjust) */
+.crayon :is(.brand, .pagetitle, .cardtitle, .titlebar h1, .sheettitle, .donebig) { letter-spacing: 0; }
+/* 막대와 창의 진짜 글과 단추는 보이지 않게 두고(누르기, 초점, 화면 읽기 프로그램은 그대로 된다) 그 자리에 크레용으로 긋는다 (crayon-draw.js) */
+.crayon :is(.top, .playhead, .themefoot, .creditbar, dialog, .toast) { opacity: 0 !important; }
+.crayon .skip { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; } /* 캔버스 밖에 뜨는 하나뿐인 글. 이 테마의 글꼴에는 모양이 없다 */
+.crayonart { position: fixed; left: 0; top: 0; width: 100px; height: 100px; visibility: hidden; pointer-events: none; }
+.crayon.themed :is(.themeworld, .top, .playhead, .themefoot, .creditbar, dialog, .toast) *:not(svg *) { transition: none; } /* 그림에는 중간 모습이 없다: 색도 크기도 단번에 바뀌고 바뀐 획만 새로 긋는다 */
+.crayon svg * { transition-property: transform, translate, scale, rotate, opacity; }
+.crayon .brand { font-size: 1.5rem; }
+.crayon .cardtitle { font-size: 1.375rem; line-height: 1.25; }
+.crayon .cardsub { line-height: 1.35; color: var(--ink); }
+
+/* ---- 막대 ---- */
+:root.crayon .top { inset: 0 0 auto; border: 0; background: none; }
+.crayon .statusinfo { color: var(--ink); }
+
+/* ---- 단추 ---- 바탕과 테두리는 캔버스가 그린다 */
+.crayon :is(.playhead, .themefoot, .credits, dialog) :is(.back, .rulesbtn, .stagestep, .stagenow, .btn, .chip) { --fill: var(--card); --rim: var(--ink); --hatch: var(--wash); border: 0; border-radius: 12px; background: none; box-shadow: none; }
+.crayon :is(.back, .rulesbtn, .stagestep, .stagenow, .btn, .chip):is(:hover, :active, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { transform: none; filter: none; background: none; }
+.crayon .playhead .back { --rim: var(--c1); }
+.crayon .playhead .rulesbtn { --rim: var(--c3); }
+.crayon .playhead :is(.stagenow, .stagestep) { --rim: var(--c5); }
+.crayon .themefoot #bundo { --rim: var(--c2); }
+.crayon .themefoot #breset { --rim: var(--c1); }
+.crayon .themefoot #bnew { --rim: var(--c3); }
+.crayon .btn.primary, .crayon :is(.playhead, .themefoot, dialog) .btn.primary { --fill: var(--sel); --rim: var(--c2); --hatch: var(--c2); color: var(--ink); background: none; }
+.crayon dialog .chip.on { --fill: var(--sel); --rim: var(--c2); --hatch: var(--sel); color: var(--ink); background: none; }
+.crayon :is(.playhead, .themefoot) :is(.stagestep, .btn):disabled { --rim: var(--line); opacity: 1; color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.crayon .themefoot .actions { gap: 8px; }
+.crayon .themefoot .actions .btn { padding-inline: 2px; font-size: .8125rem; letter-spacing: -.05em; white-space: nowrap; }
+.crayon .themefoot .actions .btn.primary { font-size: 1.125rem; }
+.crayon .themefoot #bcheck { margin-right: 0; }
+.crayon :is(.key, .retry, .stageb, .stagetab, .themeopt, .tray .tkey) { border-width: 3px; }
+.crayon .key { border-color: var(--c4); }
+.crayon .key.wide { border-color: var(--c1); }
+.crayon .key { font-size: 1.625rem; }
+@media (hover: hover) { .crayon :is(.key, .retry, .stageb, .stagetab, .themeopt):not(:disabled, .now, [aria-selected="true"]):hover { background: var(--wash); } }
+.crayon :is(.stagetab[aria-selected="true"], .stageb.now) { background: var(--sel); border-color: var(--c2); color: var(--ink); }
+.crayon :is(.key, .retry, .stageb, .stagetab, .themeopt, .tray .tkey) { border-radius: 18px 9px 20px 8px / 9px 18px 8px 16px; }
+.crayon :is(.key, .stageb):nth-child(even) { border-radius: 9px 19px 8px 17px / 17px 8px 19px 9px; }
+.crayon .key:nth-child(6n + 2) { border-color: var(--c1); }
+.crayon .key:nth-child(6n + 3) { border-color: var(--c3); }
+.crayon .key:nth-child(6n + 4) { border-color: var(--c2); }
+.crayon .key:nth-child(6n + 5) { border-color: var(--c5); }
+.crayon .key:nth-child(6n) { border-color: var(--c6); }
+
+/* ---- 목록 ---- 카드는 따로 칠한 네모. 올리면 노란 크레용으로 칠한다 */
+.crayon .cards { gap: 14px; }
+.crayon .cards > li:nth-child(6n + 1) { --cr: var(--c4); }
+.crayon .cards > li:nth-child(6n + 2) { --cr: var(--c1); }
+.crayon .cards > li:nth-child(6n + 3) { --cr: var(--c3); }
+.crayon .cards > li:nth-child(6n + 4) { --cr: var(--c2); }
+.crayon .cards > li:nth-child(6n + 5) { --cr: var(--c5); }
+.crayon .cards > li:nth-child(6n) { --cr: var(--c6); }
+.crayon .cardtitle { color: color-mix(in srgb, var(--cr) 62%, var(--ink)); }
+.crayon .card { border: 7px solid var(--cr); border-radius: 26px 14px 30px 12px / 14px 26px 12px 24px; box-shadow: none; background: none; }
+.crayon .card:is(:hover, :focus-visible) { transform: none; background: var(--sel); }
+.crayon .card:active { transform: none; }
+.crayon :is(.cardbadge, .cardresume) { border-radius: 8px; font-size: 17px; line-height: 26px; padding: 0 10px; color: var(--ink); } /* 작은 글이 결에 묻히지 않게 옅게 칠하고 먹색으로 크게 쓴다 */
+.crayon .cardmarks { top: -12px; }
+.crayon .cardbadge { border-color: var(--good); background: color-mix(in srgb, var(--good) var(--mix-tag), var(--card)); }
+.crayon .cardresume { border-color: var(--accent); background: color-mix(in srgb, var(--accent) var(--mix-tag), var(--card)); }
+.crayon .cardresume::before { visibility: hidden; } /* 세모는 crayon-draw.js가 그린다 */
+.crayon .foot { border-top: 4px solid var(--line); }
+
+/* ---- 창과 알림 ---- 종이테이프로 붙인 도화지. 알림은 노란 쪽지 */
+.crayon :is(.sheet, .done), .crayon .sheet.early { --fill: var(--card); --rim: var(--ink); --round: 10px; background: none; border: 0; padding: 30px 24px 22px; }
+.crayon .stagesheet { width: min(calc(100% - 24px), 520px); margin: auto; }
+.crayon .done { padding-top: 36px; }
+.crayon .donebig { font-size: 2.25rem; color: var(--good); }
+.crayon .toast { --fill: var(--note); --rim: var(--ink); background: none; color: var(--ink); border: 0; border-radius: 10px; }
+.crayon .toastx { color: var(--ink); }
+.crayon .toastx:focus-visible { outline-color: var(--ink); }
+
+/* ---- 판 ---- */
+.crayon .board { background: var(--card); --round: 1px; }
+.crayon .loading { border-width: 4px; border-radius: 12px; }
+.crayon .crown:not(.err) { fill: var(--sun); stroke: var(--ink); stroke-width: .55; stroke-linejoin: round; } /* 속만 칠하면 결에 묻혀 덩어리로 보인다: 노랗게 칠하고 테두리를 긋는다 */
+.crayon .qx:not(.auto) { stroke-width: .8; }
+.crayon :is(.kpiece > rect:not(.ksel), .tblock > rect) { stroke: color-mix(in srgb, var(--c) 25%, var(--ink)); stroke-width: .9; } /* 블록의 테두리 */
+.crayon :is(.phouse, .psrc) { stroke: var(--ink); stroke-width: .7; stroke-linejoin: round; } /* 집과 수도꼭지는 테두리를 그어 관과 가른다 */
+.crayon :is(.chip.on, .tkey[aria-pressed="true"], .stagetab[aria-selected="true"], .stageb.now, .stargets li.on) { background: var(--sel); color: var(--ink); --fill: var(--sel); --hatch: var(--sel); } /* 고른 단추: 검게 칠하면 결 사이로 글이 흩어져, 노랗게 칠하고 검게 쓴다 */
+.crayon .pin { r: 1.5px; } /* 주어진 칸의 점: 결 사이에 묻히지 않게 크게 */
+:root.crayon .credits { padding-top: 16px; } /* 목록 단추는 막대로 옮기지 않고 글과 함께 굴러간다 (skin.loose) */
+.crayon :is(.seennum, .tnum) { font-size: 6.8px; } /* 짙은 칠 위의 흰 수 */
+.crayon .tpclue.small { font-size: 4.6px; }
+.crayon .key.wide { font-size: 1.125rem; letter-spacing: -.04em; padding-inline: 2px; white-space: nowrap; }
+@media (max-width: 699px) { /* 긴 안내가 화면 밖으로 잘리지 않게 두 줄로: 단추 줄의 높이 안에 세 줄까지 들어간다 */
+  .crayon .statusinfo { line-height: 1.2; }
+  .crayon #pinfo { white-space: normal; overflow: visible; text-align: right; text-wrap: balance; }
+}

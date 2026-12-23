@@ -102,8 +102,10 @@
     for (const v of g) if (v) filled++;
     for (const [i, j, k] of numbers(p)) {
       const s = sight(g, n, i, j);
-      const sumRun = s.reduce((a, d) => a + d.run, 0), sumReach = s.reduce((a, d) => a + d.reach, 0);
-      if (sumRun > k || sumReach < k) { bad[i][j] = true; errors++; }
+      const sumRun = s.reduce((a, d) => a + d.run, 0);
+      // 많으면 바로 틀린 것이고, 모자란 것은 그 가로줄과 세로줄이 다 채워진 다음에만 틀린 것으로 본다
+      const full = () => { for (let t = 0; t < n; t++) if (!g[i * n + t] || !g[t * n + j]) return false; return true; };
+      if (sumRun > k || (sumRun < k && full())) { bad[i][j] = true; errors++; }
       if (sumRun !== k) satisfied = false;
     }
     return { bad, filled, errors, done: filled === n * n && satisfied && !errors };
@@ -125,18 +127,18 @@
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const v = g[r * n + c], x = M + c * S, y = M + r * S, k = p.cells[r][c];
-          PZ.el('rect', { x: x + 0.5, y: y + 0.5, width: S - 1, height: S - 1, rx: 1.6, class: 'seen v' + v }, svg);
+          PZ.el('rect', { x: x + 0.5, y: y + 0.5, width: S - 1, height: S - 1, rx: 1.6, class: 'seen v' + v + (k ? ' given' : '') }, svg);
           // 틀린 칸: 칸 안쪽에 들여 그린 점 테두리 (칸 색마다 대비되는 빨강). 숫자 칸도 숫자 색만으로는 구분이 어려워 같은 테두리를 두른다
           if (ev.bad[r][c]) PZ.el('rect', { x: x + 1.5, y: y + 1.5, width: S - 3, height: S - 3, rx: 1.1, class: 'errbox ' + ['on-card', 'on-shade', 'on-grey'][v] }, svg);
           if (k > 0) PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'num seennum' + (ev.bad[r][c] ? ' err' : '') }, svg, k);
-          else if (k < 0) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.9, class: 'pin onaccent' }, svg);
+          else if (k < 0) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.9, class: 'pin onwall' }, svg);
         }
     }
     draw();
     return {
       // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
       save: () => Array.from(g),
-      load: (s) => { g = Int8Array.from(s); draw(); },
+      load: (s) => { if (!s.every((/** @type {number} */ v) => v === 0 || v === 1 || v === 2)) throw new TypeError('칸의 값'); g = Int8Array.from(s); draw(); }, // 칸의 값은 0(빈칸), 1, 2뿐이다. 망가진 저장이면 여기서 넘어져 새 판으로 연다 (js/app/session.js)
       reset: () => { g = start(p); draw(); api.changed(); },
       key: board.key,
       check: () => {

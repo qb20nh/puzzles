@@ -159,7 +159,7 @@
         for (let c = 0; c < n; c++) {
           const v = g[r][c];
           const x = M + c * S, y = M + r * S;
-          PZ.el('rect', { x: x + 0.5, y: y + 0.5, width: S - 1, height: S - 1, rx: 1.6, class: 'bin v' + v }, svg);
+          PZ.el('rect', { x: x + 0.5, y: y + 0.5, width: S - 1, height: S - 1, rx: 1.6, class: 'bin v' + v + (p.givens[r][c] ? ' given' : '') }, svg);
           // 틀린 칸: 칸 안쪽에 들여 그린 점 테두리 (칸 색마다 대비되는 빨강)
           if (ev.bad[r][c]) PZ.el('rect', { x: x + 1.5, y: y + 1.5, width: S - 3, height: S - 3, rx: 1.1, class: 'errbox ' + ['on-card', 'on-light', 'on-mid'][v] }, svg);
           if (p.givens[r][c]) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.9, class: 'pin' + (v === 2 ? ' light' : '') }, svg); // 남색 칸에는 밝은 점
@@ -169,7 +169,7 @@
     return {
       // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
       save: () => g,
-      load: (s) => { g = s; draw(); },
+      load: (s) => { if (!s.flat().every((/** @type {number} */ v) => v === 0 || v === 1 || v === 2)) throw new TypeError('칸의 값'); g = s; draw(); }, // 칸의 값은 0(빈칸), 1, 2뿐이다. 망가진 저장이면 여기서 넘어져 새 판으로 연다 (js/app/session.js)
       reset: () => { g = p.givens.map((r) => r.slice()); draw(); api.changed(); },
       key: board.key,
       check: () => {

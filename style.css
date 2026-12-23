@@ -506,7 +506,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .errbox.on-grey { stroke: var(--bad-on-grey); }
 .pin { fill: rgb(0 0 0 / .65); pointer-events: none; }
 .pin.light { fill: rgb(255 255 255 / .85); }
-.pin.onaccent { fill: color-mix(in srgb, var(--on-ink) 85%, transparent); } /* 파랑(--accent) 칸 위 */
+.pin.onwall { fill: color-mix(in srgb, var(--ink) 85%, transparent); } /* 보이는 칸 세기의 회색 벽 위 */
 
 /* 보이는 칸 세기 */
 .seen.v1 { --f: var(--accent); }
@@ -525,7 +525,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 
 /* 조각 스도쿠 */
 .cell.jig { fill: color-mix(in srgb, var(--c) var(--mix-soft), var(--card)); }
-.cell.same { fill: color-mix(in srgb, var(--accent) var(--mix-soft), var(--card)); }
+.samering { fill: none; stroke: var(--accent); stroke-width: .55; pointer-events: none; } /* 고른 칸과 같은 수 */
 
 /* 네모 로직 */
 .board.wide { width: min(100%, 640px, 76dvh); }
@@ -659,12 +659,10 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .snum, .ssym { paint-order: stroke; stroke: var(--card); stroke-width: 1.4px; stroke-linejoin: round; }
 .snum { font-size: 6px; }
 .ssym { font-size: 6.6px; font-weight: 700; fill: var(--ink); }
-.spath { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } /* 반투명이면 겹친 곳·칠한 칸 위에서 비슷한 색이 여럿 생긴다 */
-.stint { stroke: none; pointer-events: none; }
+.spath { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } /* 반투명이면 겹친 곳에서 비슷한 색이 여럿 생긴다 */
 /* 길의 끝점: 길 색 고리 (끝점은 길마다 달라야 해서 눈에 띄게) */
 .send { fill: none; stroke-width: .9; pointer-events: none; }
 .send.first { stroke-width: 1.4; } /* 고리 바깥이 칸 선·판 테두리에 닿지 않게 (반지름 3.6) */
-.spath.bad { stroke-dasharray: 1.6 1.4; }
 .sval { font-size: 3px; font-weight: 800; fill: var(--ink); }
 .sval.err { fill: var(--bad); }
 /* 목표 수는 판 바로 아래 한 줄을 다 쓰고, 화살표 단추는 그 아래로 */

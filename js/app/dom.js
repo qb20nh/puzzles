@@ -14,7 +14,7 @@ export const HOME = new URL('../../', import.meta.url).href;
 // 보안 정책(Trusted Types)이 스크립트 주소에 요구하는 규칙: 이 버전의 js/ 파일과 사이트의 sw.js만 허락한다
 const checkURL = (u) => {
   if (u === 'sw.js') return new URL(u, location.href).href;
-  if (!/^js\/(seeds\/)?[\w-]+\.js$/.test(u)) throw new TypeError('허락하지 않은 스크립트 주소: ' + u);
+  if (!/^js\/(seeds\/|theme\/)?[\w-]+\.js$/.test(u)) throw new TypeError('허락하지 않은 스크립트 주소: ' + u);
   return HOME + u;
 };
 const tt = /** @type {any} */ (window).trustedTypes; // 아직 lib.dom에 없다

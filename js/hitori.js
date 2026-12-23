@@ -156,8 +156,16 @@
         }
       }
     }
-    const connected = PZ.connected(n, n, (a, b) => !isBlack(a * n + b));
-    if (!connected) errors++;
+    // 남은 칸이 끊겼으면 가장 큰 덩어리만 두고, 떨어져 나간 덩어리마다 틀린 곳으로 표시한다
+    const seen = new Array(N).fill(false), groups = [];
+    for (let c = 0; c < N; c++) {
+      if (seen[c] || isBlack(c)) continue;
+      const group = [c]; seen[c] = true;
+      for (let i = 0; i < group.length; i++) for (const d of nb[group[i]]) if (!seen[d] && !isBlack(d)) { seen[d] = true; group.push(d); }
+      groups.push(group);
+    }
+    const main = groups.reduce((a, b) => (b.length > a.length ? b : a), []), connected = groups.length < 2;
+    for (const group of groups) if (group !== main) { errors++; for (const c of group) bad[c] = true; }
     return { bad, errors, dups, connected, done: !errors && !dups };
   }
 

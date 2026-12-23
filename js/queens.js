@@ -217,7 +217,8 @@
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const cx = M + c * S + S / 2, cy = M + r * S + S / 2;
-          if (shown(r, c) === 1) PZ.el('path', { d: `M${cx - 1.4},${cy - 1.4}L${cx + 1.4},${cy + 1.4}M${cx + 1.4},${cy - 1.4}L${cx - 1.4},${cy + 1.4}`, class: 'qx' + (g[r][c] === 0 ? ' auto' : '') }, svg);
+          const auto = g[r][c] === 0, a = auto ? 0.75 : 1.8; // 손으로 놓은 ×는 크게, 저절로 생긴 ×는 작게: 굵기와 색이 비슷해 보이는 화면에서도 크기로 구별한다
+          if (shown(r, c) === 1) PZ.el('path', { d: `M${cx - a},${cy - a}L${cx + a},${cy + a}M${cx + a},${cy - a}L${cx - a},${cy + a}`, class: 'qx' + (auto ? ' auto' : '') }, svg);
           if (g[r][c] === 2) PZ.el('path', { d: CROWN, transform: `translate(${cx},${cy - 0.2})`, class: 'crown' + (ev.bad[r][c] ? ' err' : '') }, svg);
         }
       board.frame();

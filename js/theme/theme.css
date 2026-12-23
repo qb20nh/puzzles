@@ -45,6 +45,12 @@
 .themed .board:focus-visible { outline: none; } /* 초점 테두리도 받침과 함께 캔버스가 그린다 */
 .themed .cards > li::before { content: none; }
 
+/* 푼 문제 수와 풀던 판의 꼬리표를 카드 안에 두는 테마에서는 제목과 같은 줄에 놓고, 자리가 모자라면 제목 아래 줄로 내린다. 겹쳐 띄우면 좁은 카드에서 제목을 가린다 */
+.themed:not(.crayon, .c64) .card { flex-flow: row wrap; align-items: center; align-content: center; column-gap: 8px; }
+.themed:not(.crayon, .c64) .cardtitle { flex: 1 1 auto; }
+.themed:not(.crayon, .c64) .cardmarks { position: static; order: 1; }
+.themed:not(.crayon, .c64) .cardsub { order: 2; flex: 0 0 100%; }
+
 /* 뒤가 반대로 어둡거나 밝으면 작은 것은 글자색도 뒤집는다 */
 .themed .themeflip { --ink: var(--flip); color: var(--ink); }
 .themed :is(.top, .playhead, .themefoot, .creditbar) :is(a, button, .statusinfo) { transition: color .2s; }

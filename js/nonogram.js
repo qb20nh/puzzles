@@ -161,12 +161,14 @@
     return bad.size ? [...bad] : all;
   }
 
-  // 규칙 검사: 줄마다 칠한 칸의 묶음이 단서와 같은지. 칠한 칸만으로 이미 단서에 맞출 수 없으면 오류.
+  // 규칙 검사: 줄마다 칠한 칸의 묶음이 단서와 같은지. 더 칠해서는 단서에 맞출 수 없으면(많이 칠했으면) 바로 오류,
+  // 모자란 것(× 표시 때문에 맞출 수 없는 것도)은 그 줄을 다 정한 다음에만 오류로 본다.
   // rowErr·colErr: 틀린 줄에서 실제로 어긋난 단서 수의 자리
   function evaluate(p, g) {
     const { h, w } = p;
     const rowOk = [], colOk = [], rowBad = [], colBad = [], rowErr = [], colErr = [];
-    const line = (idx) => idx.map((k) => (g[k] === 1 ? 1 : g[k] === 2 ? 0 : -1));
+    /** 줄의 상태. 다 정한 줄이 아니면 ×는 아직 모르는 칸으로 본다 */
+    const line = (idx) => { const full = idx.every((k) => g[k]); return idx.map((k) => (g[k] === 1 ? 1 : full ? 0 : -1)); };
     for (let i = 0; i < h; i++) {
       const idx = PZ.range(w).map((j) => i * w + j);
       rowOk[i] = blocksOf(idx.map((k) => (g[k] === 1 ? 1 : 0))).join() === p.rows[i].join();

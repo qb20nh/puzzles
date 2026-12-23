@@ -76,7 +76,6 @@
 .winui .cardicon { left: 20px; top: calc(50% - 16px); width: 32px; height: 32px; }
 .winui .cardtitle { font-size: var(--fs-m); font-weight: 600; letter-spacing: 0; line-height: 22px; }
 .winui .cardsub { font-size: .9375rem; line-height: 20px; }
-.winui .cardmarks { top: 10px; right: 40px; }
 .winui :is(.cardbadge, .cardresume) { border: 0; border-radius: 10px; line-height: 20px; }
 .winui .cardresume { background: var(--accent); }
 .winui .cardbadge { background: var(--done); }

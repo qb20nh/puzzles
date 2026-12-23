@@ -188,12 +188,12 @@
         else if (m && !covered.has(r * n + c)) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 1.7, class: 'pjoint end' }, g);
         tiles.push(g);
       }
-    // 집: 돌지 않는 표시 (관 끝 위에 지붕 있는 집 모양). 물이 닿으면 색이 바뀐다
+    // 집: 돌지 않는 표시 (관 끝 위에 처마가 나온 집 모양). 물이 닿으면 색이 바뀐다
     const isHouse = new Uint8Array(N);
     const houses = p.houses.map(([r, c]) => {
       isHouse[r * n + c] = 1;
       const x = M + c * S + S / 2, y = M + r * S + S / 2;
-      return PZ.el('path', { d: `M${x - 2.2},${y + 2}V${y - 0.4}L${x},${y - 2.6}L${x + 2.2},${y - 0.4}V${y + 2}Z`, class: 'phouse' }, svg);
+      return PZ.el('path', { d: `M${x - 1.9},${y + 2.2}V${y - 0.2}H${x - 2.8}L${x},${y - 2.9}L${x + 2.8},${y - 0.2}H${x + 1.9}V${y + 2.2}Z`, class: 'phouse' }, svg);
     });
     PZ.el('circle', { cx: M + p.src[1] * S + S / 2, cy: M + p.src[0] * S + S / 2, r: 2.4, class: 'psrc' }, svg);
     board.frame();

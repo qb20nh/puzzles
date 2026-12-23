@@ -1,17 +1,16 @@
 // 퍼즐 목록과 '퍼즐을 처음 만든 분들' 화면
-import { $, DIFF_NAMES, HOME, breathe } from './dom.js';
+import { $, DIFF_NAMES, breathe } from './dom.js';
 import { loadPuzzle } from './loader.js';
 import { savedKeys, readSave, solvedCount } from './store.js';
 
 const cards = $('cards');
 
 export function buildCards() {
-  // 카드는 index.html에 적혀 있다 (tests/readme.js). 저장해 둔 옛 index.html과 섞여 없으면 여기서 만든다
+  // 카드는 index.html에 적혀 있다 (tests/readme.js). 저장해 둔 옛 index.html과 섞여 없으면 여기서 만든다 (그때는 아이콘 파일도 옛것이라 그림은 넣지 않는다)
   for (const c of PZ.catalog) {
     let a = cards.querySelector(`a[href^="#${c.id}/"]`);
     if (!a) {
       a = PZ.el('a', { class: 'card', href: '#' + c.id + '/normal' }, PZ.el('li', null, cards));
-      PZ.el('img', { class: 'cardicon', src: HOME + 'icons/all.svg#' + c.id, width: 48, height: 48, alt: '' }, a);
       PZ.el('h2', { class: 'cardtitle' }, a, c.title);
       PZ.el('span', { class: 'cardsub' }, a, c.sub);
     }

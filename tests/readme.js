@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 const { critical } = require('./critical.js');
-const { icons } = require('./icons.js');
+const { icons, iconOf } = require('./icons.js');
 
 const root = path.join(__dirname, '..');
 const dir = path.join(root, 'js');
@@ -25,7 +25,7 @@ const rows = PZ.catalog.map((c) => {
 const table = ['| 퍼즐 | 목표 | 쉬움 | 보통 | 어려움 |', '| --- | --- | --- | --- | --- |', ...rows].join('\n');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const cards = PZ.catalog.map((c) => `      <li><a class="card" href="#${esc(c.id)}/normal"><img class="cardicon" src="icons/all.svg#${esc(c.id)}" width="48" height="48" alt="" loading="lazy" decoding="async" fetchpriority="low"><h2 class="cardtitle">${esc(c.title)}</h2><span class="cardsub">${esc(c.sub)}</span></a></li>`).join('\n');
+const cards = PZ.catalog.map((c) => `      <li><a class="card" href="#${esc(c.id)}/normal"><img class="cardicon" src="${iconOf(c.id, PZ.catalog.map((p) => p.id))}" width="48" height="48" alt="" loading="lazy" decoding="async" fetchpriority="low"><h2 class="cardtitle">${esc(c.title)}</h2><span class="cardsub">${esc(c.sub)}</span></a></li>`).join('\n');
 
 // 파일에서 시작 표시와 끝 표시 사이를 body로 바꾼다. 줄바꿈 방식은 그대로 둔다
 function fill(name, START, END, body, more = (s) => s) {

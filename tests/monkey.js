@@ -1,5 +1,6 @@
 // 마구 눌러 보기: 진짜 브라우저에서 아무렇게나 조작하며 오류·멈칫함·메모리 누수를 찾는다
 //   bun tests/monkey.js [퍼즐,…|all] [동작 수] [씨앗]     예: bun tests/monkey.js pipes 300 7
+//   THEME=glass를 주면 유리 테마(js/theme/)를 켠 채 돌린다. 켜고 끄기도 섞는다
 //   LAG=1을 주면 느린 휴대폰(Lighthouse의 저사양 기준보다 두 배 느린 기기)만큼 늦춰 멈칫함도 잰다. PC를 가만히 두고 잴 것
 // 아무렇게나 고르는 차례는 씨앗으로 정하므로, 실패하면 같은 씨앗으로 다시 해 볼 수 있다. 보는 것:
 //   마구 누르기  누르기·끌기·키·단추·난이도·앞뒤로 가기·화면 돌리기 사이 어디서도 오류가 없고 화면이 온전한지
@@ -13,7 +14,7 @@ const { open, wait } = require('./browser.js');
 const server = require('./serve.js');
 
 const [which = 'all', countArg = '120', seedArg] = process.argv.slice(2);
-const COUNT = +countArg, SEED = seedArg === undefined ? (Date.now() % 1e6) : +seedArg, LAG = !!process.env.LAG;
+const COUNT = +countArg, SEED = seedArg === undefined ? (Date.now() % 1e6) : +seedArg, LAG = !!process.env.LAG, THEME = process.env.THEME || '';
 const SLOW_INDEX = 132; // 느린 휴대폰의 Lighthouse benchmarkIndex: 크롬 개발자 도구의 저사양 기준(264)의 절반
 const LIMIT = 100; // 한 번에 멈춰도 되는 시간(ms)
 
@@ -25,6 +26,7 @@ const pick = (list) => list[int(list.length)];
 // 화면이 뜨기 전에 넣는 것: 오류 모으기, 멈칫함 모으기, 퍼즐 손잡이(Controller) 붙잡기
 const INJECT = `(() => {
   if (!location.protocol.startsWith('http')) return; // 뒤로 가다 나온 빈 페이지
+  ${THEME ? `try { localStorage.setItem('pz-theme', '${THEME}'); } catch (e) { /* 저장을 막은 곳 */ }` : ''}
   const T = window.T = { errors: [], tasks: [], ctrl: null };
   addEventListener('error', (e) => T.errors.push(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno));
   addEventListener('unhandledrejection', (e) => T.errors.push('받지 않은 거절: ' + (e.reason && e.reason.stack || e.reason)));
@@ -108,7 +110,9 @@ const INJECT = `(() => {
     return false;
   };
   const check = async () => { for (const s of await run('T.look()')) fail(s); };
-  const load = async (hash) => { await send('Page.navigate', { url: 'about:blank' }); await send('Page.navigate', { url: HOME + hash }); for (let i = 0; i < 200 && !(await run("!!window.T && document.documentElement.classList.contains('routed')")); i++) await wait(25); };
+  const load = async (hash) => { await send('Page.navigate', { url: 'about:blank' }); await send('Page.navigate', { url: HOME + hash }); for (let i = 0; i < 200 && !(await run("!!window.T && document.documentElement?.classList.contains('routed')")); i++) await wait(25);
+    if (THEME) for (let i = 0; i < 200 && !(await run(`document.documentElement?.classList.contains('${THEME}')`)); i++) await wait(25); // 테마가 켜진 다음부터 본다. 켜지는 도중은 ROAM의 켜고 끄기가 본다
+  };
   const inBoard = async () => { const r = await boxOf('#board > svg'); return r && (() => [Math.min(size[0] - 1, Math.max(0, r[0] + rnd() * r[2])), Math.min(size[1] - 1, Math.max(0, r[1] + rnd() * r[3]))]); };
 
   // ---------- 아무 동작이나 하나 ----------
@@ -150,6 +154,7 @@ const INJECT = `(() => {
     ['시간 숨기기', 1, () => click('#btime')],
     ['빨리 갈아타기', 2, () => run(`for (const m of ['easy', 'hard', 'normal']) location.hash = '${''}' + (location.hash.slice(1).split('/')[0] || 'queens') + '/' + m`)],
   ];
+  if (THEME) ROAM.push(['테마 켜고 끄기', 3, () => run("document.getElementById('btheme').click()")]);
   const choose = (list) => { let k = rnd() * list.reduce((s, a) => s + a[1], 0); return list.find((a) => (k -= a[1]) < 0) || list[0]; };
   const closeDialogs = async () => { for (let i = 0; i < 3 && (await run("!!document.querySelector('dialog[open]')")); i++) { await key('Escape'); await wait(30); } };
 
@@ -180,8 +185,10 @@ const INJECT = `(() => {
   await send('Emulation.setTouchEmulationEnabled', { enabled: true });
   await send('HeapProfiler.enable');
   await send('Performance.enable');
+  if (THEME) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] });
   await resize(412, 823);
   await load('');
+  if (THEME) { for (let i = 0; i < 100 && !(await run(`document.documentElement.classList.contains('${THEME}')`)); i++) await wait(50); if (!(await run(`document.documentElement.classList.contains('${THEME}')`))) throw new Error('테마가 켜지지 않음: ' + THEME); }
   const ids = (await run('PZ.catalog.map((c) => c.id)')).filter((id) => which === 'all' || which.split(',').includes(id));
   if (!ids.length) throw new Error('그런 퍼즐이 없습니다: ' + which);
   console.log(`씨앗 ${SEED}, 퍼즐마다 ${COUNT}번`);

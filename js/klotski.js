@@ -275,7 +275,7 @@
     const els = pieces.map((pc) => {
       const [ph, pw] = SIZE[pc.t];
       const g = PZ.el('g', { class: 'kpiece' }, layer);
-      PZ.el('rect', { x: 0.4, y: 0.4, width: pw * S - 0.8, height: ph * S - 0.8, rx: 1.6, style: `--c:${COLORS[pc.t]}` }, g);
+      PZ.el('rect', { x: 0.4, y: 0.4, width: pw * S - 0.8, height: ph * S - 0.8, rx: 1.6, class: 'k' + pc.t, style: `--c:${COLORS[pc.t]}` }, g);
       PZ.el('rect', { x: 1.4, y: 1.4, width: pw * S - 2.8, height: ph * S - 2.8, rx: 1, class: 'ksel' }, g); // 고른 블록 표시
       return g;
     });

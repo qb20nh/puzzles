@@ -70,6 +70,15 @@ const fingerprint = (q) => {
   return (h >>> 0).toString(36);
 };
 const snap = () => (ctrl && ctrl.save ? JSON.stringify(ctrl.save()) : null);
+/** 칸마다 값 하나를 적는 배열 */
+const isCells = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => !x || typeof x !== 'object');
+/** 저장한 상태가 처음 상태와 같은 꼴인지. 칸이나 줄의 수가 다르면 다른 판의 것이다 (선이나 조각의 목록은 길이가 달라지므로 배열인지만 본다) */
+const sameKind = (state, first) => {
+  if (!state || typeof state !== typeof first || Array.isArray(state) !== Array.isArray(first)) return false;
+  if (isCells(first)) return isCells(state) && state.length === first.length;
+  if (Array.isArray(first) && first.length && first.every(isCells)) return state.length === first.length && first.every((row, i) => isCells(state[i]) && state[i].length === row.length);
+  return true;
+};
 const keyOf = () => cur && `${cur.c.id}/${cur.mode}/${cur.seed}`;
 function persist() {
   const k = keyOf();
@@ -303,7 +312,10 @@ export async function show(p, q, mode) {
   let resumed = false;
   if (saved && saved.s !== initial && ctrl.load) {
     try {
-      ctrl.load(JSON.parse(saved.s));
+      const state = JSON.parse(saved.s);
+      if (!sameKind(state, JSON.parse(initial))) throw new TypeError('이 판의 저장이 아님');
+      ctrl.load(state);
+      ctrl.check(); // 얹을 수는 있어도 규칙 검사에서 넘어지는 망가진 저장도 여기서 거른다
       last = saved.s;
       startClock(saved.t || 0);
       resumed = true;

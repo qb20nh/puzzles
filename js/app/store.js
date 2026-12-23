@@ -55,6 +55,12 @@ export const addSolved = (id) => set('pz-solved-' + id, String(solvedCount(id) +
 // ---------- 설정 ----------
 export const timeHidden = () => get('pz-time-hidden') === '1';
 export const setTimeHidden = (on) => set('pz-time-hidden', on ? '1' : '0');
+/** 유리 테마 (js/app/theme.js): 'glass' 켬, 'off' 받았지만 끔, null 받은 적 없음 */
+export const themeOf = () => get('pz-theme');
+export const setTheme = (v) => set('pz-theme', v);
+/** 기기에서 투명 효과를 꺼 두었어도 유리를 투명하게 볼지 */
+export const glassClear = () => get('pz-glass-clear') === '1';
+export const setGlassClear = (on) => set('pz-glass-clear', on ? '1' : '0');
 /** 이 퍼즐을 처음 여는지. 한 번 물으면 다음부터는 false (적지 못하면 다음에도 true) */
 export function firstVisit(id) {
   const k = 'pz-rules-' + id;

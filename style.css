@@ -90,8 +90,8 @@ html { scroll-padding-top: 72px; }
 .creditrow dd { margin: 1px 0 0; color: var(--muted); font-size: var(--fs-m); line-height: 1.45; }
 /* 바닥글: 목록·만든 분들 화면에만 (푸는 동안은 판이 한 화면에 들어오게 감춘다) */
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; max-width: 900px; margin: 0 auto; padding: 14px 20px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-m); }
-.foot a { display: inline-block; padding-block: 3px; color: var(--ink); font-weight: 700; text-underline-offset: 3px; } /* 누르는 곳 높이 24px 이상 */
-.foot a[aria-current] { text-decoration: none; }
+.foot :is(a, button) { display: inline-block; padding: 3px 0; font: inherit; font-weight: 700; color: var(--ink); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } /* 누르는 곳 높이 24px 이상 */
+.foot a[aria-current="page"] { text-decoration: none; }
 .foot .copy { font-size: inherit; }
 /* .playing·.crediting: 지금 보이는 화면 (js/boot.js, js/app/main.js가 html에 붙인다). :has()로 알아내면 판에서 무엇이 바뀔 때마다 브라우저가 화면 전체의 모양을 다시 계산한다 */
 .playing .foot { display: none; }
@@ -313,6 +313,7 @@ dialog[open] + .shade { display: block; }
 .cell.bare { stroke: none; } /* 칸 선을 PZ.cellLines로 따로 그리는 판 */
 .cell.sel { fill: var(--sel); }
 .frame { fill: none; stroke: var(--ink); stroke-width: .9; pointer-events: none; }
+.corners { display: none; } /* 모서리가 둥근 테마에서만 (js/theme/glass.css) */
 .num { font-size: 6px; font-weight: 700; }
 .num.small { font-size: 4.6px; }
 .num.given { fill: var(--ink); font-weight: 800; }

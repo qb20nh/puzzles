@@ -581,7 +581,10 @@
     const onDpr = () => { watchDpr(); fit(); };
     watchDpr();
     window.addEventListener('resize', fit);
-    function stop() { mo.disconnect(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); if (mq) mq.removeEventListener('change', onDpr); }
+    // 테마가 바뀌면 선 굵기도 바뀐다: 기억해 둔 굵기를 버리고 처음부터 다시 맞춘다
+    const look = () => { widths.clear(); lastRoom = ''; lastAvail = -1; fit(); };
+    document.addEventListener('pz-look', look);
+    function stop() { mo.disconnect(); document.removeEventListener('pz-look', look); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); if (mq) mq.removeEventListener('change', onDpr); }
     // 판이 이미 화면에 붙어 있으면 바로 크기를 맞춘다 (다음 장면까지 미루면 한 번 다른 크기로 그려졌다가 바뀐다)
     // 빈 판 뒤에서 만드는 중이면 자리가 생긴 뒤에 맞춘다 (js/app/session.js의 behind)
     if (svg.isConnected && !svg.parentNode.querySelector('.boardph')) { fit(); fitSoon(); }
@@ -618,7 +621,12 @@
       clear: redraw.clear, // 판을 새로 그리기 시작한다. 똑같은 요소는 그대로 남는다
       flush: redraw.flush, // 그린 것을 지금 판에 넣는다 (그린 직후 판에서 무엇을 찾아볼 때)
       // 판 바깥 테두리 (칸 위에 그리도록 다른 것을 다 그린 뒤에 부른다)
-      frame: () => PZ.el('rect', { x: left, y: top, width: cols * step - gap, height: rows * step - gap, class: 'frame' }, svg),
+      frame: () => {
+        const w = cols * step - gap, h = rows * step - gap, q = 2.4, x = left, y = top, X = x + w, Y = y + h;
+        // 판 모서리를 둥글게 깎는 조각: 기본 모양에서는 감춰 두고, 모서리가 둥근 테마(js/theme/glass.css)에서만 보인다
+        PZ.el('path', { d: `M${x},${y}v${q}a${q},${q} 0 0 1 ${q},-${q}zM${X},${y}h-${q}a${q},${q} 0 0 1 ${q},${q}zM${X},${Y}v-${q}a${q},${q} 0 0 1 -${q},${q}zM${x},${Y}h${q}a${q},${q} 0 0 1 -${q},-${q}z`, class: 'corners' }, svg);
+        return PZ.el('rect', { x, y, width: w, height: h, class: 'frame' }, svg);
+      },
       key: () => false,
       // 화면 읽기 프로그램에 칸 위치와 상태를 알린다 (describe가 있을 때)
       say: (cell) => { if (board.describe) PZ.say(`${cell[0] + 1}행 ${cell[1] + 1}열, ${board.describe(cell)}${errAt(cell) ? ', 규칙에 어긋남' : ''}`, svg); },

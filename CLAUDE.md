@@ -38,6 +38,15 @@
 - `js/catalog.js`: 퍼즐 목록입니다.
 - `icons/all.svg`: 목록 카드의 아이콘을 모두 담은 한 파일입니다(카드는 `all.svg#svgView(viewBox(…))`, 주소는 `tests/icons.js`의 `iconOf`가 만듭니다). 따로 두면 느린 3G에서 앱 파일이 0.7초 늦어지고, 서비스 워커가 못 받은 것은 오프라인에서 비므로 나누지 않습니다. `tests/sheet.js`가 되풀이를 줄여 적고, 적는 차례는 `tests/pack.js`가 찾아 `tests/order.json`에 적습니다. 배포 서버가 보내는 크기(brotli, zstd)를 2,048바이트 안으로 지키되, 줄이려고 색이나 테두리를 바꾸지 않습니다. 서버의 압축은 bun의 기본값과 달라서 `tests/pack.js`의 설정으로 재고, 배포한 뒤 `curl -H "Accept-Encoding: zstd"`(와 `br`)로 확인합니다. `tests/icons.js`(모양 `ICONS`, 색 `PAINT`)를 고치고 `bun run readme`로 만듭니다. 기본 색은 `style.css`에서 읽습니다. 숫자 없이 도형만 쓰고 색상은 실제 판과 맞춥니다.
 - `js/app/*.js`: 화면을 담당하는 ES 모듈입니다.
+- `js/theme/`: 사용자가 단추를 눌러야만 받는 유리 테마입니다(HTML-in-Canvas, 크롬 157부터). 켜고 끄기는 `js/app/theme.js`가 맡습니다. 기본 화면은 이 폴더를 받지 않아야 하고, 테마를 껐을 때 화면이 기본과 똑같아야 합니다.
+  - `glass.js`는 앱 모듈을 부르지 않습니다(배포 때 앱이 `all.js`로 묶이므로). 필요한 것은 `start`의 인자나 이벤트(`pz-view`, `pz-look`)로 받습니다.
+  - 받기와 셰이더 번역은 `ready()`에서 다 끝낸 다음 화면을 넘겨받습니다. `startViewTransition`은 바뀌는 동안 누른 것을 버리므로 쓰지 않습니다.
+  - 움직임과 자리는 `tick`(rAF), 그림은 `draw`(`paint` 이벤트)가 맡습니다. 바뀐 것이 있을 때만 그리고, 가만히 있으면 0번 그립니다.
+  - 창이 자라는 동안 글과 단추는 마지막 자리에 두고 유리만 움직입니다. 가릴 때는 `clip-path` 대신 마스크를 씁니다(오린 곳을 누르면 창 바깥을 누른 것이 됩니다).
+  - 마지막에 블루 노이즈(`noise.bin`, `tests/noise.js`)로 디더링합니다. 중간 그림을 8비트로 줄이지 않습니다.
+  - 처음 쓰는 필터·마스크·둥근 오림은 크롬이 0.1~0.4초 멈추므로 `glassdrill`·`glassshade`·`glasspit`으로 미리 데웁니다. 창의 효과를 바꾸면 이것도 맞춥니다.
+  - 사이트의 글이 바뀌어 없는 글자가 생기면 `tests/check.js`가 알립니다. `tests/font.js`로 글꼴을 다시 만듭니다. 받는 크기가 바뀌면 단추의 숫자(`js/app/theme.js`)도 고칩니다.
+  - 고치면 `THEME=glass bun run monkey <퍼즐,…> 60`도 돌립니다.
 - `js/<퍼즐>.js`: 퍼즐마다 생성기, 풀이기, 규칙 검사, 그리기를 담습니다.
 - `js/worker.js`: 문제를 화면과 따로 만드는 일꾼입니다.
 - `sw.js`: 서비스 워커입니다. 저장할 첫 화면 파일은 `index.html`에서 읽으므로 따로 적는 목록이 없습니다.
@@ -56,6 +65,7 @@
 - 서로 구별해야 하는 색(선, 구역, 조각, 블록)은 색상환 `PZ.HUES`(12가지)에서 고르고 `oklch(var(--pal-l) var(--pal-c) <색상>)`으로 씁니다.
   - JS에서는 `PZ.COLORS[i]`를 `--c`로 넘기고, CSS 규칙에서 섞습니다.
 - 새 hex나 rgba 색을 더하지 않습니다.
+- 유리 테마(`js/theme/glass.css`)는 기본 색 10가지를 제 값으로 다시 정합니다. 그 밖의 규칙은 같고, `bun run contrast`가 유리 위 글자까지 함께 봅니다.
 - 색을 바꾼 뒤에는 `bun run contrast`가 밝은 화면과 어두운 화면 둘 다 통과해야 합니다. 새 색 쌍이 생기면 `tests/contrast.js`에도 더합니다.
 
 ## 저장소와 배포

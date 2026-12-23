@@ -28,6 +28,15 @@ for (const p of PZ.puzzles) if (cells[p.id]) ['easy', 'normal', 'hard'].forEach(
   if ((q.w || q.n) !== cells[p.id][i]) { console.log(`js/boot.js의 칸 수가 판과 다릅니다: ${p.id} ${d} (${q.w || q.n}칸)`); fail++; }
 });
 if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join('|')) { console.log('js/boot.js의 숫자 입력 퍼즐 목록이 js/catalog.js의 entry와 다릅니다'); fail++; }
+// 유리 테마: 글꼴에 사이트가 쓰는 글자가 다 있는지, 단추에 적은 크기가 맞는지
+{
+  const fs = require('fs'), path = require('path'), at = (f) => path.join(__dirname, '..', f), have = new Set(JSON.parse(fs.readFileSync(at('tests/font.json'), 'utf8')));
+  const lost = require('./font.js').letters().filter((c) => !have.has(c));
+  if (lost.length) { console.log(`유리 테마 글꼴에 없는 글자: ${lost.join('')} (bun tests/font.js로 다시 만드십시오)`); fail++; }
+  const zip = (f) => require('zlib').brotliCompressSync(fs.readFileSync(at(f)), { params: { [require('zlib').constants.BROTLI_PARAM_QUALITY]: 4 } }).length;
+  const kb = (zip('js/theme/glass.js') + zip('js/theme/glass.css') + fs.statSync(at('js/theme/glass.woff2')).size + fs.statSync(at('js/theme/noise.bin')).size) / 1024, said = +(/받기 \((\d+)KB\)/.exec(fs.readFileSync(at('js/app/theme.js'), 'utf8')) || [])[1];
+  if (!(Math.abs(kb - said) <= 8)) { console.log(`유리 테마의 크기는 ${kb.toFixed(1)}KB인데 단추에는 ${said}KB라고 적혀 있습니다 (js/app/theme.js)`); fail++; }
+}
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }
 // 판 번호 표(js/seeds/<id>.js): 퍼즐·단계마다 서로 다른 씨앗 PZ.BOARDS개, 그리고 판 1~3번이 표를 만들 때와 같은지
 // (생성기를 고쳐 판이 바뀌면 고른 판의 난이도가 더는 맞지 않으므로 bun tests/seeds.js로 다시 골라야 한다)

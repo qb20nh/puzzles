@@ -8,6 +8,7 @@ import { holdSpace, stopLoading } from './space.js';
 import * as session from './session.js';
 import { dropOldSaves, stageOpen } from './store.js';
 import { toast, hideToast } from './toast.js';
+import { startTheme } from './theme.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
@@ -45,6 +46,7 @@ function only(view) {
   for (const v of [menu, play, credits]) v.hidden = v !== view;
   document.documentElement.classList.toggle('playing', view === play);
   document.documentElement.classList.toggle('crediting', view === credits);
+  document.dispatchEvent(new Event('pz-view')); // 유리 테마가 바뀐 높이를 바로 안다 (js/theme/glass.js)
 }
 
 function showCredits() {
@@ -234,6 +236,7 @@ dropOldSaves();
 window.addEventListener('hashchange', route);
 route();
 booted = true;
+startTheme();
 settled.then(readyCards);
 warmUp(!!session.current());
 

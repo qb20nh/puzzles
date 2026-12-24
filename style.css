@@ -278,6 +278,8 @@ dialog[open] + .shade { display: block; }
 .padph.two { height: calc(2 * var(--key) + var(--between)); }
 .padph.sum { height: 116px; } /* 셈 길 찾기의 목표 수 줄 */
 .padph.sum3 { height: 181px; }
+/* 판을 두 손가락으로 확대하다 옆으로 밀리면 브라우저가 '뒤로 가기' 쓸기로 받아들여 판을 떠난다. 손가락으로 쓰는 기기에서 푸는 동안만 막는다 (트랙패드의 쓸기는 그대로) */
+@media (pointer: coarse) { .playing { overscroll-behavior-x: none; } }
 /* 한 손가락은 판이 받고, 두 손가락으로 벌리면 화면을 확대한다 (작은 글자를 키워 볼 수 있게) */
 /* contain: 판은 끄는 동안 자주 통째로 다시 그리므로, 그 배치·그리기 계산이 판 밖으로 번지지 않게 가둔다 (느린 기기) */
 .board { contain: layout style paint; width: min(100%, 560px, 68dvh); height: auto; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; display: block; }

@@ -713,6 +713,7 @@
   PZ.errUnderline = (svg) => {
     const marks = new Map(); // 글자 → 밑줄
     const sync = () => {
+      if (!svg.isConnected) return; // 화면에서 떼어 낸 판: 여기서 그으면 '화면에 없는 글자의 밑줄 지우기'와 번갈아 끝없이 되풀이해 페이지가 멈춘다
       for (const [t, l] of marks) if (!t.isConnected || !t.classList.contains('err')) { l.remove(); marks.delete(t); }
       for (const t of svg.querySelectorAll('text.err')) {
         if (marks.has(t) || !t.textContent) continue;

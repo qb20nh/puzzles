@@ -252,8 +252,8 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   const colors = PALETTE.flat(), labs = LABS.flat(), pairs = PAIRS.flat();
 
   // ---------- 크기와 자리 ----------
-  const media = (q) => matchMedia(q), calm = media('(prefers-reduced-motion: reduce)'), sharp = media('(prefers-contrast: more)');
-  let cols = 384, rows = 272, dpr = 1, wide = 0, high = 0, full = 0, z = 1, home = [0, 0], shift = [0, 0], curve = 0, frameWide = 0, rolled = 0, stale = true, filled = false;
+  const media = (q) => matchMedia(q), calm = media('(prefers-reduced-motion: reduce)'), sharp = media('(prefers-contrast: more)'), palm = media('(hover: none) and (pointer: coarse)'); // palm: 휴대폰과 태블릿
+  let cols = 384, rows = 272, dpr = 1, wide = 0, high = 0, full = 0, z = 1, home = [0, 0], shift = [0, 0], curve = 0, frameWide = 0, rolled = 0, end = 0, steady = false, stale = true, filled = false;
   /** 창의 자리가 비추는 화면의 점. 셰이더의 tube가 유리를 휜 것과 같은 식 */
   const pointAt = (x, y) => {
     const hx = cols * z / 2, hy = rows * z / 2, px = (x - home[0] - hx) / hx, py = (y - home[1] - hy) / hy;
@@ -269,14 +269,15 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   };
   const barNow = () => (root.classList.contains('playing') ? 0 : TOP);
   const place = () => { // 굴리기: 한 점씩 움직인다
-    const seen = rows - 2 * BORDER - barNow(), all1 = roll.offsetHeight, most = Math.max(0, all1 - seen), y = clamp(Math.round(scrollY / z), 0, most), h = (most ? most * z + full : high) + 'px'; // 주소창이 접힌 채로도 끝까지 굴러가게 접혔을 때의 높이를 더한다. 굴릴 것이 없으면 주소창이 움직이지 않게 꼭 맞춘다
+    const seen = rows - 2 * BORDER - barNow(), all1 = roll.offsetHeight, most = Math.max(0, all1 - seen), y = clamp(Math.round(scrollY / z), 0, most), h = (most ? most * z + (steady ? high : full) : high) + 'px'; // 주소창이 접힌 채면 끝까지 굴러가게 접혔을 때의 높이를 더한다. 굴릴 것이 없으면 주소창이 움직이지 않게 꼭 맞춘다
     if (tall.style.height !== h) tall.style.height = h;
     const t = y ? `translateY(${-y}px)` : ''; if (roll.style.transform !== t) roll.style.transform = t;
-    rolled = y; track.hidden = !most;
+    rolled = y; end = most * z; track.hidden = !most;
     if (most) { const len = Math.max(16, Math.round(seen * seen / all1)); thumb.style.height = len + 'px'; thumb.style.transform = `translateY(${Math.round((seen - len) * y / most)}px)`; }
   };
   let real = /** @type {null | number[]} */ (null); // 브라우저가 알려 준, 캔버스가 놓인 화면의 진짜 화소 수
   // 휴대폰은 굴릴 때 주소창이 접히고 펴지며 창의 높이가 바뀐다. 그때마다 점의 수를 다시 정하면 화면이 통째로 바뀌므로, 화면은 주소창이 있을 때의 높이(low: 100svh)로 정하고 캔버스는 접혔을 때의 높이(100lvh)로 둔다. 접히면 케이스의 아래쪽이 더 보일 뿐이다
+  // 켜진 뒤로는 손가락으로 굴리는 것을 직접 셈하므로 막대가 접히지 않는다(아래 '손가락으로 굴리기'). steady: 휴대폰이나 태블릿이고, 막대가 다 나와 있고 확대하지 않아 직접 굴려도 되는지. 접힌 채 켰으면 브라우저가 굴리게 두어, 내리면 막대가 다시 나온다
   const size = () => {
     // 캔버스의 화소를 화면의 화소와 꼭 맞춘다: 1화소라도 다르면 브라우저가 그림을 늘여 형광체의 무늬가 어긋난다. 배율이 3을 넘으면 꼭 반으로 줄여 그린다
     const D = devicePixelRatio || 1, part = D > 3 ? 2 : 1, d = D / part, w = root.clientWidth, h = low.offsetHeight, tallest = Math.max(h, canvas.offsetHeight), [W, H] = [w, tallest].map((v, i) => Math.ceil((real && Math.abs(real[i] - v * D) <= D + 1 ? real[i] : Math.round(v * D)) / part));
@@ -295,6 +296,7 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
       for (const s of far1) room(s, cols >> 3, rows >> 3);
       trans = null; filled = false; stale = true; look(); aim(-1, -1, true);
     }
+    steady = palm.matches && innerHeight <= h + 2 && (visualViewport?.scale || 1) < 1.01; root.classList.toggle('c64steady', steady);
     place(); wake();
   };
   const look = () => { curve = sharp.matches ? 0 : cols > rows ? .03 : .014; };
@@ -320,15 +322,26 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   const next = () => { if (!raf && !stop.signal.aborted) raf = requestAnimationFrame(tick); };
   const tick = () => {
     raf = 0; if (stop.signal.aborted) return;
-    const t = performance.now(), since = t - clock, dt = Math.min(34, since); clock = t; gap = Math.min(250, since) / 16.7; clearTimeout(resting); place();
+    const t = performance.now(), since = t - clock, dt = Math.min(34, since); clock = t; gap = Math.min(250, since) / 16.7; clearTimeout(resting); slide(t); place();
     if (trans && trans.begun) { trans.t += dt / trans.ms; if (trans.t >= 1) trans = null; }
     if (pull) { pull.t += dt / pull.ms; if (pull.t >= 1) pull.done(); }
     settle = Math.max(0, settle - dt / 1150);
     if (alive()) { seed = seed % 97 + 1; moved = true; } // 잡음과 떨림은 그릴 때마다 바뀐다
-    canvas.requestPaint(); if (trans || pull || settle > 0) next(); else idle();
+    canvas.requestPaint(); if (trans || pull || coast || settle > 0) next(); else idle();
   };
   /** 화면이 저절로 살아 움직여도 되는지 */
   const alive = () => !calm.matches && !sharp.matches && !doc.hidden;
+
+  // 손을 뗀 뒤의 미끄러짐. 빠르기가 FADE마다 1/e로 준다. 지난 시간으로 자리를 바로 셈하므로 장면이 빠져도 같은 곳에 선다
+  const FADE = 400, SLOP = 8;
+  let coast = /** @type {null | { v: number, from: number, at: number, t: number }} */ (null), drag = /** @type {any} */ (null), caught = /** @type {null | number} */ (null);
+  const speedNow = (t) => (coast ? coast.v * Math.exp((coast.t - t) / FADE) : 0);
+  const slide = (t) => {
+    if (!coast) return;
+    if (Math.abs(scrollY - coast.at) > 2) { coast = null; return; } // 그사이 다른 까닭으로 자리가 바뀌었다 (화면 바꾸기, 초점, 바퀴)
+    const v = speedNow(t), y = coast.from + (coast.v - v) * FADE, to = clamp(y, 0, end); scrollTo(0, to); coast.at = scrollY;
+    if (y !== to || Math.abs(v) < .015) coast = null;
+  };
 
   // 멈춘 뒤에도 화면은 살아 있다: 잡음, 떨림, 전원 간섭 띠가 4초 동안은 그대로 움직이고, 그다음 2초에 걸쳐 1초에 다섯 번으로 느려진다 (PZ.calm과 같다)
   let resting = 0;
@@ -372,7 +385,7 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   on(canvas, 'paint', draw);
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel', 'scroll']) on(window, type, () => { used = performance.now(); if (alive()) next(); }, { capture: true, passive: true });
   on(window, 'scroll', wake, { passive: true });
-  on(window, 'resize', size);
+  on(window, 'resize', size); if (visualViewport) on(visualViewport, 'resize', size);
   // 화면을 바꾼 바로 뒤 (js/app/main.js). 들어갈 때는 위에서 아래로, 목록으로 돌아올 때는 아래에서 위로. 다음 스테이지는 가는 띠로 짧게
   on(doc, 'pz-view', () => {
     const to = viewOf(), at = location.hash.slice(1), [id, , n] = at.split('/'), [id0, , n0] = hash.split('/');
@@ -400,12 +413,39 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   };
   for (const type of ['pointerdown', 'pointermove']) on(window, type, (e) => { aim(e.clientX, e.clientY); point(e); }, { capture: true, passive: true });
   on(root, 'pointerleave', () => { aim(-1, -1); point(null); });
+  on(palm, 'change', size);
   for (const m of [calm, sharp]) on(m, 'change', () => { look(); aim(-1, -1, true); wake(); });
   // 굴림 막대 끌기
   let held = /** @type {any} */ (null);
   on(track, 'pointerdown', (e) => { const k = roll.offsetHeight / port.offsetHeight, q = thumb.getBoundingClientRect(); if (e.clientY < q.top || e.clientY > q.bottom) scrollBy(0, (e.clientY - q.top - q.height / 2) * k); held = { y: scrollY, at: e.clientY, k }; e.preventDefault(); });
   on(window, 'pointermove', (e) => { if (held) scrollTo(0, held.y + (e.clientY - held.at) * held.k); }, { passive: true });
   for (const type of ['pointerup', 'pointercancel']) on(window, type, () => { held = null; }, { capture: true });
+  // 손가락으로 굴리기. 브라우저에 맡기면 주소창과 아래 막대가 접히고 펴지므로, 끌기와 미끄러짐을 직접 셈해 scrollTo로 옮긴다 (이렇게 옮기면 막대는 움직이지 않는다)
+  // 굴린 자리는 그대로 페이지의 것이라 앱, 굴림 막대, 화면 읽기 프로그램은 다른 때와 같다. 판과 창은 저마다의 끌기와 굴리기를 쓴다
+  const free = (e) => steady && end > 0 && e.isPrimary && e.pointerType !== 'mouse' && canvas.contains(e.target) && !e.target.closest('.board, .c64track, dialog, .shade') && !tv.querySelector('dialog[open]');
+  on(window, 'pointerdown', (e) => {
+    const speed = coast ? speedNow(performance.now()) : 0; coast = null; caught = Math.abs(speed) > .05 ? e.pointerId : null; // 미끄러지는 것을 짚어 세운 손가락은 단추를 누르지 않는다
+    drag = free(e) ? { id: e.pointerId, x: e.clientX, y: e.clientY, from: 0, going: false, speed, seen: [] } : null;
+  }, { capture: true, passive: true });
+  on(window, 'pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.going) {
+      const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y); if (Math.max(dx, dy) < SLOP) return;
+      if (dx > dy) { drag = null; return; }
+      drag.going = true; drag.y = e.clientY; drag.from = scrollY; // 여기서부터 따라가 처음에 튀지 않는다
+    }
+    const y = drag.from + drag.y - e.clientY, to = clamp(y, 0, end); if (y !== to) { drag.from = to; drag.y = e.clientY; } // 끝을 지나친 만큼은 버려, 되돌리면 바로 따라온다
+    scrollTo(0, to); drag.seen.push([e.timeStamp, e.clientY]); while (e.timeStamp - drag.seen[0][0] > 100) drag.seen.shift();
+  }, { capture: true, passive: true });
+  on(window, 'pointerup', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { going, seen: path, speed } = drag, a = path[0], b = path[path.length - 1]; drag = null;
+    if (!going || path.length < 2 || e.timeStamp - b[0] > 60 || b[0] - a[0] < 8) return; // 멈추었다가 뗐으면 미끄러지지 않는다
+    let v = (a[1] - b[1]) / (b[0] - a[0]); if (v * speed > 0) v += speed; // 미끄러지는 중에 같은 쪽으로 또 튕기면 더 빨라진다
+    if (Math.abs(v) > .1) { coast = { v: clamp(v, -7, 7), from: scrollY, at: scrollY, t: performance.now() }; next(); }
+  }, { capture: true, passive: true });
+  on(window, 'pointercancel', () => { drag = null; }, { capture: true });
+  on(window, 'click', (e) => { if (caught !== null && e.pointerId === caught) { e.preventDefault(); e.stopImmediatePropagation(); } caught = null; }, { capture: true });
   // 캔버스 안의 요소로 초점이 가도 브라우저가 화면을 굴려 주지 않는다
   on(roll, 'focusin', (e) => {
     if (!e.target.matches(':focus-visible')) return;
@@ -437,7 +477,7 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
     for (const [el, mark] of homes) { move(/** @type {any} */ (mark.parentNode), el, mark); mark.remove(); }
     toast.classList.remove('up'); toast.setAttribute('popover', 'manual'); if (up) toast.showPopover();
     for (const svg of /** @type {NodeListOf<SVGElement>} */ (doc.querySelectorAll('.board'))) svg.style?.removeProperty('--u');
-    canvas.remove(); tall.remove(); low.remove(); root.classList.remove('c64', 'c64wide', 'c64mouse'); root.style.removeProperty('--cols'); root.style.removeProperty('--rows');
+    canvas.remove(); tall.remove(); low.remove(); root.classList.remove('c64', 'c64wide', 'c64mouse', 'c64steady'); root.style.removeProperty('--cols'); root.style.removeProperty('--rows');
     gl.getExtension('WEBGL_lose_context')?.loseContext(); scrollTo(0, y); doc.dispatchEvent(new Event('pz-look'));
   };
   return { off, set: () => {}, draws: () => draws, open: () => flip(true), close: () => flip(false) };

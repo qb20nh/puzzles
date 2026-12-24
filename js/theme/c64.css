@@ -18,6 +18,7 @@
 /* ---- 화면 ---- */
 :root.c64 .c64low { position: fixed; top: 0; left: 0; width: 0; height: 100svh; visibility: hidden; } /* 주소창이 있을 때의 높이를 재는 자 */
 :root.c64 .themepage { image-rendering: pixelated; position: fixed; inset: 0 0 auto; width: 100%; height: 100lvh; display: block; touch-action: pan-y pinch-zoom; }
+:root.c64.c64steady .themepage { touch-action: pinch-zoom; } /* 손가락으로 굴리는 것은 c64.js가 맡는다: 브라우저의 막대가 접히지 않는다 */
 :root.c64.playing body { display: block; }
 :root.c64 .c64tv { position: absolute; left: 0; top: 0; width: var(--cols); height: var(--rows); overflow: clip; contain: layout paint; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 20px; word-break: keep-all; overflow-wrap: anywhere; }
 :root.c64 .c64tv::after { content: ""; position: absolute; inset: 0; z-index: 40; border: var(--edge) solid var(--rim); pointer-events: none; }
@@ -89,7 +90,7 @@
 :root.c64 .stagenow { flex: 1; min-width: 88px; }
 :root.c64 .statusinfo { margin: 0; gap: 0; align-items: flex-end; line-height: 18px; }
 :root.c64 :is(#pinfo, .timebtn, .timebtn *) { line-height: 18px; }
-:root.c64 #pinfo { min-height: 18px; white-space: normal; text-align: right; overflow: visible; text-wrap: balance; }
+:root.c64 #pinfo { font-size: 16px; min-height: 18px; white-space: normal; text-align: right; overflow: visible; text-wrap: balance; }
 :root.c64 .timebtn { border-radius: 0; text-decoration: none; }
 :root.c64 .stage { display: flex; flex: 1; justify-content: center; gap: 0; }
 :root.c64 #board { width: 100%; height: auto; display: flex; justify-content: center; align-items: flex-start; }

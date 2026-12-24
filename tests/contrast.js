@@ -231,11 +231,11 @@ function pairs(C, at, chromeOnly = false) {
   const out = [];
   const add = (name, fg, bg, kind, px = 0, w = 400) => out.push({ name, fg: over(fg, bg), bg, kind, px, w });
   if (C.glass) glassPairs();
-  if (C.theme === 'aero') { // 풍경과 유리는 허락된 가장 나쁜 밝기에서, 단추는 번들거림이 가장 밝은 곳과 어두운 곳에서 잰다 (js/theme/aero.js)
+  if (C.theme === 'aero') { // 유리는 허락된 가장 나쁜 밝기에서, 단추는 번들거림이 가장 밝은 곳과 어두운 곳에서 잰다 (js/theme/aero.js)
     const js = read('js/theme/aero.js', null), num = (k) => Function('return ' + new RegExp('export const ' + k + ' = (.*);').exec(js)[1])(), night = ink[0] > 128, L = num('LIMITS')[night ? 'dark' : 'light'], [up, low] = num('GLOSS')[night ? 'dark' : 'light'], mix = (c, to, k) => c.map((x, i) => (i < 3 ? x + (to - x) * k : 1));
     for (const [n, c] of Object.entries({ 회색: [1, 1, 1], 하늘: [.6, 1, 1.3], 풀밭: [.9, 1.12, .3] })) { // 색이 달라도 밝기는 한계에 맞춘다
       const want = night ? L.hi : L.lo, l = .2126 * c[0] + .7152 * c[1] + .0722 * c[2], b = [...c.map((x) => Math.min(255, 255 * x * want / l)), 1];
-      add('맑음: 글 / ' + n + ' 풍경', ink, b, 'text', 17, 400); add('맑음: 강조 / ' + n + ' 풍경', v('--accent'), b, 'text', 17, 700);
+      add('맑음: 글 / ' + n + ' 비치는 유리', ink, b, 'text', 17, 400); add('맑음: 강조 / ' + n + ' 비치는 유리', v('--accent'), b, 'text', 17, 700);
     }
     for (const [n, f, t] of [['단추', '--ctl', ink], ['주된 단추', '--main', v('--on-ink')]]) for (const [m, b] of [['가장 밝은 곳', mix(v(f), 255, up)], ['가장 어두운 곳', mix(v(f), 0, low)]]) add(`맑음: ${n} 글자 / ${m}`, t, b, 'text', 16, 600);
     add('맑음: 푼 수 / 꼬리표', ink, v('--pill'), 'text', 14, 700); add('맑음: 카드 제목 / 카드', v('--accent'), W, 'text', 19, 600);
@@ -400,6 +400,7 @@ function pairs(C, at, chromeOnly = false) {
     const t = css('.tblock rect', 'fill', null, { '--c': c });
     add(`블록 기울이기 블록 ${i + 1} / 칸`, t, tcell, 'solid');
     add(`블록 기울이기 목표 테두리 ${i + 1} / 칸`, css('.ttarget', 'stroke', null, { '--c': c }), tcell, 'fine');
+    if (C.theme === 'aero' && has('.tnum', 'font-size')) { const js = read('js/theme/aero.js', null), num = (k) => Function('return ' + new RegExp('export const ' + k + ' = (.*);').exec(js)[1])(), k = num('GLOSS')[ink[0] > 128 ? 'dark' : 'light'][0] * 1.25 * num('QUIET'), shone = t.map((x, i) => (i < 3 ? x + (255 - x) * k : x)); add(`맑음: 번들거리는 블록 ${i + 1} 번호`, over(col(tnums[i]), shone), shone, 'text', C.unit('.tnum', 6) * 4.35, 800); }
     if (has('.tnum', 'font-size')) add(`블록 기울이기 블록 ${i + 1} 번호`, over(col(tnums[i]), t), t, 'text', C.unit('.tnum', 6) * 4.35, 800);
   }
   if (has('.ttnum', 'fill')) add('블록 기울이기 목표 칸 번호 / 칸', css('.ttnum', 'fill'), tcell, 'text', C.unit('.ttnum', 4) * 4.35, 800);

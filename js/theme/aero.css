@@ -8,7 +8,7 @@
 :root.aero {
   --paper: #e3f4fc; --ink: #051a28; --muted: #1f3a49; --line: #b1ccd9; --accent: #003d78; --good: #17650e; --bad: #a30d18; --sel: #d3edff; --card: #fff; --on-ink: #fff;
   --main: #05589c; --ctl: #dceffa; --ctl-off: #e4eef4; --rim: #5f90ab; --glass: #b9e3f8; --warm: #58c8ff; --drop: #0b3a54; --pill: #d8f2c4;
-  --sky: #4fb4ee; --haze: #d9f4ff; --hill: #8ccf63; --grass: #6fc52c; --tip: #f2ff9a;
+  --sky: #0d74d6; --haze: #b8ecff; --hill: #5cbf3a; --grass: #3fa51c; --tip: #d9f94e;
   --pal-l: .615; --pal-c: .15;
   --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 27%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
   --mix-piece: 21%; --bin-up: .155; --mix-pipe: 36%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in srgb, var(--ink) 86%, var(--card)); --mix-quiet: 29%;
@@ -19,7 +19,7 @@
   :root.aero {
     --paper: #061c29; --ink: #f2fbff; --muted: #d2e6f0; --line: #4f7284; --accent: #9be0ff; --good: #a5e87c; --bad: #ffc4c6; --sel: #0a3c58; --card: #0b212f; --on-ink: #00131d;
     --main: #a5e4ff; --ctl: #17394c; --ctl-off: #122a38; --rim: #02121b; --glass: #0f3a50; --warm: #38b6f0; --drop: #000; --pill: #23481a;
-    --sky: #03122e; --haze: #0a4668; --hill: #0a4a40; --grass: #125a22; --tip: #5cc45a;
+    --sky: #020b26; --haze: #0d5c86; --hill: #0b4d42; --grass: #0f5a2a; --tip: #4fce6a;
     --pal-l: .785; --pal-c: .135;
     --lit: oklch(.63 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
     --mix-piece: 38%; --bin-up: .08; --mix-pipe: 49%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));
@@ -29,7 +29,12 @@
 /* ---- 글자 ---- */
 .aero :is(.pagetitle, .donebig, .titlebar h1, .sheettitle, .goal, .cardtitle, .themeopt b, .themestate, .creditrow dt, .sheet h3) { font-weight: 600; letter-spacing: -.01em; }
 .aero :is(.brand, .back, .rulesbtn, .btn, .chip, .stagenow, .stageb, .stagetab, .retry, .key, .tkey, .foot button, .foot a) { font-weight: 600; }
-.aero .lead { color: var(--ink); }
+.aero :is(.lead, .pagetitle) { box-sizing: border-box; color: var(--ink); border-radius: 12px; padding: 12px 18px; }
+.aero .lead { margin: 10px 0 16px; }
+.aero .pagetitle { margin: 4px 0 12px; }
+.aero .creditlist { padding: 10px 18px 14px; border-radius: 12px; }
+.aero .creditrow { border-top-color: color-mix(in srgb, var(--ink) 22%, transparent); }
+.aero .msg:not(:empty) { padding: 8px 16px; border-radius: 10px; }
 .aero .creditrow dd, .aero .foot { color: var(--ink); }
 
 /* ---- 막대 ---- */
@@ -37,7 +42,8 @@
 .aero .mark { width: 28px; height: 28px; border-radius: 6px; }
 
 /* ---- 단추 ---- 바탕과 번들거림은 캔버스가 그린다 */
-.aero :is(.back, .rulesbtn, .stagestep, .stagenow, .btn, .key, .tkey, .retry, .foot button) { --fill: var(--ctl); border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--ink); text-decoration: none; transition: none; }
+.aero :is(.back, .rulesbtn, .stagestep, .stagenow, .btn, .key, .tkey, .retry, .foot button) { --fill: var(--ctl); border: 0; border-radius: 19px; background: none; box-shadow: none; color: var(--ink); text-decoration: none; transition: none; }
+.aero :is(.key, .tkey) { border-radius: 12px; }
 .aero :is(.btn, .back, .rulesbtn, .chip, .key, .tkey, .retry, .stagestep, .stagenow, .stageb, .stagetab, .card):is(:hover, :active, :focus-visible, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { filter: none; transform: none; }
 .aero :is(.key, .tkey, .retry):active { background: none; }
 .aero .btn.primary, .aero :is(.playhead, .themefoot) .btn.primary, .aero .tray .tkey[aria-pressed="true"] { --fill: var(--main); background: none; color: var(--on-ink); }
@@ -56,14 +62,15 @@
 
 /* ---- 목록 ---- 유리 판 위의 구슬 아이콘 */
 .aero .cards { gap: 14px; }
-.aero .card { --fill: var(--card); background: none; border: 0; border-radius: 9px; padding: 16px 18px 18px 88px; min-height: 108px; gap: 4px; transition: none; }
-.aero .cardicon { left: 18px; top: calc(50% - 30px); width: 54px; height: 54px; padding: 6px; --round: 12px; box-sizing: border-box; } /* 그림을 border-radius로 오려 내면 켤 때 0.5초 멈춘다: 둥근 판은 캔버스가 그린다 */
+.aero .card { --fill: var(--card); background: none; border: 0; border-radius: 13px; padding: 16px 18px 18px 98px; min-height: 112px; gap: 4px; transition: none; }
+.aero .cardicon { left: 18px; top: calc(50% - 35px); width: 64px; height: 64px; padding: 11px; --round: 17px; box-sizing: border-box; } /* 그림을 border-radius로 오려 내면 켤 때 0.5초 멈춘다: 둥근 판은 캔버스가 그린다 */
 .aero .cardtitle { font-size: 1.1875rem; color: var(--accent); }
 .aero .cardsub { color: var(--ink); line-height: 1.4; }
 .aero :is(.cardbadge, .cardresume) { border: 1px solid var(--rim); border-radius: 11px; line-height: 21px; }
 .aero .cardbadge { background: var(--pill); }
 .aero .cardresume { background: var(--main); }
-.aero .foot { border: 0; align-items: center; }
+.aero .foot { border: 0; align-items: center; box-sizing: border-box; border-radius: 12px; padding: 12px 18px; width: calc(100% - 40px); max-width: 860px; margin: 8px auto 20px; }
+.aero.crediting .foot { max-width: 1200px; }
 .aero .foot a { color: var(--ink); }
 .aero .foot button { min-height: 36px; padding: 0 14px; }
 
@@ -127,7 +134,8 @@
 .aero .ccell.lit { fill: var(--lit); }
 @media (prefers-reduced-motion: no-preference) { .aero :is(.kpiece, .tblock, .ptile) { transition: transform .26s cubic-bezier(.2, 1.1, .4, 1); } }
 
-@media not (((min-width: 960px) and (min-height: 600px)) or ((max-height: 560px) and (min-width: 600px))) { .aero .themefoot { padding-top: 10px; } }
+/* 옆 칸 배치에서만 옆 칸 전체에 유리판을 깐다 (aero.js의 plate). 세로로 쌓으면 막대가 바탕이다 */
+@media not (((min-width: 960px) and (min-height: 600px)) or ((max-height: 560px) and (min-width: 600px))) { .aero .themefoot { padding-top: 10px; } .aero .statusinfo { --off: 1; } }
 @media (min-width: 960px) and (min-height: 600px), (max-height: 560px) and (min-width: 600px) { .aero .themefoot .actions { gap: 8px; } .aero .themefoot .actions .btn { white-space: nowrap; } }
 @media (max-height: 560px) and (min-width: 600px) { .aero .themefoot .actions .btn { font-size: .8125rem; } }
 @media (prefers-contrast: more) { .aero :is(.playhead .back, #brules, .stagenav > *, .themefoot .btn, .toast, .sheet, .done, .card, .key) { outline: 2px solid var(--ink); outline-offset: -2px; } }

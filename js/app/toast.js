@@ -16,6 +16,7 @@ function lift(least = 24) {
   above = Math.max(least, innerHeight - bar.getBoundingClientRect().top + 8);
   box.style.setProperty('--toast-above', `${above}px`);
 }
+document.addEventListener('pz-view', () => { if (up()) lift(); }); // 퍼즐을 열기 바로 전에 띄운 알림은 단추 줄이 나타난 이때 자리를 잡는다
 document.addEventListener('pz-look', () => { if (up()) lift(above); }); // 테마가 켜지거나 꺼지면 단추 줄의 높이도 달라진다. 떠 있는 알림은 단추를 가리게 될 때만 올린다
 
 export function toast(text) {

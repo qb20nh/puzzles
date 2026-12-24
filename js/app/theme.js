@@ -11,7 +11,7 @@ const THEMES = {
   winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, kb: 10 },
   c64: { title: '레트로', note: '파란 화면과 브라운관의 줄무늬', kb: 31 },
   crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', kb: 60 },
-  aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, kb: 11 },
+  aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, kb: 16 },
 };
 const SHARED = 48; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
 /** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */

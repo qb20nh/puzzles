@@ -140,10 +140,10 @@ export const compile = async (gl, vertex, frags) => {
   }
   return prog;
 };
-/** 화면의 요소를 담아 그릴 캔버스 @returns {{ canvas: any, gl: any }} */
-export const paper = () => {
+/** 화면의 요소를 담아 그릴 캔버스. size: 처음 크기. 그래픽을 연 다음에 크기를 바꾸면 그래픽 쪽의 대답을 기다리므로 먼저 정한다 @param {number[]} [size] @returns {{ canvas: any, gl: any }} */
+export const paper = (size) => {
   const canvas = /** @type {any} */ (document.createElement('canvas'));
-  canvas.setAttribute('content', 'drawable'); canvas.className = 'themepage';
+  canvas.setAttribute('content', 'drawable'); canvas.className = 'themepage'; if (size) [canvas.width, canvas.height] = size;
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
   if (!gl) throw new Error('WebGL2 없음');
   return { canvas, gl };
@@ -159,10 +159,10 @@ export async function ready(skin, maps = Promise.resolve({})) {
     const r = await fetch(new URL('noise.bin', import.meta.url)); if (!r.ok) throw new Error('noise.bin');
     noise = new Uint8Array(await r.arrayBuffer());
   }
-  const { canvas, gl } = paper(), linking = compile(gl, VERT, fragsOf(skin)); linking.catch(() => {}); // 잘못되면 아래의 await가 알린다
-  // 그래픽 쪽의 대답을 기다려야 하는 것은 번역하는 동안 여기서 마친다: 켜는 동안에는 그래픽 쪽이 바빠 0.1초씩 멈춘다
-  const deepColor = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); // 색을 16비트로 섞을 수 있는지
-  const fit = devicePixelRatio || 1; canvas.width = Math.round(innerWidth * fit); canvas.height = Math.round(innerHeight * fit); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
+  // 그래픽 쪽의 대답을 기다려야 하는 것은 셰이더를 맡기기 전에 여기서 묻는다: 맡긴 뒤에 물으면 번역이 끝날 때까지 0.1초쯤 멈춘다
+  const fit = devicePixelRatio || 1, { canvas, gl } = paper([innerWidth, innerHeight].map((v) => Math.round(v * fit))); await breath(); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
+  const deepColor = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); await breath(); // 색을 16비트로 섞을 수 있는지
+  const linking = compile(gl, VERT, fragsOf(skin)); linking.catch(() => {}); // 잘못되면 아래의 await가 알린다
   await breath();
   const [glass, lid] = ['themeglass', 'themelid'].map((name) => { const c = document.createElement('canvas'); c.className = name; c.setAttribute('aria-hidden', 'true'); c.width = canvas.width; c.height = canvas.height; return c; });
   const show = /** @type {CanvasRenderingContext2D} */ (glass.getContext('2d', { alpha: false })), cover = /** @type {CanvasRenderingContext2D} */ (lid.getContext('2d')); show.drawImage(canvas, 0, 0);
@@ -298,6 +298,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
   // ---------- 크기와 굴리기 ----------
   // wide, high는 처음부터 진짜 값이다: 켜지는 동안(여러 장면)에도 마우스와 굴리기가 이것으로 나눈다. 0이면 빛의 방향이 NaN이 되어 아이콘이 검게 남는다. W가 0이면 아직 그릴 자리를 만들기 전이다
   let W = 0, H = 0, dpr = 1, wide = wide0, high = high0, scrolled = -1, stale = true, filled = false, top = 0, bottom = 0;
+  const insets = [world, head, foot, cbar]; // 막대가 가린 높이를 쓰는 요소들 (theme.css의 --theme-top, --theme-bottom)
   const fitTall = () => { tall.style.height = world.offsetHeight + 'px'; };
   const place = () => { // 누르는 자리와 잰 자리(getBoundingClientRect)가 그림과 늘 같게
     const y = Math.round(scrollY * dpr) / dpr;
@@ -418,7 +419,8 @@ export async function start(skin, { made, options, lost, keep, from }) {
     const v = viewOf(), side = getComputedStyle(foot).getPropertyValue('--side-by-side') === '1', upper = v === 'play' && !side ? head : v === 'credits' && !side && !skin.loose ? cbar : bars[0];
     top = getComputedStyle(upper).getPropertyValue('--off') === '1' ? 0 : upper.offsetTop + upper.offsetHeight; // 감춘 막대 쪽은 흐릴 까닭이 없다
     bottom = v === 'play' && !side && foot.offsetHeight ? high - foot.offsetTop : 0;
-    for (const [k, n] of [['--theme-top', top], ['--theme-bottom', bottom]]) { const s = Math.ceil(/** @type {number} */ (n)) + 'px'; if (root.style.getPropertyValue(String(k)) !== s) { root.style.setProperty(String(k), s); fitTall(); } }
+    let fits = true; for (const [k, n] of /** @type {[string, number][]} */ ([['--theme-top', top], ['--theme-bottom', bottom]])) { const s = Math.ceil(n) + 'px'; if (world.style.getPropertyValue(k) !== s) { fits = false; for (const el of insets) el.style.setProperty(k, s); } }
+    if (!fits) fitTall();
     measureKeys();
   };
 
@@ -575,6 +577,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
 
   // ---------- 그리기 ----------
   const lumas = watchLuma(), others = [...bars, ...panes.filter((p) => p.deep).map((p) => p.els[0])];
+  if (skin.hand) await breath();
   hand = skin.hand?.({ gl, made, world, others, wake: () => wake(0) }) || null;
   let drawn = () => {}; const first = new Promise((r) => { drawn = () => r(0); });
   /** 창의 바탕을 막대 글자 위로 옮겨 그린다. 캔버스는 막대의 글자보다 아래에 있으므로, 여기에 옮기지 않으면 글자가 창 위로 비친다 */
@@ -831,7 +834,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
     for (const [el, mark] of homes) { move(mark.parentNode, el, mark); mark.remove(); }
     for (const el of [...warmers, canvas, glass, lid, foot, cbar, tall, probe, thumb]) el.remove();
     $('pinfo').style.overflow = '';
-    root.classList.remove('themed', 'themegrow', skin.name, 'themeopen'); root.style.removeProperty('--theme-top'); root.style.removeProperty('--theme-bottom'); for (const k of ownVars) root.style.removeProperty(k);
+    root.classList.remove('themed', 'themegrow', skin.name, 'themeopen'); for (const el of insets) for (const k of ['--theme-top', '--theme-bottom']) el.style.removeProperty(k); for (const k of ownVars) root.style.removeProperty(k);
     for (const el of main.querySelectorAll('.hued')) clearCard(el);
     hand?.off(); skin.off?.(); gl.getExtension('WEBGL_lose_context')?.loseContext();
     scrollTo(0, y); doc.dispatchEvent(new Event('pz-look'));

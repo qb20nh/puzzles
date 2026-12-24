@@ -1,5 +1,5 @@
 // 테마의 글꼴(js/theme/*.woff2)을 만든다: bun tests/font.js <원본 글꼴 폴더> <subset-font를 깔아 둔 폴더>
-// 사이트가 쓰는 글자만 잘라 담고, 담은 글자를 글꼴마다 따로 tests/font.json에 적는다(하나만 다시 만들어도 나머지에 빠진 글자를 놓치지 않게). 글이 바뀌어 없는 글자가 생기면 tests/check.js가 알린다.
+// 사이트가 쓰는 글자만 잘라 담는다. 글이 바뀌거나 원본 글꼴에 없어 빠진 글자는 tests/check.js가 완성된 파일을 읽어(inside) 알린다. 원본에 없는 기호는 여기서 그려 넣는다(PIXELS, 크레용은 crayon-draw.js의 MARKS).
 // 원본 (모두 SIL OFL 1.1). 원본 폴더에 이 이름으로 둔다. 고친 글꼴에 원래 이름(예약된 이름이나 상표)을 쓰지 않게 바꾼다
 // 끝에 파일 이름(crayon.woff2)을 더하면 그것만 만든다
 //   PretendardVariable.woff2  유리: Pretendard v1.3.9 → Simsim Sans      https://github.com/orioncactus/pretendard
@@ -21,11 +21,60 @@ exports.letters = () => {
   return [...all].sort();
 };
 
-/** 이 파일에 담은 글자를 적어 둔다 */
-exports.note = (file, text) => {
-  const at = path.join(__dirname, 'font.json'), all = JSON.parse(fs.readFileSync(at, 'utf8'));
-  all[file] = text.join(''); fs.writeFileSync(at, JSON.stringify(all, null, 1) + '\n');
+/** 글자표(cmap)를 읽는다: 글자 → 글리프 번호. 번호가 0이면 없는 글자다 @param {Buffer} b @returns {Map<number, number>} */
+const mapOf = (b) => {
+  const map = new Map(), at = (i) => b.readUInt16BE(i);
+  for (let k = 0; k < at(2); k++) {
+    const s = b.readUInt32BE(8 + 8 * k);
+    if (at(s) === 4) { const n = at(s + 6) / 2; for (let i = 0; i < n; i++) { const from = at(s + 16 + 2 * n + 2 * i), d = at(s + 16 + 4 * n + 2 * i), o = s + 16 + 6 * n + 2 * i, r = at(o); for (let c = from; c <= at(s + 14 + 2 * i) && c < 65535; c++) { const g = r ? at(o + r + 2 * (c - from)) : c; if (!r || g) if ((g + d) & 65535) map.set(c, (g + d) & 65535); } } }
+    else if (at(s) === 12) for (let i = 0; i < b.readUInt32BE(s + 12); i++) { const o = s + 16 + 12 * i; for (let c = b.readUInt32BE(o), g = b.readUInt32BE(o + 8); c <= b.readUInt32BE(o + 4); c++, g++) if (g) map.set(c, g); }
+  }
+  return map;
 };
+/** 완성된 파일에 정말 들어 있는 글자. 만들 때 달라고 한 글자가 아니라 파일을 읽는다: 원본 글꼴에 없는 글자는 조용히 빠진다 @returns {Set<string>} */
+exports.inside = (file) => {
+  const b = fs.readFileSync(path.join(root, 'js/theme', file));
+  if (file.endsWith('.bin')) { const all = new Set(); let p = 2; for (let n = b.readUInt16LE(0); n--;) { all.add(String.fromCharCode(b.readUInt16LE(p))); let k = b[p + 2]; p += 3; while (k--) p += 1 + 2 * b[p]; } return all; }
+  let p = 48, off = 0, from = -1, size = 0; const long = () => { let v = 0, c; do { c = b[p++]; v = v * 128 + (c & 127); } while (c & 128); return v; }; // woff2의 표 목록 (https://www.w3.org/TR/WOFF2/)
+  for (let i = b.readUInt16BE(12); i--;) { const f = b[p++], tag = f & 63, kind = f >> 6; if (tag === 63) p += 4; let n = long(); if (tag === 10 || tag === 11 ? kind !== 3 : kind) n = long(); if (tag === 0) { from = off; size = n; } off += n; } // 10: glyf, 11: loca
+  const all = require('zlib').brotliDecompressSync(b.subarray(p, p + b.readUInt32BE(20)));
+  return new Set([...mapOf(all.subarray(from, from + size)).keys()].map((c) => String.fromCodePoint(c)));
+};
+
+/** 글꼴을 표로 나누고, 고친 표를 다시 묶는다 */
+const split = (font) => { const table = /** @type {Record<string, Buffer>} */ ({}); for (let i = 0, n = font.readUInt16BE(4); i < n; i++) { const at = 12 + 16 * i, o = font.readUInt32BE(at + 8); table[font.toString('latin1', at, at + 4)] = Buffer.from(font.subarray(o, o + font.readUInt32BE(at + 12))); } return table; };
+const join = (table, kind) => {
+  const tags = Object.keys(table).sort(), dir = Buffer.alloc(12 + 16 * tags.length), e = Math.floor(Math.log2(tags.length)); dir.writeUInt32BE(kind, 0); [tags.length, 16 * 2 ** e, e, 16 * tags.length - 16 * 2 ** e].forEach((v, i) => dir.writeUInt16BE(v, 4 + 2 * i));
+  const sum = (b) => { let v = 0; for (let i = 0; i < b.length; i += 4) v = (v + b.readUInt32BE(i)) >>> 0; return v; }, bodies = []; let off = dir.length, head = 0; table.head.writeUInt32BE(0, 8);
+  tags.forEach((t, i) => { const b = Buffer.concat([table[t], Buffer.alloc(-table[t].length & 3)]), o = 12 + 16 * i; if (t === 'head') head = off; dir.write(t, o, 'latin1'); dir.writeUInt32BE(sum(b), o + 4); dir.writeUInt32BE(off, o + 8); dir.writeUInt32BE(table[t].length, o + 12); off += b.length; bodies.push(b); });
+  const all = Buffer.concat([dir, ...bodies]); all.writeUInt32BE((0xb1b0afba - sum(all)) >>> 0, head + 8); return all;
+};
+const words = (...v) => { const b = Buffer.alloc(v.length * 2); v.forEach((x, i) => b.writeUInt16BE(x & 65535, i * 2)); return b; };
+/** 원본에 없는 글자를 더한다. marks: 글자 → { wide: 폭, boxes: 네모들 [왼쪽, 아래, 오른쪽, 위] } 또는 모양을 빌릴 글자 @param {Buffer} font @param {Record<string, string | { wide: number, boxes: number[][] }>} marks */
+const grow = (font, marks) => {
+  const table = split(font), map = mapOf(table.cmap), glyphs = [table.glyf], wide = []; let count = table.maxp.readUInt16BE(4), end = table.glyf.length; const long = table.head.readInt16BE(50), wides = table.hhea.readUInt16BE(34);
+  const loca = Array.from({ length: count + 1 }, (_, i) => (long ? table.loca.readUInt32BE(4 * i) : 2 * table.loca.readUInt16BE(2 * i)));
+  for (let g = 0; g < count; g++) wide.push(table.hmtx.readUInt16BE(4 * Math.min(g, wides - 1)), g < wides ? table.hmtx.readUInt16BE(4 * g + 2) : table.hmtx.readUInt16BE(4 * wides + 2 * (g - wides)));
+  for (const [c, m] of Object.entries(marks)) {
+    const code = c.charCodeAt(0); if (map.has(code)) continue; if (typeof m === 'string') { map.set(code, /** @type {number} */ (map.get(m.charCodeAt(0)))); continue; }
+    const pts = m.boxes.flatMap(([a, b, x, y]) => [[a, b], [a, y], [x, y], [x, b]]), step = (k) => words(...pts.map((p, i) => p[k] - (i ? pts[i - 1][k] : 0))), side = (k, f) => f(...m.boxes.map((b) => b[k])), left = m.boxes.length ? side(0, Math.min) : 0;
+    let g = m.boxes.length ? Buffer.concat([words(m.boxes.length, left, side(1, Math.min), side(2, Math.max), side(3, Math.max), ...m.boxes.map((_, i) => i * 4 + 3), 0), Buffer.alloc(pts.length, 1), step(0), step(1)]) : Buffer.alloc(0); g = Buffer.concat([g, Buffer.alloc(-g.length & 3)]);
+    if (end & 3) { const pad = Buffer.alloc(-end & 3); glyphs.push(pad); end += pad.length; loca[count] = end; } glyphs.push(g); end += g.length; loca.push(end); wide.push(m.wide, left); map.set(code, count++);
+  }
+  table.glyf = Buffer.concat(glyphs); table.loca = Buffer.alloc(loca.length * 4); loca.forEach((v, i) => table.loca.writeUInt32BE(v, 4 * i)); table.head.writeInt16BE(1, 50); table.hmtx = words(...wide); table.hhea.writeUInt16BE(count, 34); table.maxp.writeUInt16BE(count, 4);
+  table.maxp.writeUInt16BE(Math.max(table.maxp.readUInt16BE(6), 4 * 16), 6); table.maxp.writeUInt16BE(Math.max(table.maxp.readUInt16BE(8), 16), 8); table.post = Buffer.concat([Buffer.from([0, 3, 0, 0]), table.post.subarray(4, 32)]); // 글리프의 이름은 쓰지 않는다
+  const runs = []; for (const [c, g] of [...map].filter(([c]) => c < 65535).sort((a, b) => a[0] - b[0])) { const l = runs[runs.length - 1]; if (l && l[1] === c - 1 && l[2] === ((g - c) & 65535)) l[1] = c; else runs.push([c, c, (g - c) & 65535]); } runs.push([65535, 65535, 1]);
+  const n = runs.length, e = Math.floor(Math.log2(n)), sub = words(4, 16 + 8 * n, 0, 2 * n, 2 * 2 ** e, e, 2 * n - 2 * 2 ** e, ...runs.map((r) => r[1]), 0, ...runs.map((r) => r[0]), ...runs.map((r) => r[2]), ...runs.map(() => 0)); table.cmap = Buffer.concat([words(0, 1, 3, 1, 0, 12), sub]);
+  return join(table, font.readUInt32BE(0));
+};
+/** Neo둥근모에 없는 기호. 한 점이 64이고 글자 '0'처럼 밑줄 위 열 점 안에 그린다. 굵기는 두 점 */
+const PIXELS = /** @type {[string, number, string[]][]} */ ([ // 글자, 폭(점), 위에서부터의 줄
+  ['‹', 8, ['', '.....##', '....##', '...##', '..##', '...##', '....##', '.....##', '']], ['›', 8, ['', '.##', '..##', '...##', '....##', '...##', '..##', '.##', '']],
+  ['→', 12, ['......#', '......##', '......###', '......####', '.##########', '.##########', '......####', '......###', '......##', '......#']], ['←', 12, ['.....#', '....##', '...###', '..####', '.##########', '.##########', '..####', '...###', '....##', '.....#']],
+  ['↑', 12, ['.....##', '....####', '...######', '..########', '.##########', '.....##', '.....##', '.....##', '.....##', '.....##']], ['↓', 12, ['.....##', '.....##', '.....##', '.....##', '.....##', '.##########', '..########', '...######', '....####', '.....##']],
+  ['✓', 12, ['', '.........##', '........##', '.......##', '.##...##', '..##.##', '...###', '....#', '', '']], ['✕', 10, ['', '.##....##', '..##..##', '...####', '....##', '...####', '..##..##', '.##....##', '', '']],
+]);
+const pixels = () => Object.fromEntries([['−', { wide: 512, boxes: [[64, 256, 448, 320]] }], ...PIXELS.map(([c, wide, rows]) => [c, { wide: wide * 64, boxes: rows.flatMap((row, r) => [...row.matchAll(/#+/g)].map((m) => [m.index * 64, (9 - r) * 64, (m.index + m[0].length) * 64, (10 - r) * 64])) }])]);
 
 /** 글꼴 안의 이름을 바꾼다. 저작권(0)과 사용권(13) 글은 그대로 둔다 */
 const rename = (font, from, to) => {
@@ -42,15 +91,11 @@ const rename = (font, from, to) => {
 
 /** 크레용: 글자는 획(tests/strokes.js)으로 긋고 글꼴은 줄을 나누고 자리를 잴 때만 쓴다. 그래서 글자의 폭만 남기고 모양은 비운다 */
 const hollow = (font) => {
-  const table = /** @type {Record<string, Buffer>} */ ({}); for (let i = 0, n = font.readUInt16BE(4); i < n; i++) { const at = 12 + 16 * i, o = font.readUInt32BE(at + 8); table[font.toString('latin1', at, at + 4)] = Buffer.from(font.subarray(o, o + font.readUInt32BE(at + 12))); }
-  const count = table.maxp.readUInt16BE(4), wides = table.hhea.readUInt16BE(34); // 빈 표는 브라우저가 받지 않으므로 첫 글자(없는 글자)에만 점 셋을 둔다
+  const table = split(font), count = table.maxp.readUInt16BE(4), wides = table.hhea.readUInt16BE(34); // 빈 표는 브라우저가 받지 않으므로 첫 글자(없는 글자)에만 점 셋을 둔다
   const one = Buffer.from([0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0]); table.glyf = one; table.loca = Buffer.alloc(4 * (count + 1)); for (let i = 1; i <= count; i++) table.loca.writeUInt32BE(one.length, 4 * i); table.head.writeInt16BE(1, 50);
   for (let g = 0; g < count; g++) table.hmtx.writeInt16BE(0, g < wides ? 4 * g + 2 : 4 * wides + 2 * (g - wides));
   for (const k of Object.keys(table)) if (!['OS/2', 'cmap', 'glyf', 'head', 'hhea', 'hmtx', 'loca', 'maxp', 'name', 'post'].includes(k)) delete table[k];
-  const tags = Object.keys(table).sort(), dir = Buffer.alloc(12 + 16 * tags.length), e = Math.floor(Math.log2(tags.length)); font.copy(dir, 0, 0, 4); [tags.length, 16 * 2 ** e, e, 16 * tags.length - 16 * 2 ** e].forEach((v, i) => dir.writeUInt16BE(v, 4 + 2 * i));
-  const sum = (b) => { let v = 0; for (let i = 0; i < b.length; i += 4) v = (v + b.readUInt32BE(i)) >>> 0; return v; }, bodies = []; let off = dir.length, head = 0; table.head.writeUInt32BE(0, 8);
-  tags.forEach((t, i) => { const b = Buffer.concat([table[t], Buffer.alloc(-table[t].length & 3)]), o = 12 + 16 * i; if (t === 'head') head = off; dir.write(t, o, 'latin1'); dir.writeUInt32BE(sum(b), o + 4); dir.writeUInt32BE(off, o + 8); dir.writeUInt32BE(table[t].length, o + 12); off += b.length; bodies.push(b); });
-  const all = Buffer.concat([dir, ...bodies]); all.writeUInt32BE((0xb1b0afba - sum(all)) >>> 0, head + 8); return all;
+  return join(table, font.readUInt32BE(0));
 };
 
 /** 코모도어 64의 작은 숫자(js/theme/c64-small.woff2): 폭 4점, 높이 7점. 좁은 칸의 단서에 쓴다. 우리가 그린 것이라 원본이 없다. 글자 크기 16px에서 점 하나가 1px이다 */
@@ -90,15 +135,18 @@ if (require.main === module) (async () => {
   for (const [from, to, text, variationAxes, names] of /** @type {[string, string, string[], any, string[][]][]} */ ([
     ['PretendardVariable.woff2', 'glass.woff2', letters, { wght }, [['Pretendard', 'SimsimSans']]],
     ['GoogleSansFlex.ttf', 'material-latin.woff2', latin, { wght, ROND: { min: 0, max: 100 }, opsz: 18, slnt: 0, wdth: 100 }, [['Google Sans Flex', 'Simsim Sans Flex'], ['GoogleSansFlex', 'SimsimSansFlex']]],
-    ['NotoSansKR.ttf', 'material.woff2', rest, { wght }, []],
+    ['NotoSansKR.ttf', 'material.woff2', [...rest, '×'], { wght }, []],
     ['Gaegu-Bold.ttf', 'crayon.woff2', letters, undefined, [['Gaegu', 'Simsi']]],
     ['neodgm.ttf', 'c64.woff2', letters, undefined, [['NeoDunggeunmo', 'SimsimPixel64'], ['Neo둥근모', 'Simsim']]],
   ])) {
     if (only && to !== only) continue;
     const cut = Buffer.from(await need('subset-font')(fs.readFileSync(path.join(src, from)), text.join(''), { targetFormat: 'truetype', variationAxes }));
     for (const [x, y] of names) rename(cut, x, y);
-    const out = await need('fontverter').convert(to === 'crayon.woff2' ? hollow(cut) : cut, 'woff2');
-    fs.writeFileSync(path.join(root, 'js/theme', to), out); exports.note(to, text);
+    const em = split(cut).head.readUInt16BE(18);
+    const wide = Object.fromEntries(Object.entries(require('../js/theme/crayon-draw.js').MARKS).map(([c, all]) => [c, { wide: Math.round((Math.max(...all.flat().map((p) => p[0])) + .12) * em), boxes: [] }])); // 획으로 긋는 기호의 폭: 오른쪽 끝에서 글자 사이만큼 더
+    const full = to === 'crayon.woff2' ? hollow(grow(cut, wide)) : to === 'c64.woff2' ? grow(cut, pixels()) : to === 'glass.woff2' || to === 'material.woff2' ? grow(cut, { '✕': '×' }) : cut; // 닫기 표는 곱하기 표의 모양을 빌린다
+    const out = await need('fontverter').convert(full, 'woff2');
+    fs.writeFileSync(path.join(root, 'js/theme', to), out);
     console.log(`${to}: 글자 ${text.length}개, ${out.length}바이트`);
   }
   if (!only) fs.writeFileSync(path.join(root, 'js/theme/c64-small.woff2'), await need('fontverter').convert(small(), 'woff2'));

@@ -41,13 +41,15 @@ const thin = (loops, em) => {
     const cross = []; for (const q of loops) for (let i = 0; i < q.length; i++) { const [x0, y0] = q[i], [x1, y1] = q[(i + 1) % q.length], a = base - y0 * k, b = base - y1 * k, c = y + .5; if ((a <= c) !== (b <= c)) cross.push([(x0 + (x1 - x0) * (c - a) / (b - a)) * k + 16, a < b ? 1 : -1]); }
     cross.sort((a, b) => a[0] - b[0]); let w = 0; cross.forEach(([x, d], i) => { w += d; if (w && cross[i + 1]) for (let j = Math.max(0, Math.round(x)); j < Math.min(N, Math.round(cross[i + 1][0])); j++) on[y * N + j] = 1; });
   }
-  const ring = [-N, 1 - N, 1, N + 1, N, N - 1, -1, -N - 1];
+  const ring = [-N, 1 - N, 1, N + 1, N, N - 1, -1, -N - 1], lumps = [], met = new Uint8Array(N * N);
+  on.forEach((v, i) => { if (!v || met[i]) return; const lump = [i]; met[i] = 1; for (const j of lump) for (const d of ring) if (on[j + d] && !met[j + d]) { met[j + d] = 1; lump.push(j + d); } lumps.push(lump); });
   for (let again = true; again;) { again = false;
     for (const step of [0, 1]) { const drop = [];
       for (let i = N + 1; i < N * N - N - 1; i++) if (on[i]) { const p = ring.map((d) => on[i + d]), sum = p.reduce((a, b) => a + b, 0); if (sum < 2 || sum > 6) continue; let turns = 0; for (let j = 0; j < 8; j++) if (!p[j] && p[(j + 1) % 8]) turns++; if (turns !== 1) continue;
         if (step ? !(p[0] && p[2] && p[6]) && !(p[0] && p[4] && p[6]) : !(p[0] && p[2] && p[4]) && !(p[2] && p[4] && p[6])) drop.push(i); }
       for (const i of drop) on[i] = 0; if (drop.length) again = true; }
   }
+  for (const l of lumps) if (!l.some((i) => on[i])) { const mid = (/** @type {(i: number) => number} */ f) => Math.round(l.reduce((s, i) => s + f(i), 0) / l.length); on[mid((i) => i / N | 0) * N + mid((i) => i % N)] = 1; } // 네 점이 네모로 남으면 한꺼번에 지워져 덩어리가 통째로 없어진다 (물음표의 점)
   return { on, N, ring };
 };
 /** 남은 점을 이어 획으로. 갈림길에서는 가장 곧은 쪽으로 간다 */
@@ -72,13 +74,13 @@ const less = (p, far) => { if (p.length < 3) return p; const [a, b] = [p[0], p[p
 const strokesOf = (font, c) => {
   const loops = font.lines(font.glyphOf(c.charCodeAt(0))); if (!loops.length) return [];
   let all = trace(thin(loops, font.em)); const long = (s) => s.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1]) : 0), 0);
-  const whole = all.reduce((s, q) => s + long(q), 0); if (all.length > 1) all = all.filter((s) => { if (long(s) >= E * .07) return true; const [x, y] = s[0]; return all.every((o) => o === s || long(o) < E * .07 || o.every((p) => Math.hypot(p[0] - x, p[1] - y) > E * .06)); }); // 굵은 끝에서 생긴 잔가지는 버리고 점(·)은 남긴다
+  const whole = all.reduce((s, q) => s + long(q), 0); if (all.length > 1) all = all.filter((s) => { if (long(s) >= E * .07) return true; const [x, y] = s[0]; return all.every((o) => o === s || long(o) < E * .07 || o.every((p) => Math.hypot(p[0] - x, p[1] - y) > 3)); }); // 굵은 끝에서 생긴 잔가지는 버리고, 다른 획과 떨어져 있는 점(? ! ·)은 남긴다
   // 깎인 끝은 원래보다 짧다: 굵기의 반쯤 늘인다
   void whole; return all.map((s) => less(s.length < 2 ? [s[0], [s[0][0] + 2, s[0][1] + 1]] : s, 1.1).map(([x, y]) => [(x - 16) / E * S, y / E * S]));
 };
 module.exports = { open, strokesOf, S };
 if (require.main === module) {
   const font = open(fs.readFileSync(path.join(process.argv[2], 'Gaegu-Bold.ttf'))), out = [], letters = require('./font.js').letters().filter((c) => c !== ' ' && c.length === 1), byte = (v) => Math.max(0, Math.min(255, Math.round(v)));
-  let count = 0; const done = [' ']; for (const c of letters) { const s = strokesOf(font, c); if (!s.length) continue; count++; done.push(c); out.push(c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8, s.length); for (const q of s) { out.push(q.length); for (const [x, y] of q) out.push(byte(x + 20), byte(y)); } }
-  const file = Buffer.from([count & 255, count >> 8, ...out]); fs.writeFileSync(path.join(__dirname, '../js/theme/crayon.bin'), file); require('./font.js').note('crayon.bin', done); console.log(`crayon.bin: 글자 ${count}개, ${file.length}바이트, 압축 ${require('zlib').brotliCompressSync(file).length}`);
+  let count = 0; for (const c of letters) { const s = strokesOf(font, c); if (!s.length) continue; count++; out.push(c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8, s.length); for (const q of s) { out.push(q.length); for (const [x, y] of q) out.push(byte(x + 20), byte(y)); } }
+  const file = Buffer.from([count & 255, count >> 8, ...out]); fs.writeFileSync(path.join(__dirname, '../js/theme/crayon.bin'), file); console.log(`crayon.bin: 글자 ${count}개, ${file.length}바이트, 압축 ${require('zlib').brotliCompressSync(file).length}`);
 }

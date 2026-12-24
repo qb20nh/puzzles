@@ -9,8 +9,8 @@ const THEMES = {
   glass: { title: '투명', note: '뒤가 비치고 휘어 보이는 단추', kb: 91 },
   material: { title: '추상', note: '둥글고 말랑한 도형과 부드러운 색', kb: 95 },
   winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, kb: 10 },
-  c64: { title: '레트로', note: '파란 화면과 브라운관의 줄무늬', kb: 29 },
-  crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', kb: 55 },
+  c64: { title: '레트로', note: '파란 화면과 브라운관의 줄무늬', kb: 31 },
+  crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', kb: 60 },
   aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, kb: 11 },
 };
 const SHARED = 48; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다

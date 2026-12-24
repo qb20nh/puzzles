@@ -30,9 +30,9 @@ for (const p of PZ.puzzles) if (cells[p.id]) ['easy', 'normal', 'hard'].forEach(
 if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join('|')) { console.log('js/boot.js의 숫자 입력 퍼즐 목록이 js/catalog.js의 entry와 다릅니다'); fail++; }
 // 테마: 글꼴에 사이트가 쓰는 글자가 다 있는지, 고르는 창에 적은 크기가 맞는지
 {
-  const fs = require('fs'), path = require('path'), at = (f) => path.join(__dirname, '..', f), have = JSON.parse(fs.readFileSync(at('tests/font.json'), 'utf8')), letters = require('./font.js').letters();
+  const fs = require('fs'), path = require('path'), at = (f) => path.join(__dirname, '..', f), { letters: used, inside } = require('./font.js'), letters = used(), MARKS = Object.keys(require('../js/theme/crayon-draw.js').MARKS);
   for (const files of [['glass.woff2'], ['material.woff2', 'material-latin.woff2'], ['c64.woff2'], ['crayon.woff2'], ['crayon.bin']]) { // 글꼴마다 따로 본다
-    const all = new Set(files.map((f) => (have[f] || '') + (f === 'crayon.bin' ? Object.keys(require('../js/theme/crayon-draw.js').MARKS).join('') : '')).join('')), lost = letters.filter((c) => !all.has(c));
+    const all = new Set(files.flatMap((f) => [...inside(f), ...(f === 'crayon.bin' ? [' ', ...MARKS] : [])])), lost = letters.filter((c) => !all.has(c));
     if (lost.length) { console.log(`${files[0]}에 없는 글자: ${lost.join('')} (bun tests/${files[0] === 'crayon.bin' ? 'strokes' : 'font'}.js로 다시 만드십시오)`); fail++; }
   }
   const zip = (f) => require('zlib').brotliCompressSync(fs.readFileSync(at(f)), { params: { [require('zlib').constants.BROTLI_PARAM_QUALITY]: 4 } }).length;

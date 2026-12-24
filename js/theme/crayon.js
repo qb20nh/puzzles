@@ -1,7 +1,7 @@
 // 크레용 테마: 도화지에 크레용으로 그린 모양. 사용자가 받겠다고 할 때만 받는다 (js/app/theme.js). 화면을 옮기고 움직이는 일은 공통 엔진(theme.js)이 맡는다.
 // 브라우저가 그린 화면을 거르는 것이 아니다. 상자, 도형, 글자를 하나하나 크레용 획으로 바꾸어 도화지에 긋는다 (crayon-draw.js). 도화지는 일꾼이 만든다 (crayon-paper.js).
 // 여기에는 띄울 것, 도화지의 바탕, 창의 종이와 그림자, 빈 곳에 그린 그림을 둔다. 화면을 바꿀 때는 지우개로 지우고 다시 그린다 (turn)
-import { SHAPE, smooth, ready as prepare, start as run } from './theme.js';
+import { SHAPE, breath, smooth, ready as prepare, start as run } from './theme.js';
 import { artist, strokes } from './crayon-draw.js';
 
 const panes = [
@@ -34,8 +34,9 @@ vec4 turn(vec4 b, vec4 a, vec2 p, float t) {
 
 // 도화지: 솟은 결이 조금 밝고 파인 결이 조금 어둡다. 내용과 함께 굴러간다
 const field = `uniform sampler2D land, worn; uniform float roll;
-vec3 sheetOf(vec2 q) { vec2 g = (texture(land, q / 512.).rg - .5) * 8., e = (texture(land, (q + vec2(1.1, 1.1)) / 512.).rg - .5) * 8.; vec2 m = q / 2048.; vec3 w = texture(worn, m).rgb; float slope = w.r - texture(worn, m + 1.6 / 2048.).r; // 접힌 자국은 빛을 받는 비탈이 밝고, 해진 곳은 보풀이 희끗하다
-  float base = dot(paper, vec3(.3, .59, .11)), day = step(.5, base); vec3 c = paper * (1. + clamp((g.x - e.x) * .012 + g.y * .007, -.065, .065) * mix(2., 1., day) + clamp(slope * mix(.5, .16, day), -.07, .07)); c = mix(c, c * mix(vec3(1.22, 1.17, 1.1), vec3(.965, .94, .875), day), w.g); return c + w.b * mix(.05, .012, day) * (g.x * .5 + .5); }
+vec3 sheetOf(vec2 q) { vec2 g = (texture(land, q / 512.).rg - .5) * 8., e = (texture(land, (q + vec2(1.1, 1.1)) / 512.).rg - .5) * 8.; vec2 m = q / 2048.; vec4 w = texture(worn, m); // 비탈은 빛과 그늘로, 얼룩은 누렇게, 터진 섬유는 거친 그림자와 보풀로, 손때는 잿빛으로
+  float base = dot(paper, vec3(.3, .59, .11)), day = step(.5, base), up = g.x * .5 + .5; vec3 c = paper * (1. + clamp((g.x - e.x) * .012 + g.y * .007, -.065, .065) * mix(2., 1., day) + (w.r - .5) * 2. * mix(.3, .085, day)); c *= mix(vec3(1), mix(vec3(1.5, 1.42, 1.3), vec3(.85, .75, .57), day), w.g);
+  c *= mix(vec3(1), mix(vec3(1.42), vec3(.77, .76, .75), day), w.a * clamp(.75 + g.x * .3, .2, 1.3)); return c + w.b * mix(.075 * clamp(up, 0., 1.4), -.055 * clamp(.9 - g.x * .8, -.35, 1.6), day); }
 vec3 field(vec2 p) { return sheetOf((p + vec2(0, roll)) / px); }`;
 const frag = (SCENE) => ({
   page: SCENE + 'void main() { o = vec4(scene(at), 1); }',
@@ -159,5 +160,5 @@ const gather = async () => {
     art = shapes(text.replace(/<style>[^<]*<\/style>/, '')); art.setAttribute('class', 'crayonart'); art.setAttribute('aria-hidden', 'true');
   }
 };
-export const ready = async (worker) => { const [made] = await Promise.all([prepare(skin, paperOf(worker)), gather()]); return made; };
+export const ready = async (worker) => { const sheets = paperOf(worker); sheets.catch(() => {}); await breath(); const [made] = await Promise.all([prepare(skin, sheets), gather()]); return made; };
 export const start = (how) => run(skin, how);

@@ -210,7 +210,7 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
 
   // ---------- 요소 옮기기 ----------
   // 문서 안의 차례는 그대로라 Tab 순서도 같다
-  const tv = make('c64tv'), port = make('c64port'), roll = make('c64roll'), track = make('c64track'), thumb = make('c64thumb'), tall = make('c64tall');
+  const tv = make('c64tv'), port = make('c64port'), roll = make('c64roll'), track = make('c64track'), thumb = make('c64thumb'), tall = make('c64tall'), low = make('c64low');
   tv.setAttribute('drawable', ''); track.setAttribute('aria-hidden', 'true'); track.append(thumb);
   const main = $('main'), foot = doc.querySelector('.foot'), all = [...doc.querySelectorAll('body > :is(.skip, .top, main, .foot, dialog, .shade, .toasts, #announce, #boardsay)')];
   const homes = all.map((el) => { const mark = doc.createComment(''); el.before(mark); return /** @type {[Element, Comment]} */ ([el, mark]); });
@@ -220,7 +220,7 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   for (const el of folds) { el.style.containIntrinsicHeight = '64px'; el.style.contentVisibility = 'hidden'; }
   const unfold = (n) => { for (const el of folds.splice(0, n)) { el.style.contentVisibility = ''; el.style.containIntrinsicHeight = ''; } };
   const wasOpen = toast.matches(':popover-open'); toast.removeAttribute('popover'); toast.classList.toggle('up', wasOpen);
-  doc.body.prepend(canvas); canvas.append(tv); canvas.after(tall); port.append(roll);
+  doc.body.prepend(canvas); canvas.append(tv); canvas.after(tall, low); port.append(roll);
   for (const el of all) { if (el === main) { tv.append(port); move(roll, el); move(roll, foot); } else if (el !== foot) move(tv, el); }
   tv.append(track); root.classList.add('c64');
   for (const img of /** @type {NodeListOf<HTMLImageElement>} */ (tv.querySelectorAll('img[loading=lazy]'))) img.loading = 'eager'; // 캔버스 안의 그림은 화면에 들어와도 브라우저가 알지 못한다
@@ -253,7 +253,7 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
 
   // ---------- 크기와 자리 ----------
   const media = (q) => matchMedia(q), calm = media('(prefers-reduced-motion: reduce)'), sharp = media('(prefers-contrast: more)');
-  let cols = 384, rows = 272, dpr = 1, wide = 0, high = 0, z = 1, home = [0, 0], shift = [0, 0], curve = 0, frameWide = 0, rolled = 0, stale = true, filled = false;
+  let cols = 384, rows = 272, dpr = 1, wide = 0, high = 0, full = 0, z = 1, home = [0, 0], shift = [0, 0], curve = 0, frameWide = 0, rolled = 0, stale = true, filled = false;
   /** 창의 자리가 비추는 화면의 점. 셰이더의 tube가 유리를 휜 것과 같은 식 */
   const pointAt = (x, y) => {
     const hx = cols * z / 2, hy = rows * z / 2, px = (x - home[0] - hx) / hx, py = (y - home[1] - hy) / hy;
@@ -269,18 +269,19 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   };
   const barNow = () => (root.classList.contains('playing') ? 0 : TOP);
   const place = () => { // 굴리기: 한 점씩 움직인다
-    const seen = rows - 2 * BORDER - barNow(), all1 = roll.offsetHeight, most = Math.max(0, all1 - seen), y = clamp(Math.round(scrollY / z), 0, most), h = most * z + high + 'px';
+    const seen = rows - 2 * BORDER - barNow(), all1 = roll.offsetHeight, most = Math.max(0, all1 - seen), y = clamp(Math.round(scrollY / z), 0, most), h = (most ? most * z + full : high) + 'px'; // 주소창이 접힌 채로도 끝까지 굴러가게 접혔을 때의 높이를 더한다. 굴릴 것이 없으면 주소창이 움직이지 않게 꼭 맞춘다
     if (tall.style.height !== h) tall.style.height = h;
     const t = y ? `translateY(${-y}px)` : ''; if (roll.style.transform !== t) roll.style.transform = t;
     rolled = y; track.hidden = !most;
     if (most) { const len = Math.max(16, Math.round(seen * seen / all1)); thumb.style.height = len + 'px'; thumb.style.transform = `translateY(${Math.round((seen - len) * y / most)}px)`; }
   };
   let real = /** @type {null | number[]} */ (null); // 브라우저가 알려 준, 캔버스가 놓인 화면의 진짜 화소 수
+  // 휴대폰은 굴릴 때 주소창이 접히고 펴지며 창의 높이가 바뀐다. 그때마다 점의 수를 다시 정하면 화면이 통째로 바뀌므로, 화면은 주소창이 있을 때의 높이(low: 100svh)로 정하고 캔버스는 접혔을 때의 높이(100lvh)로 둔다. 접히면 케이스의 아래쪽이 더 보일 뿐이다
   const size = () => {
     // 캔버스의 화소를 화면의 화소와 꼭 맞춘다: 1화소라도 다르면 브라우저가 그림을 늘여 형광체의 무늬가 어긋난다. 배율이 3을 넘으면 꼭 반으로 줄여 그린다
-    const D = devicePixelRatio || 1, part = D > 3 ? 2 : 1, d = D / part, w = root.clientWidth, h = innerHeight, [W, H] = [w, h].map((v, i) => Math.ceil((real && Math.abs(real[i] - v * D) <= D + 1 ? real[i] : Math.round(v * D)) / part));
+    const D = devicePixelRatio || 1, part = D > 3 ? 2 : 1, d = D / part, w = root.clientWidth, h = low.offsetHeight, tallest = Math.max(h, canvas.offsetHeight), [W, H] = [w, tallest].map((v, i) => Math.ceil((real && Math.abs(real[i] - v * D) <= D + 1 ? real[i] : Math.round(v * D)) / part));
     if (d !== dpr || w !== wide || h !== high || W !== canvas.width || H !== canvas.height) {
-      dpr = d; wide = w; high = h; const land = w > h * .78, short = Math.min(w, h) < 520;
+      dpr = d; wide = w; high = h; full = tallest; const land = w > h * .78, short = Math.min(w, h) < 520;
       // 눕힌 화면은 진짜 크기 그대로, 세운 화면은 같은 크기의 점으로 아래까지 채운다. 가장 긴 퍼즐(목표 수가 다섯인 셈 길 찾기)이 굴리지 않고 들어가는 528점보다 낮아지면 옆으로 점을 늘린다. 둘레에는 케이스가 보일 만큼 남긴다
       frameWide = land ? (short ? 8 : h * .075) : Math.max(7, w * .022);
       if (land) { cols = 384; rows = 272; z = Math.min((w - 2 * frameWide) / cols, (h - 2 * frameWide) / rows); } else { cols = clamp(Math.ceil(528 * (w - 2 * frameWide) / (h - 2 * frameWide) / 8) * 8, 272, 416); z = (w - 2 * frameWide) / cols; rows = clamp(Math.floor((h - 2 * frameWide) / z / 8) * 8, 304, 640); z = Math.min(z, (h - 2 * frameWide) / rows); }
@@ -436,7 +437,7 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
     for (const [el, mark] of homes) { move(/** @type {any} */ (mark.parentNode), el, mark); mark.remove(); }
     toast.classList.remove('up'); toast.setAttribute('popover', 'manual'); if (up) toast.showPopover();
     for (const svg of /** @type {NodeListOf<SVGElement>} */ (doc.querySelectorAll('.board'))) svg.style?.removeProperty('--u');
-    canvas.remove(); tall.remove(); root.classList.remove('c64', 'c64wide', 'c64mouse'); root.style.removeProperty('--cols'); root.style.removeProperty('--rows');
+    canvas.remove(); tall.remove(); low.remove(); root.classList.remove('c64', 'c64wide', 'c64mouse'); root.style.removeProperty('--cols'); root.style.removeProperty('--rows');
     gl.getExtension('WEBGL_lose_context')?.loseContext(); scrollTo(0, y); doc.dispatchEvent(new Event('pz-look'));
   };
   return { off, set: () => {}, draws: () => draws, open: () => flip(true), close: () => flip(false) };

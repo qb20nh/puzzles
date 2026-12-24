@@ -22,7 +22,7 @@ let home = [0, 0];
 export class Pad {
   constructor() { this.data = new Float32Array(SIZE * 4096); this.count = 0; this.known = new WeakMap(); this.log = /** @type {any[] | null} */ (null); this.open(new Map(), -1); }
   /** 새 쪽. old: 지난번에 그린 것들, now: 지금 (음수면 이미 그려져 있던 것으로 친다) */
-  open(old, now) { this.n = 0; this.washes = /** @type {number[][]} */ ([]); /* 칠한 곳: [첫 획, 끝, 자리] */ this.seed = 1; this.base = 0; this.redo = this.rush = 0; /* rush: 움직이는 중이라 획을 새로 긋지 않는다 */ this.index = /** @type {Map<string, any[]> | null} */ (null); this.old = old; this.keys = new Map(); this.now = now; this.end = -1; this.at = -1; }
+  open(old, now) { this.n = 0; this.washes = /** @type {number[][]} */ ([]); /* 칠한 곳: [첫 획, 끝, 자리] */ this.seed = 1; this.base = 0; this.redo = this.rush = 0; /* rush: 움직이는 중이라 획을 새로 긋지 않는다 */ this.index = /** @type {Map<string, any[]> | null} */ (null); this.old = old; this.keys = new Map(); this.now = now; this.end = -1; this.at = -1; this.last = /** @type {any} */ (null); /* 바로 앞에 칠한 것 */ }
   /** 이제부터 그릴 것. part: 그 요소의 어느 부분, look: 모양과 색, box: 자리 [x0, y0, x1, y1], tint: 색, line: 선과 글자의 종류와 굵기 (칠에는 없다. 자리와 이것이 같으면 색만 바뀐 것이므로 다시 긋지 않고 제자리에서 색만 바꾼다).
    *  판은 바뀐 도형을 새 요소로 갈아 끼우므로 같은 자리의 앞 그림을 찾아 잇는다: 모양이 같으면 옮긴 것, 다르면 자라거나 줄어든 것이다. 떨림의 기준점(home)을 물려받아 그대로인 부분은 획도 그대로다 */
   item(el, part, look, box, tint, line = '') {
@@ -32,7 +32,7 @@ export class Pad {
       if (el) { if (!mine) this.known.set(el, mine = {}); mine[part] = it; }
     }
     if (it.x !== x || it.y !== y) { it.home = [it.home[0] + x - it.x, it.home[1] + y - it.y]; it.x = x; it.y = y; it.box = box; it.segs = null; }
-    it.last = this.keys; this.keys.set(key, it); this.log?.push([key, it]); this.seed = it.id * 16 % 9973; this.it = it; this.at = this.n; home = it.home;
+    it.last = this.keys; this.keys.set(key, it); this.log?.push([key, it]); this.seed = it.id * 16 % 9973; this.it = it; this.at = this.n; this.owner = el; this.part = part; this.inside = /** @type {number[][]} */ ([]); home = it.home;
   }
   /** 앞 그림에서 같은 색으로 반 넘게 겹치는 것 */
   kin(name, [x0, y0, x1, y1], look) {
@@ -56,10 +56,13 @@ export class Pad {
     if (it.born < 0) return; const skip = it.skip?.length === this.n - from ? it.skip : it.skip = this.covered(it);
     // 꺾인 곳까지가 한 번의 움직임(leg)이다. 짧은 움직임은 느리고 긴 움직임은 빨라 걸리는 시간은 길이만큼 늘지 않는다 (등시성)
     const legs = []; let go = false; for (let i = from; i < this.n; i++) { if (skip[i - from]) { go = false; continue; } const o = i * SIZE, l = Math.hypot(d[o + 2] - d[o], d[o + 3] - d[o + 1]); if (!go || !d[o + 8] || Math.hypot(d[o + 4], d[o + 5]) < 1.2) legs.push([i, d[o + 8], 0, i]); go = true; const g = legs[legs.length - 1]; g[2] += l; g[3] = i; }
+    if (this.inside.length) { const inner = (g) => +this.inside.some(([a, b]) => g[0] >= a && g[0] < b); legs.sort((a, b) => inner(a) - inner(b)); } // 사람은 테두리를 먼저 긋고 속을 칠한다. 쌓이는 차례는 그대로라 테두리가 칠에 묻히지 않는다
     let all = 0, long = 0; for (const g of legs) { all += Math.sqrt(g[2]); long += g[2]; } if (!all) return; const ms = Math.min(300, 90 + long * .22); let sum = 0;
     for (const [a, u, l, b] of legs) { const t = Math.sqrt(l); for (let i = a; i <= b; i++) { const o = i * SIZE; d[o + 16] = it.born + ms * sum / all; d[o + 17] = Math.max(1, ms * t / all); d[o + 18] = u; d[o + 19] = l; } sum += t; }
-    this.end = Math.max(this.end, it.born + ms);
+    this.end = Math.max(this.end, it.born + ms); if (this.part === 'f') this.last = { el: this.owner, it, from, n: this.n, ms }; else if (this.part === 's' && this.last?.el === this.owner) this.after(it.born + ms * .85);
   }
+  /** 방금 새로 칠한 것은 테두리를 다 그을 무렵(when)부터 칠한다. 전부터 있던 칠은 건드리지 않는다 */
+  after(when) { const f = this.last, late = f ? when - f.it.born : 0; if (!f || f.it.born < this.now || late <= 0) return; f.it.born += late; for (let i = f.from; i < f.n; i++) { const o = i * SIZE + 16; if (this.data[o] >= 0) this.data[o] += late; } this.end = Math.max(this.end, f.it.born + f.ms); }
   /** 지금부터 적는 것을 떼어 둘 준비. keep을 부르면 그사이의 획을 돌려준다 */
   mark() { this.close(); this.log = []; return [this.n, this.washes.length]; }
   keep([from, first]) { this.close(); const kept = { data: this.data.slice(from * SIZE, this.n * SIZE), washes: this.washes.slice(first).map(([a, b, ...box]) => [a - from, b - from, ...box]), items: this.log }; this.log = null; return kept; }
@@ -209,7 +212,8 @@ export const sketcher = ({ letters, rgb }) => {
     if (dash) { for (const p of dashed(shut ? [...pts, pts[0]] : pts, dash[0], dash[1])) pad.stroke(p, pen, load, c.body, dense); return; }
     if (shut) pad.stroke(around(pts, s), pen, load, c.body, dense); else pad.stroke(pts.length === 2 ? hand(pts[0][0], pts[0][1], pts[1][0], pts[1][1], s) : pts, pen, load, c.body, dense);
   };
-  const fill = (pad, loops, css, fade, least, { etch = false, pack = false, thin = 0, over = false } = {}) => { const c0 = rgb(css), c = wax(c0, c0[3] * fade); if (etch || over) c.body = c0.slice(0, 3); /* 진한 왁스를 살살이 아니라 옅은 왁스를 꽉 */ else if (c.far < .018) return; if (thin || etch) { const from = pad.n; scribble(pad, loops, thin || Math.max(1.4, least / 5), Math.max(1.35, c.load), c.body, pad.seed, 0, etch ? 2 : 1, .8, true); if (!etch && !over) pad.wash(from); return; } const from = pad.n, w = pad.it.pen = pad.it.pen && pad.it.pen < least * .4 ? pad.it.pen : Math.max(2.4, Math.min(7.5, least / 5)), push = c.load * mix(1.6, 1, Math.min(1, least / 34)); scribble(pad, loops, w, push, c.body, pad.seed, Math.min(1, least / 40), least < 26 ? 1 : 0, mix(1.15, .82, Math.min(1, c.far)) * (pack ? .72 : 1)); pad.wash(from); }; // 짙은 색은 촘촘히: 그 위의 흰 글을 읽을 수 있게
+  const fill = (pad, loops, css, fade, least, how = {}) => { const from = pad.n; paint(pad, loops, css, fade, least, how); if (pad.n > from) pad.inside.push([from, pad.n]); };
+  const paint = (pad, loops, css, fade, least, { etch = false, pack = false, thin = 0, over = false } = {}) => { const c0 = rgb(css), c = wax(c0, c0[3] * fade); if (etch || over) c.body = c0.slice(0, 3); /* 진한 왁스를 살살이 아니라 옅은 왁스를 꽉 */ else if (c.far < .018) return; if (thin || etch) { const from = pad.n; scribble(pad, loops, thin || Math.max(1.4, least / 5), Math.max(1.35, c.load), c.body, pad.seed, 0, etch ? 2 : 1, .8, true); if (!etch && !over) pad.wash(from); return; } const from = pad.n, w = pad.it.pen = pad.it.pen && pad.it.pen < least * .4 ? pad.it.pen : Math.max(2.4, Math.min(7.5, least / 5)), push = c.load * mix(1.6, 1, Math.min(1, least / 34)); scribble(pad, loops, w, push, c.body, pad.seed, Math.min(1, least / 40), least < 26 ? 1 : 0, mix(1.15, .82, Math.min(1, c.far)) * (pack ? .72 : 1)); pad.wash(from); }; // 짙은 색은 촘촘히: 그 위의 흰 글을 읽을 수 있게
   /** 선 위에 놓인 속이 찬 동그라미들: 왁스로는 밑의 선을 가릴 수 없으므로 선을 그 테두리에서 멈춘다 */
   let lids = /** @type {{ x: number, y: number, r: number }[]} */ ([]), lidKey = '', walls = /** @type {number[][]} */ ([]); // walls: 가로세로 선이 들어가지 않을 그림의 자리 (배관의 집과 수도꼭지)
   const lidsOf = (svg) => {
@@ -238,7 +242,7 @@ export const sketcher = ({ letters, rgb }) => {
     if (s.stroke !== 'none') {
       const w = (parseFloat(s.strokeWidth) || 0) * (s.vectorEffect === 'non-scaling-stroke' ? 1 : k), clear = +s.strokeOpacity * fade; if (w < .1 || clear < .02 || rgb(s.stroke)[3] < .02) return;
       const dash = s.strokeDasharray === 'none' ? null : s.strokeDasharray.split(/[ ,]+/).map((n) => parseFloat(n) * k);
-      if (square && !dash && w < 5 && clear > .98 && parts[0].pts[1][0] - parts[0].pts[0][0] > 12) { const [[ax, ay], , [bx, by]] = parts[0].pts; edge(true, ay, ax, bx, w, s.stroke); edge(true, by, ax, bx, w, s.stroke); edge(false, ax, ay, by, w, s.stroke); edge(false, bx, ay, by, w, s.stroke); return; }
+      if (square && !dash && w < 5 && clear > .98 && parts[0].pts[1][0] - parts[0].pts[0][0] > 12) { const [[ax, ay], , [bx, by]] = parts[0].pts; edge(true, ay, ax, bx, w, s.stroke); edge(true, by, ax, bx, w, s.stroke); edge(false, ax, ay, by, w, s.stroke); edge(false, bx, ay, by, w, s.stroke); if (pad.redo) { pad.close(); if (pad.last?.el === el) pad.after(pad.now + pad.redo * .8 + 120); } return; } // 이은 선은 나중에 한꺼번에 긋지만 시간은 칠보다 앞선다
       // 가로세로로만 가는 선(이은 길, 고리, 구역 벽)도 자리로 정하는 선으로: 한 토막을 잇거나 끊어도 나머지는 그대로다
       if (tag === 'path' && !dash && clear > .98 && s.fill === 'none' && parts.every((p) => (p.shut ? [...p.pts, p.pts[0]] : p.pts).every(([a, b], i, l) => !i || (Math.abs(a - l[i - 1][0]) < .01 || Math.abs(b - l[i - 1][1]) < .01)))) {
         for (const p of parts) { const l = p.shut ? [...p.pts, p.pts[0]] : p.pts; for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [c, d] = l[i], flat = Math.abs(b - d) < .01; let runs = [flat ? [Math.min(a, c), Math.max(a, c)] : [Math.min(b, d), Math.max(b, d)]]; const at = flat ? b : a;
@@ -262,29 +266,34 @@ export const sketcher = ({ letters, rgb }) => {
     else if (low) { pad.item(el, 's', size + s.borderBottomColor, where, s.borderBottomColor); outline(pad, [[x, y + H], [x + W, y + H]], false, low, s.borderBottomColor, fade, null); }
     if (out > 0) { const d = (parseFloat(s.outlineOffset) || 0) + out / 2; pad.item(el, 'o', size + s.outlineColor, where, s.outlineColor); outline(pad, boxLoop(x - d, y - d, W + 2 * d, H + 2 * d, r + d), true, out, s.outlineColor, 1, null); }
   };
-  /** root 안의 모든 것을 획으로. x, y, k: 화면의 자리에서 빼고 곱할 것, alone: 안의 요소는 빼고 제 상자와 제 글만, icon: 그림 요소를 대신 그린다 */
-  const walk = (pad, root, { x, y, k = 1, alone = false, icon }) => {
-    this_.x = x; this_.y = y; this_.k = k;
-    const go = (el, fade) => { if (moving.size && moving.has(el)) { pad.rush++; draw(el, fade); pad.close(); pad.rush--; } else draw(el, fade); };
+  /** root 안의 모든 것을 획으로. x, y, k: 화면의 자리에서 빼고 곱할 것, alone: 안의 요소는 빼고 제 상자와 제 글만, icon: 그림 요소를 대신 그린다.
+   *  ms: 새로 만드는 데 쓸 시간. 넘으면 도중에 멈추고 false를 돌려준다. 만든 SVG 도형은 kept에, 상자와 글은 hold에 기억해 두므로 다시 부르면 거기서 이어진다 */
+  const walk = (pad, root, { x, y, k = 1, alone = false, icon, ms = Infinity, hold = new Map() }) => {
+    this_.x = x; this_.y = y; this_.k = k; let left = ms;
+    /** 상자 하나나 글 마디 하나 */
+    const unit = (node, make) => { const was = hold.get(node); if (was) { pad.paste(was); return; } if (left <= 0) return; const begun = performance.now(), on = pad.mark(); make(); hold.set(node, pad.keep(on)); left -= performance.now() - begun; };
+    // 움직이는 도형과 그 안의 것만 그릴 때마다 새로 만든다 (shift를 비우면 기억하지 않는다)
+    const go = (el, fade) => { if (moving.size && moving.has(el)) { const was = shift; shift = ''; pad.rush++; draw(el, fade); pad.close(); pad.rush--; shift = was; } else draw(el, fade); };
     const draw = (el, fade) => {
+      if (left <= 0) return; if (!shift) kept.delete(el);
       const under = lids.length && el.tagName === 'line' ? lidKey : '', old = shift && kept.get(el); if (old && old.shift === shift + fade + under) { if (old.rule) rule(pad); for (const e of old.edges) edge(...e); if (old.items.length) pad.paste(old); return; }
       const s = getComputedStyle(el); if (s.display === 'none') return; if (el !== root) fade *= +s.opacity; if (fade < .02 || s.contentVisibility === 'hidden') return; const seen = s.visibility === 'visible' || el === root;
       if (el instanceof SVGElement) {
         const tag = el.tagName; if (tag === 'defs' || tag === 'style' || tag === 'title' || tag === 'desc' || tag === 'mask' || tag === 'clipPath') return;
         if (tag === 'svg' || tag === 'g') {
-          const was = shift; if (tag === 'svg') { if (seen) box(pad, el, s, fade); const m = /** @type {any} */ (el).getScreenCTM(); moving = new Set(el.getAnimations({ subtree: true }).map((a) => /** @type {any} */ (a.effect)?.target)); shift = m && !moving.size ? [m.a * k, m.b, (m.e - x) * k, (m.f - y) * k, k].map((v) => v.toFixed(2)).join() + ' ' : ''; }
+          const was = shift; if (tag === 'svg') { if (seen) box(pad, el, s, fade); const m = /** @type {any} */ (el).getScreenCTM(); moving = new Set(el.getAnimations({ subtree: true }).map((a) => /** @type {any} */ (a.effect)?.target)); shift = m ? [m.a * k, m.b, (m.e - x) * k, (m.f - y) * k, k].map((v) => v.toFixed(2)).join() + ' ' : ''; }
           if (tag === 'svg') { lids = lidsOf(el); walls = [...el.querySelectorAll('.phouse, .psrc')].map((e) => { const q = e.getBoundingClientRect(), [a, b] = put(q.left, q.top); return [a, b, a + q.width * k, b + q.height * k]; }); lidKey = lids.map((q) => [q.x, q.y, q.r].join()).join(); }
           for (const c of el.children) go(c, fade); shift = was; if (tag === 'svg') lids = walls = []; return;
         }
-        if (!seen) return; const from = shift + fade + under, cut = tag !== 'rect', on = shift ? pad.mark() : null; drawn = []; if (cut) rule(pad); const start = on && pad.mark();
+        if (!seen) return; const from = shift + fade + under, cut = tag !== 'rect', begun = performance.now(), on = shift ? pad.mark() : null; drawn = []; if (cut) rule(pad); const start = on && pad.mark();
         if (tag === 'text') { const each = (n) => { const own = getComputedStyle(n); for (const c of n.childNodes) if (c.nodeType === 3) write(pad, c, n, own, fade); else if (c.nodeType === 1) each(c); }; each(el); } else shape(pad, el, s, /** @type {any} */ (el).getScreenCTM(), fade);
-        if (start) kept.set(el, { ...pad.keep(start), edges: drawn, rule: cut, shift: from }); drawn = null; return;
+        if (start) kept.set(el, { ...pad.keep(start), edges: drawn, rule: cut, shift: from }); drawn = null; if (start) left -= performance.now() - begun; return;
       }
       if (s.position === 'absolute' && s.clipPath !== 'none') return; // 화면 읽기 프로그램만 읽는 글
-      if (seen) { if (el.tagName === 'IMG') { icon?.(pad, el); return; } box(pad, el, s, fade); if (alone) { for (const c of el.childNodes) if (c.nodeType === 3) write(pad, c, el, s, fade); return; } }
-      for (const c of el.childNodes) if (c.nodeType === 1) { go(c, fade); rule(pad); } else if (c.nodeType === 3 && seen) write(pad, c, el, s, fade);
+      if (seen) { if (el.tagName === 'IMG') { unit(el, () => { icon?.(pad, el); rule(pad); }); return; } /* 이은 선(rule)까지 함께 기억한다 */ unit(el, () => box(pad, el, s, fade)); if (alone) { for (const c of el.childNodes) if (c.nodeType === 3) unit(c, () => write(pad, c, el, s, fade)); return; } }
+      for (const c of el.childNodes) if (c.nodeType === 1) { go(c, fade); rule(pad); } else if (c.nodeType === 3 && seen) unit(c, () => write(pad, c, el, s, fade));
     };
-    go(root, 1); rule(pad); pad.close();
+    go(root, 1); rule(pad); pad.close(); return left > 0;
   };
   return { walk, fill, outline, shape, put, missing, look(p) { paper = p; }, forget() { texts = new WeakMap(); kept = new WeakMap(); },
   /** 바뀐 요소의 기억을 지운다. deep: 안의 것도 */
@@ -321,8 +330,7 @@ void main() {
   float lift = mix(1., .35, small) * (smoothstep(9., 0., c.y - u) * .75 - .3 * smoothstep(7., 0., u)) * min(1., c.y / 24.), sway = (noise(vec2(u / 40., seed)) - .5) * mix(0.97, .4, small), stay = (1. - small) * (step(.001, dot(b.xy, b.xy)) * smoothstep(1.2, .3, length(b.xy)) * smoothstep(9., 0., t) + step(.001, dot(b.zw, b.zw)) * smoothstep(1.2, .3, length(b.zw)) * smoothstep(9., 0., len - t)), tiny = small * smoothstep(8., 2.4, c.z), fine = mix(1.75, 1.85, small), rough = 1. - .45 * tiny, light = dot(d.rgb, vec3(.3, .59, .11));
   vec4 under = vec4(0); float full = 0.; // 아래층: 조금 앞서 지나온 자리의 색과 여기 쌓인 두께
   if (second > .5) { vec2 at = gl_FragCoord.xy / view; under = textureLod(low, at - dir * vec2(1, -up) * px * zoom * 2.5 / view, 0.); full = bulk(textureLod(low, at, 0.).a); rough *= 1. - .4 * min(1., full); }
-  vec2 fold = (p + slide) / 2048.; vec3 hurt = textureLod(worn, fold, 0.).rgb; vec2 lean = vec2(textureLod(worn, fold + vec2(1. / 1024., 0), 0.).r, textureLod(worn, fold + vec2(0, 1. / 1024.), 0.).r) - hurt.r;
-  float bent = ((hurt.r - .5) * 3.4 + dot(lean, dir) * 5.) * mix(1., .35, small); rough *= 1. + hurt.b * .9 * (1. - small); // 접혀 솟은 등과 오르막에는 더 묻고 골과 내리막은 건너뛴다. 해진 곳은 결이 거칠다
+  vec4 hurt = textureLod(worn, (p + slide) / 2048., 0.); float bent = ((hurt.r - .5) * 5. * dot(dir, vec2(-.7)) - hurt.b * 1.1) * mix(1., .3, small); rough *= 1. + hurt.b * .9 * (1. - small); // 접히고 구겨진 자리의 오르막에는 더 묻고 내리막은 건너뛴다. 섬유가 터진 자리는 거칠어 덜 묻는다
   float cover = 0., thick = 0., lod = max(0., log2(2. * fine * step1) - .5 * log2(many)); // 반복문 안에서 기울기를 재는 texture()는 그래픽 쪽 번역을 몇 배로 늘린다
   for (float i = 0.; i < many; i++) { // 화면의 점 하나를 여러 자리로 나눠 셈한다 (many: 여덟, 화소가 촘촘한 화면은 넷)
     vec2 s = p + (fract(vec2(.7549, .5698) * i + .5) - .5) * step1, m = s - a.xy; float w = clamp(dot(m, dir), 0., len), side = dot(m, vec2(-dir.y, dir.x)), v = length(m - dir * w) / (c.z * .5);
@@ -383,10 +391,13 @@ export const artist = ({ gl, prog, wax, deep, land, worn, letters, icons, world,
     if (el.matches(WHOLE) || !el.firstElementChild) { list.push(partOf(el)); return; }
     list.push(partOf(el, true)); for (const c of el.children) gather(c);
   };
-  /** 조각의 획을 새로 만든다. scroll: 안에서 굴린 만큼, k: 화면에서 줄거나 커 보이는 만큼 되돌린다 */
+  // 한 장면에 획을 만드는 시간. 내용, 막대, 창이 함께 쓰고 남은 조각은 다음 장면에 만든다. owed: 지난 장면에 막대나 창이 차례를 얻지 못했다, rest: 화면을 막 바꾼 장면은 배치만으로도 바쁘므로 쉰다
+  const SPAN = 16; let left = SPAN, owed = false, rest = true;
+  /** 조각의 획을 새로 만든다. scroll: 안에서 굴린 만큼, k: 화면에서 줄거나 커 보이는 만큼 되돌린다. 시간이 모자라면 하던 데까지만 하고 앞 그림을 그대로 둔다 */
   const sketch = (c, q, k = 1, scroll = 0) => {
-    const redo = c.redo && !calm.matches; if (redo) kit.touch(c.el, true); pad.open(redo ? new Map() : c.keys, calm.matches || c.fresh && !redo ? -1 : redo ? later() : now); if (redo) pad.redo = stuck ? 520 : 240; c.redo = !!stuck; // 화면이 바뀌었으면 지우개가 지나간 뒤에 저마다 조금씩 다른 때 긋는다
-    kit.walk(pad, c.el, { x: q.left, y: q.top - scroll, k, alone: c.alone, icon }); c.keys = pad.keys; c.end = pad.end; c.fresh = c.dirty = false; if (pad.n && !c.page) c.page = page(); c.page?.load(); if (c.page) c.page.n = pad.n; };
+    const from = performance.now(), redo = c.redo && !calm.matches; if (redo && !c.begun) kit.touch(c.el, true); c.begun = true; pad.open(redo ? new Map() : c.keys, calm.matches || c.fresh && !redo ? -1 : redo ? later() : now); if (redo) pad.redo = stuck ? 520 : 240; // 화면이 바뀌었으면 지우개가 지나간 뒤에 저마다 조금씩 다른 때 긋는다
+    const whole = kit.walk(pad, c.el, { x: q.left, y: q.top - scroll, k, alone: c.alone, icon, ms: left, hold: c.hold ||= new Map() }); left -= performance.now() - from; if (!whole) { busy = Infinity; return; }
+    c.hold = null; c.begun = false; c.redo = !!stuck; c.keys = pad.keys; c.end = pad.end; c.fresh = c.dirty = false; if (pad.n && !c.page) c.page = page(); c.page?.load(); if (c.page) c.page.n = pad.n; };
   let view = /** @type {any} */ (null);
   // 두 층. 저마다 색(K/S)과 묻은 정도를 담는다. 그림을 둘씩 두면 크롬이 처음 그릴 때 셰이더를 다시 번역하느라 0.7초 멈춘다
   const layer = () => ({ f: gl.createFramebuffer(), t: (() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; })() });
@@ -397,7 +408,7 @@ export const artist = ({ gl, prog, wax, deep, land, worn, letters, icons, world,
   };
   const bind = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); };
   /** 그릴 조각을 줄 세운다. 실제로는 lay가 층마다 한꺼번에 긋는다 */
-  const draw = (c, off, slide, zoom = 1) => { if (!c.page || !c.page.n) return; if (c.end > now) busy = Math.max(busy, c.end); queue.push([c.page, off, slide, zoom]); };
+  const draw = (c, off, slide, zoom = 1) => { if (!c.page || !c.page.n || c.dirty && c.redo && !stuck && !calm.matches) return; /* 화면이 바뀌었는데 아직 새로 만들지 못한 조각은 앞 화면의 획을 비추지 않는다 */ if (c.end > now) busy = Math.max(busy, c.end); queue.push([c.page, off, slide, zoom]); };
   /** 줄 세운 조각을 두 층에 긋고 지금 그리던 곳에 얹는다. area: 화면에서 쓰는 자리 [x, y, w, h] (없으면 전체) */
   const lay = (area = /** @type {number[] | null} */ (null), on = 1) => {
     const all = queue; queue = []; if (!all.length || on < .003) return; const { W, H, dpr } = view, to = gl.getParameter(gl.FRAMEBUFFER_BINDING), cut = gl.isEnabled(gl.SCISSOR_TEST);
@@ -415,42 +426,48 @@ export const artist = ({ gl, prog, wax, deep, land, worn, letters, icons, world,
   };
   /** 고른 글이 바뀌면 그 글이 있는 조각만 다시 그린다 */
   let chosen = /** @type {any[]} */ ([]);
-  const choose = () => { const sel = getSelection(), r = sel && !sel.isCollapsed && sel.rangeCount ? sel.getRangeAt(0) : null, was = chosen; chosen = r ? [...parts.values()].filter((c) => c.el && r.intersectsNode(c.el)) : []; if (!was.length && !chosen.length) return; for (const c of new Set([...was, ...chosen])) c.dirty = true; wake(); };
+  const choose = () => { const sel = getSelection(), r = sel && !sel.isCollapsed && sel.rangeCount ? sel.getRangeAt(0) : null, was = chosen; chosen = r ? [...parts.values()].filter((c) => c.el && r.intersectsNode(c.el)) : []; if (!was.length && !chosen.length) return; for (const c of new Set([...was, ...chosen])) { c.dirty = true; c.hold = null; } wake(); };
   document.addEventListener('selectionchange', choose);
-  const spoil = (t, live = false) => { for (let e = t; e; e = e.parentElement) { const c = parts.get(e); if (c && !(c.alone && e !== t)) { c.dirty = true; if (live) c.live = clock() + 260; wake(); return; } } };
+  const spoil = (t, live = false) => { for (let e = t; e; e = e.parentElement) { const c = parts.get(e); if (c && !(c.alone && e !== t)) { c.dirty = true; c.hold = null; if (live) c.live = clock() + 260; wake(); return; } } };
   // 달라진 요소가 든 조각만 다시 만든다. 우리가 옮기느라 적은 style은 빼고 본다
   const held = new Set([world, ...others]), watch = new MutationObserver((all) => { for (const m of all) { const t = /** @type {any} */ (m.target.nodeType === 1 ? m.target : m.target.parentElement); if (t && !(m.attributeName === 'style' && (held.has(t) || t.closest('.themefoot, .playhead')))) { kit.touch(t, m.type === 'attributes' && !!t.firstElementChild); spoil(t); } } });
   for (const el of held) watch.observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
   for (const type of ['pointerover', 'pointerout', 'pointerdown', 'pointerup', 'pointercancel', 'focusin', 'focusout', 'transitionrun', 'load']) addEventListener(type, (e) => { if (e.target instanceof Element) { if (e.target instanceof SVGElement) kit.touch(e.target, false); spoil(e.target, type === 'transitionrun'); } }, { signal: stop.signal, passive: true, capture: true });
-  const forget = () => { read.clear(); kit.forget(); for (const c of parts.values()) c.dirty = c.fresh = true; };
+  const forget = () => { read.clear(); kit.forget(); for (const c of parts.values()) { c.dirty = c.fresh = true; c.hold = null; } const sky = parts.get('sky'); if (sky) sky.kept = null; };
   return {
     forget, missing: kit.missing,
     /** 화면이 바뀌었다: 내용을 처음부터 다시 긋는다 */
-    start() { if (!stuck) return; behind = performance.now() - stuck; stuck = 0; wake(); },
-    anew() { turned = clock(); for (const c of parts.values()) if (c.el && world.contains(c.el)) c.fresh = c.dirty = c.redo = true; const sky = parts.get('sky'); if (sky) sky.dirty = sky.redo = true; },
+    start() { if (!stuck) return; behind = performance.now() - stuck; stuck = 0; for (const c of parts.values()) if (!c.dirty) c.redo = false; wake(); }, // 켜는 동안 다 만든 조각은 이제 처음부터 다시 긋지 않는다. 표시를 남기면 처음 마우스를 올릴 때 통째로 다시 그어진다
+    anew() { turned = clock(); rest = true; for (const c of parts.values()) if (c.el && world.contains(c.el)) { c.fresh = c.dirty = c.redo = true; c.begun = false; c.hold = null; } const sky = parts.get('sky'); if (sky) { sky.dirty = sky.redo = true; sky.kept = null; } },
     paper(css) { kit.look(rgb(css)); },
-    begin() { now = clock(); busy = 0; }, busy: () => !stuck && busy > clock() - 20,
+    begin() { now = clock(); busy = 0; left = rest ? 0 : SPAN; if (rest) busy = Infinity; }, busy: () => busy === Infinity || !stuck && busy > clock() - 20,
     /** 내용. scrolled: 굴린 만큼 */
     world({ W, H, dpr, scrolled }) {
       view = { W, H, dpr, up: -1 }; const w = W / dpr, h = H / dpr; list.length = 0; for (const el of world.children) gather(el);
-      let left = 24; const from = performance.now(); // 한 장면에 쓰는 시간을 정해 둔다: 남은 조각은 다음 장면에 만든다
+      const spare = owed ? left : 0; if (owed) left = 0; owed = false; // 막대와 창이 밀렸으면 이번 장면은 그쪽에 준다
       let sky = parts.get('sky'); const size = [w, world.offsetHeight, root.classList.contains('playing'), root.classList.contains('crediting'), location.hash.split('/')[0]].join(); // 창이 열린 표시 같은 것으로 바뀌면 안 된다: 낙서가 다시 그려진다
       if (!sky) parts.set('sky', sky = { keys: new Map(), page: page(), size: '', redo: !!stuck });
-      if (sky.size !== size || sky.dirty) { sky.size = size; sky.dirty = false; pad.open(sky.redo ? new Map() : sky.keys, sky.redo && !calm.matches ? later() : -1); if (sky.redo) pad.redo = stuck ? 520 : 240; sky.redo = !!stuck; scenery({ pad, kit, rgb, w, h, world, scrolled }); pad.close(); sky.keys = pad.keys; sky.end = pad.end; sky.page.load(); left -= performance.now() - from; } draw(sky, [0, -scrolled], [0, 0]);
+      // 낙서도 하나씩 만들어 두고 이어 간다. 켜는 동안에는 카드가 펼쳐지며 높이가 바뀌므로 정해질 때까지 기다린다
+      const settled = sky.size === size; if (!settled) { sky.size = size; sky.dirty = true; sky.kept = null; } if (sky.dirty && (left <= 0 || stuck && !settled)) busy = Infinity; else if (sky.dirty) {
+        const kept = sky.kept ||= new Map(); let whole = true; const picture = (to, art, ...at) => { const key = at + art.join(), was = kept.get(key); if (was) { to.paste(was); return; } if (left <= 0) { whole = false; return; } const from = performance.now(), on = to.mark(); kit.picture(to, art, ...at); kept.set(key, to.keep(on)); left -= performance.now() - from; };
+        pad.open(sky.redo ? new Map() : sky.keys, sky.redo && !calm.matches ? later() : -1); if (sky.redo) pad.redo = stuck ? 520 : 240; scenery({ pad, kit: { picture }, rgb, w, h, world, scrolled }); pad.close();
+        if (whole) { sky.dirty = false; sky.redo = !!stuck; sky.kept = null; sky.keys = pad.keys; sky.end = pad.end; sky.page.load(); } else busy = Infinity;
+      } draw(sky, [0, -scrolled], [0, 0]);
       for (const c of list) {
-        const q = c.el.getBoundingClientRect(); if (!q.width || q.bottom < -30 || q.top > h + 30) continue; if (Math.abs(q.width - c.w) + Math.abs(q.height - c.h) > .5) { c.w = q.width; c.h = q.height; c.dirty = true; }
+        const q = c.el.getBoundingClientRect(); if (!q.width || q.bottom < -30 || q.top > h + 30) continue; if (Math.abs(q.width - c.w) + Math.abs(q.height - c.h) > .5) { c.w = q.width; c.h = q.height; c.dirty = true; c.hold = null; }
         if (!c.dirty && (c.live > now || !c.alone && c.el.tagName === 'svg' && c.el.getAnimations({ subtree: true }).some((a) => a.playState === 'running'))) { c.dirty = true; if (c.live > now) busy = Math.max(busy, c.live); }
         if (c.dirty && left <= 0) busy = Infinity; // 아직 만들 조각이 남았다
-        if (c.dirty && left > 0) { sketch(c, q); left = 24 - (performance.now() - from); } draw(c, [q.left, q.top], [q.left, q.top + scrolled]);
+        if (c.dirty && left > 0) sketch(c, q); draw(c, [q.left, q.top], [q.left, q.top + scrolled]);
       }
-      lay();
+      lay(); left += spare; rest = false;
       for (const [el, c] of parts) if (el instanceof Element && !el.isConnected) { c.page?.drop(); parts.delete(el); }
     },
     /** 떠 있는 것 (막대, 창, 알림). box: 지금 그릴 자리와 크기, on: 보이는 정도 */
     over(el, { W, H, dpr, box, on }) {
       const q = el.getBoundingClientRect(), width = el.offsetWidth; if (!q.width || !width) return; view = { W, H, dpr, up: 1 }; const c = partOf(el), k = width / q.width, scroll = el.scrollTop * 1;
-      if (Math.abs(width - c.w) + Math.abs(el.scrollHeight - c.h) > .5) { c.w = width; c.h = el.scrollHeight; c.dirty = true; } if (c.live > now) { c.dirty = true; busy = Math.max(busy, c.live); }
-      if (c.dirty && !(c.page && el.matches('dialog:not([open])'))) { // 닫히는 창은 있던 획 그대로 물러난다. 자리는 늘 제 크기일 때의 것으로 잰다: 창이 커지거나 작아지는 도중에 재면 소수점이 달라져, 여닫을 때마다 획이 조금씩 달라진다
+      if (Math.abs(width - c.w) + Math.abs(el.scrollHeight - c.h) > .5) { c.w = width; c.h = el.scrollHeight; c.dirty = true; c.hold = null; } if (c.live > now) { c.dirty = true; busy = Math.max(busy, c.live); }
+      const due = c.dirty && !(c.page && el.matches('dialog:not([open])')); if (due && left <= 0) { owed = true; busy = Infinity; }
+      if (due && left > 0) { // 닫히는 창은 있던 획 그대로 물러난다. 자리는 늘 제 크기일 때의 것으로 잰다: 창이 커지거나 작아지는 도중에 재면 소수점이 달라져, 여닫을 때마다 획이 조금씩 달라진다
         const moved = el.style.transform; if (moved) el.style.transform = ''; const r = moved ? el.getBoundingClientRect() : q, k1 = moved ? width / r.width : k; sketch(c, r, k1, scroll / k1); if (moved) el.style.transform = moved;
       } const [x, y, w] = box || [q.left, q.top, q.width], zoom = w / width; draw(c, [x, y - scroll * zoom], [q.left, q.top - scroll], zoom); lay([x - 12, y - 12, w + 24, (box ? box[3] : q.height) + 24], on);
     },

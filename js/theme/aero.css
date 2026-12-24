@@ -17,9 +17,9 @@
 }
 @media (prefers-color-scheme: dark) {
   :root.aero {
-    --paper: #061c29; --ink: #f2fbff; --muted: #d2e6f0; --line: #4f7284; --accent: #9be0ff; --good: #a5e87c; --bad: #ffc4c6; --sel: #0a3c58; --card: #0b212f; --on-ink: #00131d;
-    --main: #a5e4ff; --ctl: #17394c; --ctl-off: #122a38; --rim: #02121b; --glass: #0f3a50; --warm: #38b6f0; --drop: #000; --pill: #23481a;
-    --sky: #020b26; --haze: #0d5c86; --hill: #0b4d42; --grass: #0f5a2a; --tip: #4fce6a;
+    --paper: #04121c; --ink: #f2fbff; --muted: #d2e6f0; --line: #4f7284; --accent: #9be0ff; --good: #a5e87c; --bad: #ffc4c6; --sel: #0a3c58; --card: #0b212f; --on-ink: #00131d;
+    --main: #a5e4ff; --ctl: #17394c; --ctl-off: #122a38; --rim: #02121b; --glass: #0a2636; --warm: #38b6f0; --drop: #000; --pill: #23481a;
+    --sky: #01040f; --haze: #0a3150; --hill: #06241f; --grass: #083119; --tip: #2c8048;
     --pal-l: .785; --pal-c: .135;
     --lit: oklch(.63 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
     --mix-piece: 38%; --bin-up: .08; --mix-pipe: 49%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));

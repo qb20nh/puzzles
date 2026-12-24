@@ -1,15 +1,15 @@
 // 문제 만들기. 일꾼(Web Worker)에서 만들어 화면이 멈추지 않게 한다. 일꾼을 쓸 수 없으면(파일로 직접 연 경우 등)
 // 여기서 만든다. 푸는 동안 다음 스테이지를 미리 만들어 두어 '다음 스테이지'가 바로 뜨게 한다 (느린 휴대폰)
-import { scriptURL } from './dom.js';
+import { HOME, scriptURL, useSpare } from './dom.js';
 import { scriptsOf, urlOf } from './loader.js';
 
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
 /** @typedef {import('../types').Puzzle} Puzzle */
-/** @typedef {{ key: string, job: number, resolve: (q: any) => void, local: () => void, promise: Promise<any>, ahead: boolean }} Job */
+/** @typedef {{ key: string, job: number, resolve: (q: any) => void, local: () => void, ask: () => any, promise: Promise<any>, ahead: boolean }} Job */
 
 // 스테이지 번호는 1~PZ.BOARDS. 번호마다 미리 골라 둔 씨앗으로 만든다 (PZ.seedOf)
 
-let worker = null, jobs = 0;
+let worker = /** @type {Worker | null} */ (null), jobs = 0, home = '';
 /** @type {Job | null} 일꾼이 지금 만드는 것 */
 let pending = null;
 /** @type {{ key: string, puzzle: any } | null} 미리 만들어 둔 다음 문제 */
@@ -17,6 +17,7 @@ let ready = null;
 
 function startWorker() {
   try {
+    home = HOME;
     worker = new Worker(scriptURL('js/worker.js'));
     worker.postMessage({ preload: [urlOf('common.js')] });
     worker.onmessage = ({ data }) => {
@@ -34,6 +35,16 @@ function startWorker() {
 }
 // 일꾼이 실패하면 여기서 만든다. 미리 만들기였다면 화면을 멈추지 않도록 그냥 버린다
 const fail = (job) => { if (!job.ahead) job.local(); };
+/** 일꾼의 파일이 매달려 대답이 없으면 사본으로 일꾼을 다시 띄우고, 그래도 없으면 여기서 만든다 @param {Job} job */
+const hurry = (job) => {
+  setTimeout(() => {
+    if (pending !== job) return;
+    worker?.terminate();
+    worker = null;
+    if (home !== HOME || useSpare()) startWorker();
+    if (worker) { worker.postMessage(job.ask()); hurry(job); } else { pending = null; fail(job); }
+  }, 5000);
+};
 
 /**
  * @param {CatalogEntry} c  @param {Puzzle} p
@@ -42,8 +53,9 @@ const fail = (job) => { if (!job.ahead) job.local(); };
 export function generate(c, p, mode, seed, ahead = false) {
   const key = `${p.id}/${mode}/${seed}`;
   if (ready && ready.key === key) { const q = ready.puzzle; ready = null; return Promise.resolve(q); }
-  if (pending && pending.key === key) { pending.ahead = pending.ahead && ahead; return pending.promise; }
+  if (pending && pending.key === key) { if (pending.ahead && !ahead) { pending.ahead = false; hurry(pending); } return pending.promise; }
   if (pending) { worker.terminate(); worker = null; pending = null; } // 아직 만들던 문제는 버린다
+  if (worker && home !== HOME) { worker.terminate(); worker = null; } // 일꾼은 제 폴더의 파일만 받는다
   if (!worker) startWorker();
   if (!worker && ahead) return null;
   const { promise, resolve } = Promise.withResolvers();
@@ -51,8 +63,10 @@ export function generate(c, p, mode, seed, ahead = false) {
   const st = PZ.stage(p.id, mode, seed);
   const local = () => setTimeout(() => resolve(PZ.build(p, mode, st)), 30);
   if (!worker) { local(); return promise; }
-  pending = { key, job: ++jobs, resolve, local, promise, ahead };
-  worker.postMessage({ job: jobs, id: p.id, mode, stage: st, scripts: ['common.js', ...scriptsOf(c)].map(urlOf) });
+  const job = ++jobs, ask = () => ({ job, id: p.id, mode, stage: st, scripts: ['common.js', ...scriptsOf(c)].map(urlOf) });
+  pending = { key, job, resolve, local, ask, promise, ahead };
+  if (!ahead) hurry(pending);
+  worker.postMessage(ask());
   return promise;
 }
 

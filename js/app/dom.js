@@ -10,7 +10,9 @@ export const breathe = () => {
 export const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };
 
 /** 이 화면이 쓰는 js/ 폴더가 있는 곳. 배포한 사이트에서는 버전마다 다른 폴더(v/<버전>/, tests/site.js)다 */
-export const HOME = new URL('../../', import.meta.url).href;
+export let HOME = new URL('../../', import.meta.url).href;
+/** 받던 파일이 매달렸다: 이제부터 같은 파일의 사본(배포한 사이트에만, tests/site.js)에서 받는다 (까닭은 js/boot.js의 spare에) @returns {boolean} 옮길 사본이 있었는지 */
+export const useSpare = () => { const from = HOME; HOME = from.replace(/(\/v\/[0-9a-f]{10})\/$/, '$1b/'); return HOME !== from; };
 // 보안 정책(Trusted Types)이 스크립트 주소에 요구하는 규칙: 이 버전의 js/ 파일과 사이트의 sw.js만 허락한다
 const checkURL = (u) => {
   if (u === 'sw.js') return new URL(u, location.href).href;

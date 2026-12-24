@@ -10,10 +10,11 @@
  * @typedef {object} Skin
  * @property {string} name  <html>에 붙는 클래스
  * @property {any[]} panes  띄울 곳. css가 둘 이상이면 모두를 감싸는 한 장. deep: 1은 창, 그보다 작으면 알림. over: 어느 창 위에 있는지. main: 주된 단추, slide: 자리가 바뀌면 미끄러져 간다, twin: 화면을 바꿀 때 서로 이어지는 막대, thumb: 고른 것 표지, plate: 누를 수 없는 바탕 판
- * @property {{ step: (dt: number, now: any) => boolean, values: () => any, tap?: (x: number, y: number) => boolean }} [air]  풍경 속에서 떠다니는 것. step은 장면마다 움직이고 아직 움직이는지 돌려준다(조작이 멈추면 잦아들어야 한다). values는 셰이더에 넘길 값, tap은 빈 곳을 눌렀을 때
+ * @property {{ step: (dt: number, now: any) => boolean, values: () => any, sprites?: () => any[], tap?: (x: number, y: number) => boolean }} [air]  풍경 속에서 떠다니는 것. step은 장면마다 움직이고 아직 움직이는지 돌려준다(조작이 멈추면 잦아들어야 한다). values는 셰이더에 넘길 값, sprites는 live 위에 하나씩 얹을 것 [셰이더, 네모, 값, [꼭짓점 수, 벌 수]] (제 꼭짓점 셰이더로 풀잎처럼 여럿을 한 번에 그릴 때만 넷째를 적는다), tap은 빈 곳을 눌렀을 때
  * @property {string} inside  캔버스 안에 있는 단추와 아이콘. 글자는 그려진 내용에서 가져와 얹는다
  * @property {string[]} [layers]  wall 위에 차례로 겹칠 셰이더의 이름. 복잡한 풍경은 겹으로 나눠야 번역이 동시에 되어 빨리 켜진다
  * @property {boolean} [wall]  셰이더 wall로 그린 풍경을 크기나 색이 바뀔 때 한 번만 그려 두고, field에서 wall로 읽는다 (그리기 무거운 바탕)
+ * @property {(colors: any) => string} [live]  wall을 읽어 움직이는 풍경을 그리는 셰이더의 이름 (색에 따라 다른 것을 쓸 수 있다). air가 움직일 때만 한 번 그려 두고, field는 그것을 wall로 읽는다 (여러 셰이더에 넣으면 번역이 그만큼 길어진다)
  * @property {string} field  바탕을 칠하는 GLSL: vec3 field(vec2 p)
  * @property {(scene: string) => Record<string, string | string[]>} frag  셰이더 ([꼭짓점 셰이더, 셰이더]로 적으면 제 꼭짓점 셰이더를 쓴다). page(내용을 화면에 까는 것)는 꼭 있어야 한다. over가 있으면 내용과 카드 위, 떠 있는 단추 아래에 덧그린다 (제자리에 있는 막대 바탕). last가 있으면 다 그린 화면(from)을 마지막에 한 번 거른다 (last2, last3이 있으면 앞의 결과를 이어서)
  * @property {(rgb: (css: string) => number[], state: { solid: boolean, sharp: boolean, options: any }) => any} colors  셰이더에 넘길 색
@@ -97,7 +98,7 @@ const shared = (SCENE) => ({
       // 받침은 판의 가장자리에 1픽셀 겹친다: 맞대기만 하면 화면 배율에 따라 둘 사이로 바탕이 비친다
       o = c * clamp(d + (ring > 0. ? 1.5 : .5), 0., 1.) * (1. - max(up, low)) * on;
     }`,
-  dark: GLSL + 'in vec2 at; out vec4 o; uniform float dim; void main() { o = vec4(0, 0, 0, dim + at.x * 0.); }',
+  dark: GLSL + 'in vec2 at; out vec4 o; uniform float dim; uniform vec3 dusk; void main() { o = vec4(dusk * dim, dim + at.x * 0.); }',
   // 작게 줄이기 (네 곳을 이웃과 함께 읽어 고르게)
   small: SCENE + `uniform float step1; void main() { vec4 s = vec4(0); for (int i = 0; i < 4; i++) s += content(at + (vec2(i & 1, i >> 1) - .5) * step1 * .5); s /= 4.; o = vec4(s.rgb + field(at) * (1. - s.a), 1); }`,
   blur: GLSL + `in vec2 at; out vec4 o; uniform vec2 view, dir; uniform sampler2D from;
@@ -251,21 +252,21 @@ export async function start(skin, { made, options, lost, keep, from }) {
     gl.bindTexture(gl.TEXTURE_2D, s.t); gl.texImage2D(gl.TEXTURE_2D, 0, fine && deepColor ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, fine && deepColor ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s.t, 0);
   };
-  let whole = target(), bent = target(), wall = target(), wall2 = target(), walled = '', strip = 0; const page = target(), small = [target(), target(), target(), target()]; // 둘은 1/4, 둘은 1/8 크기
+  let whole = target(), bent = target(), wall = target(), wall2 = target(), lively = target(), windy = true, walled = '', strip = 0; const page = target(), small = [target(), target(), target(), target()]; // 둘은 1/4, 둘은 1/8 크기
   let prev = target(), spare = target(); const pull = spring(0, 0, .0004);
   const grain = tex(); // 노이즈 열여섯 장을 세로로 이어 둔 그림
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 32, 512, 0, gl.RED, gl.UNSIGNED_BYTE, noise); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   let go = [0, 0, 1, 0], sink = [0, 0];
   // 작은 그림에 그릴 때는 위아래가 뒤집히지 않게 좌표를 바꾼다: 텍스처의 첫 줄이 화면의 맨 위다
   /** 한 번 그리기 @param {any} to 그릴 곳 (없으면 화면) */
-  const pass = (name, to, box, values) => {
+  const pass = (name, to, box, values, [points, copies] = [4, 1]) => {
     const { p, at } = prog[name]; let unit = 0;
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H);
-    for (const [k, v] of Object.entries({ ...colors, ...made.tiles, box, up: to && to !== whole && to !== bent ? -1 : 1, view: [W, H], px: dpr, page: page.t, prev: prev.t, dust: grain, beat0: draws, roll: scrolled * dpr, go, sink, soft: small[0].t, softer: small[2].t, wall: wall.t, ...skin.air?.values(), ...values })) {
+    for (const [k, v] of Object.entries({ ...colors, ...made.tiles, box, up: to && to !== whole && to !== bent ? -1 : 1, view: [W, H], px: dpr, page: page.t, prev: prev.t, dust: grain, beat0: draws, roll: scrolled * dpr, go, sink, soft: small[0].t, softer: small[2].t, wall: skin.live ? lively.t : wall.t, ...skin.air?.values(), ...values })) {
       const u = at[k]; if (!u) continue;
       if (u[1] === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(u[0], unit++); } else gl[SET[u[1]]](u[0], [].concat(v));
     }
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, points, copies);
   };
 
   /** 풍경(skin.wall)을 가로띠로 나눠 조금씩 그린다: 한 번에 그리면 느린 기기가 멈춘다. 다 그릴 때까지는 앞의 풍경을 쓴다. 다 되었으면 참 */
@@ -482,7 +483,7 @@ export async function start(skin, { made, options, lost, keep, from }) {
       trans.card = q.bottom > 0 && q.top < high ? [q.left, q.top, q.width, q.height] : [wide * .06, high * .06, wide * .88, high * .88];
     }
     if (pull.x || pull.to) { pull.to = 0; go1(pull.step(dt, 300, 30)); }
-    if (skin.air && skin.air.step(dt, { wide, high, dpr, scrolled, view: viewOf(), mouse, idle: now - touched, calm: calm.matches, cheer: !!doc.querySelector('#done[open]') })) moving = blurry = true;
+    if (skin.air && skin.air.step(dt, { wide, high, dpr, scrolled, view: viewOf(), mouse, idle: now - touched, calm: calm.matches, cheer: !!doc.querySelector('#done[open]') })) moving = blurry = windy = true;
     dress();
     canvas.requestPaint();
     if (moving) next();
@@ -614,7 +615,11 @@ export async function start(skin, { made, options, lost, keep, from }) {
       filled = true;
     }
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
-    if (skin.wall) { const old = wall; if (!scenery()) next(); if (wall !== old) stale = true; }
+    if (skin.wall) { const old = wall; if (!scenery()) next(); if (wall !== old) stale = windy = true; }
+    if (skin.live && (windy || soak || lively.w !== W || lively.h !== H)) {
+      windy = false; stale = true; room(lively, W, H, true); pass(skin.live(colors), lively, [0, 0, W, H], { wall: wall.t });
+      if (colors.airy > 0 && skin.air?.sprites) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); for (const [name, box, values, many] of skin.air.sprites()) pass(name, lively, box, values, many); gl.disable(gl.BLEND); }
+    }
     if (typeof skin.still === 'function' ? skin.still(panes) : skin.still) { stale = false; blurry = true; }
     else if (stale || changed || go[2] < 1 || blurry) {
       stale = false; blurry = go[2] < 1; // 바뀜이 끝난 다음 한 번 더 흐린다

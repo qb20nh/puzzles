@@ -1,5 +1,5 @@
 // 퍼즐 스크립트 받기. 첫 화면에는 목록만 필요하므로 퍼즐 스크립트는 고를 때 받는다 (느린 네트워크)
-import { HOME, scriptURL } from './dom.js';
+import { HOME, scriptURL, useSpare } from './dom.js';
 
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
 /** @typedef {import('../types').Puzzle} Puzzle */
@@ -14,11 +14,17 @@ const loading = new Map();
 const loadScript = (f) => {
   if (!loading.has(f))
     loading.set(f, new Promise((resolve, reject) => {
-      const el = document.createElement('script');
-      el.src = scriptURL('js/' + f);
-      el.onload = resolve;
-      el.onerror = () => { loading.delete(f); el.remove(); reject(new Error(f)); }; // 다음에 다시 시도할 수 있게
-      document.head.appendChild(el);
+      let left = 1;
+      const add = () => {
+        const el = document.createElement('script');
+        el.src = scriptURL('js/' + f);
+        el.onload = () => { clearTimeout(late); resolve(undefined); };
+        el.onerror = () => { el.remove(); if (--left) return; clearTimeout(late); loading.delete(f); reject(new Error(f)); }; // 다음에 다시 시도할 수 있게
+        document.head.appendChild(el);
+      };
+      // 오래 매달리면 사본도 불러 먼저 오는 것을 쓴다. 둘 다 와도 같은 파일이라 먼저 온 것이 쓰인다
+      const from = HOME, late = setTimeout(() => { if (HOME !== from || useSpare()) { left++; add(); } }, 5000);
+      add();
     }));
   return loading.get(f);
 };

@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#faf8f3" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#18181a" media="(prefers-color-scheme: dark)">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tsLUP0I85dA/2oab+lrmVFhH9/cDZNJeHlWV5JWtX84='; style-src 'self' 'sha256-r7pQN5j6+nhE0HsnQdzCIrVpl87z6xgvHJyuj2D3oVo='; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types pz">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NUxwNwb6JFvYVR6o+Ynt5jKRBFoLqt/fggD7R2jmbzs='; style-src 'self' 'sha256-r7pQN5j6+nhE0HsnQdzCIrVpl87z6xgvHJyuj2D3oVo='; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types pz">
   <!-- 목록을 다 읽기 전에 빈 화면을 한 번 그리지 않게 (느린 기기에서 그만큼 늦어진다) -->
   <link rel="expect" href="#fcredits" blocking="render">
   <title>심심풀이 퍼즐</title>
@@ -130,6 +130,28 @@ e.className = cls;
 e.textContent = text || '';
 return parent.appendChild(e);
 };
+const whole = document.documentElement, app = document.querySelector('script[type=module]').getAttribute('src'), ours = /^(v\/[0-9a-f]+)\/js\//.exec(app);
+const at1 = (f, b) => new URL(ours[1] + b + '/' + f, location.href).href, came = (f) => performance.getEntriesByName(at1(f, '')).length > 0;
+const spare = () => {
+const css = 'style.css', parts = ['js/common.js', 'js/catalog.js', 'js/app/all.js'];
+Promise.all([css, ...parts].map((f) => fetch(at1(f, 'b')).then((r) => (r.ok ? r.text() : Promise.reject(r))))).then(async () => {
+const l = /** @type {HTMLLinkElement | null} */ (document.querySelector('link[rel=stylesheet]'));
+if (l && !came(css)) l.href = at1(css, 'b');
+while (document.readyState === 'loading') await new Promise((r) => setTimeout(r, 50));
+if (whole.classList.contains('routed') || parts.every(came)) return;
+window.stop();
+for (const f of parts) await import(at1(f, 'b'));
+}).catch(() => {});
+};
+let got = -1, still = 0;
+const watch = () => {
+if (whole.classList.contains('routed')) return;
+const n = performance.getEntriesByType('resource').length;
+still = n === got ? still + 1 : 0;
+got = n;
+if (still < 4) setTimeout(watch, 1000); else spare();
+};
+if (ours) setTimeout(watch, 1000);
 const CELLS = {
 skyscraper: [5, 5, 6], numberlink: [6, 7, 7], shikaku: [5, 8, 12], numbrix: [5, 6, 7], binairo: [6, 8, 10], seen: [6, 8, 9], queens: [6, 8, 10],
 jigsaw: [6, 9, 9], kakuro: [7, 8, 10], hitori: [5, 7, 10], masyu: [6, 8, 10], tilt: [6, 7, 8], pipes: [5, 7, 9], tapa: [6, 8, 10], lits: [6, 7, 9],

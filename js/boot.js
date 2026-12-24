@@ -1,6 +1,7 @@
 // 첫 화면이 그려지기 전에 도는 작은 스크립트. tests/readme.js가 주석을 빼고 index.html 안에 그대로 넣는다 (CSP에는 그 해시만).
 // 따로 받으면 느린 네트워크에서 한 번 더 오가는 동안 엉뚱한 목록이 보인다. 고치면 bun run readme를 돌린다
 // - pzBlank: 문제가 나오기 전에 보일 빈 판(칸 선)과 '불러오는 중' 표지, 아래 단추판 자리 (js/app/space.js도 쓴다)
+// - 파일 하나가 매달려 앱이 뜨지 않으면 사본으로 켠다
 // - 퍼즐 주소로 바로 열었으면 목록 대신 퍼즐 화면과 빈 판을 보이고, 그 퍼즐에 쓸 파일을 미리 받기 시작한다
 (function () {
   const get = (id) => document.getElementById(id);
@@ -10,6 +11,30 @@
     e.textContent = text || '';
     return parent.appendChild(e);
   };
+  // 배포한 직후 몇 분은 중간 서버(Cloudflare)가 새 파일 하나를 1분 넘게 붙들고 있을 때가 있다. 같은 주소를 다시 불러도 함께 매달리므로,
+  // 4초 동안 아무것도 더 오지 않으면 다른 주소에 둔 사본(v/<버전>b/, tests/site.js)을 받는다. 다 받을 때까지 앱이 뜨지 않았을 때만 바꿔 켠다
+  const whole = document.documentElement, app = document.querySelector('script[type=module]').getAttribute('src'), ours = /^(v\/[0-9a-f]+)\/js\//.exec(app);
+  const at1 = (f, b) => new URL(ours[1] + b + '/' + f, location.href).href, came = (f) => performance.getEntriesByName(at1(f, '')).length > 0;
+  const spare = () => {
+    const css = 'style.css', parts = ['js/common.js', 'js/catalog.js', 'js/app/all.js'];
+    Promise.all([css, ...parts].map((f) => fetch(at1(f, 'b')).then((r) => (r.ok ? r.text() : Promise.reject(r))))).then(async () => {
+      const l = /** @type {HTMLLinkElement | null} */ (document.querySelector('link[rel=stylesheet]'));
+      if (l && !came(css)) l.href = at1(css, 'b'); // 스타일이 매달리면 그 뒤의 화면(창)을 아직 읽지 않았다. 끊지 않고 주소만 바꾸면 이어서 읽는다
+      while (document.readyState === 'loading') await new Promise((r) => setTimeout(r, 50));
+      if (whole.classList.contains('routed') || parts.every(came)) return;
+      window.stop(); // 매달린 스크립트를 끊는다: 나중에 와서 두 번 돌지 않게
+      for (const f of parts) await import(at1(f, 'b'));
+    }).catch(() => {});
+  };
+  let got = -1, still = 0;
+  const watch = () => {
+    if (whole.classList.contains('routed')) return;
+    const n = performance.getEntriesByType('resource').length;
+    still = n === got ? still + 1 : 0;
+    got = n;
+    if (still < 4) setTimeout(watch, 1000); else spare();
+  };
+  if (ours) setTimeout(watch, 1000);
   // 한 줄의 칸 수: 쉬움·보통·어려움 (tests/check.js가 실제 판과 견준다). 없는 퍼즐은 칸 선 없이 테두리만 보인다
   const CELLS = {
     skyscraper: [5, 5, 6], numberlink: [6, 7, 7], shikaku: [5, 8, 12], numbrix: [5, 6, 7], binairo: [6, 8, 10], seen: [6, 8, 9], queens: [6, 8, 10],

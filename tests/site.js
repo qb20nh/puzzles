@@ -75,6 +75,8 @@ for (const c of commits) {
 const version = versionOf('HEAD'), page = path.join(out, 'index.html');
 if (!seen.has(version)) throw new Error('지금 버전의 폴더가 없다');
 let n = 0;
+// 지금 버전의 사본을 다른 주소에도 둔다: 중간 서버가 파일 하나를 붙들고 있으면 화면이 이쪽에서 받는다 (js/boot.js의 spare, js/app/loader.js)
+fs.cpSync(path.join(out, 'v', version), path.join(out, 'v', version + 'b'), { recursive: true });
 const html = fs.readFileSync(page, 'utf8').replace(/^\s*<!--[\s\S]*?-->\n/gm, '').replace('"js/app/main.js"', '"js/app/all.js"').replace(/^\s*<link rel="modulepreload".*\n/gm, '').replace(/(\s(?:src|href)=")((?:js\/|icons\/|style\.css)[^"]*")/g, (_, a, b) => { n++; return `${a}v/${version}/${b}`; });
 fs.writeFileSync(page, html);
 // 가리키는 파일이 모두 있는지

@@ -12,7 +12,7 @@
   --paper: #f3f3f3; --ink: #1a1a1a; --muted: #5c5c5c; --line: #c4c4c4; --accent: #003e92; --main: #0067c0; --mica: #0078d4; --good: #0f7b0f; --bad: #a81c10; --sel: #dcecf9; --card: #fff; --on-ink: #fff;
   --pal-l: .62; --pal-c: .15; --tone: #000; --drop: #000;
   --ctl: #fdfdfd; --ctl-over: #f6f6f6; --ctl-down: #f5f5f5; --ctl-off: #f5f5f5; --rims: .06 .16 1; --rims-main: -.08 .4 1; --main-over: #1975c5; --main-down: #3183ca;
-  --pane: #fbfbfb; --pane-over: #f6f6f6; --pane-down: #f5f5f5; --fly: #f9f9f9; --layer: #fff; --done: #dff6dd;
+  --pane: #fbfbfb; --pane-over: #f6f6f6; --pane-down: #f5f5f5; --fly: #f9f9f9; --layer: #fff; --done: #dff6dd; --slab: #e0e2e7;
   --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 27%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
   --mix-piece: 21%; --bin-up: .155; --mix-pipe: 36%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in srgb, var(--ink) 86%, var(--card)); --mix-quiet: 29%;
   --r-s: 4px; --r-m: 4px; --r: 4px; --r-l: 8px; --h1: 32px;
@@ -23,7 +23,7 @@
     --paper: #202020; --ink: #fff; --muted: #d8d8d8; --line: #6b6b6b; --accent: #99ebff; --main: #4cc2ff; --mica: #2f6fe0; --good: #8fe283; --bad: #ffc2c9; --sel: #113f56; --card: #232323; --on-ink: #000;
     --pal-l: .77; --pal-c: .14; --tone: #fff; --drop: #000;
     --ctl: #2d2d2d; --ctl-over: #323232; --ctl-down: #272727; --ctl-off: #2a2a2a; --rims: .07 .095 0; --rims-main: .08 -.14 1; --main-over: #48b2e9; --main-down: #43a2d2;
-    --pane: #2b2b2b; --pane-over: #323232; --pane-down: #272727; --fly: #2c2c2c; --layer: #2b2b2b; --done: #393d1b;
+    --pane: #2b2b2b; --pane-over: #323232; --pane-down: #272727; --fly: #2c2c2c; --layer: #2b2b2b; --done: #393d1b; --slab: #343638;
     --lit: oklch(.61 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
     --mix-piece: 38%; --bin-up: .08; --mix-pipe: 47%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));
   }
@@ -166,6 +166,12 @@
 .winui .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
 .winui .ccell { fill: var(--unlit); }
 .winui .ccell.lit { fill: var(--lit); }
+/* 내가 칠한 칸은 강조색, 처음부터 있던 벽은 먹색 */
+:root.winui { --bad-on-paint: var(--bad-on-shade); --paint: var(--main); }
+.winui :is(.ncell, .tpcell, .lcell).on { fill: var(--paint); }
+.winui .gline.on { stroke: color-mix(in srgb, var(--card) 42%, var(--paint)); }
+.winui .kblack { stroke: var(--kedge); stroke-width: .4; }
+.winui .kwall { stroke-linecap: round; stroke-width: .8; }
 @media (prefers-reduced-motion: no-preference) { .winui :is(.kpiece, .tblock, .ptile) { transition: transform .25s cubic-bezier(0, 0, 0, 1); } }
 
 /* 세로로 쌓는 화면 */

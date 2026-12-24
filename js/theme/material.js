@@ -1,6 +1,7 @@
 // 머티리얼 테마. 사용자가 받겠다고 할 때만 받는다 (js/app/theme.js). 화면을 옮기고 움직이는 일은 공통 엔진(theme.js)이 맡고, 여기에는 모양만 있다.
 // 구글 머티리얼 3 익스프레시브(https://m3.material.io)의 수치를 따른다: 색 하나에서 모든 색을 만들고, 누르면 모서리가 바뀌고, 누른 자리에서 물결이 번지고, 카드가 커져 화면이 된다.
 // 바탕색은 CSS의 --fill에 적는다 (단추의 글자는 캔버스보다 위에 있으므로 background에 칠하면 물결이 가려진다). tests/contrast.js도 --fill로 잰다
+import { ROLE, pieces, bounce } from './pieces.js';
 import { GLSL, rounds, clamp, lerp, smooth, ready as prepare, start as run } from './theme.js';
 
 /** 퍼즐마다의 색상: 그 퍼즐 아이콘의 주된 색 */
@@ -79,10 +80,30 @@ const frag = (SCENE) => ({
 /** 아이콘마다 다른 모양 [골의 수, 깊이, 바뀐 뒤 골의 수, 깊이] */
 const COOKIES = [[8, .05, 5, .06], [4, .07, 8, .045], [12, .03, 4, .08], [6, .055, 9, .04], [5, .06, 12, .03], [9, .04, 6, .06], [3, .06, 7, .05], [7, .05, 4, .07]];
 
+/** 판의 재질: 그림자 없는 색면. 칸은 짙은 바탕에 놓인 둥근 타일, 칠한 칸은 서로 이어 붙어 한 덩이가 되고, 조각은 저마다 다른 모양을 가진다 */
+const board = pieces({
+  ring: 10, round: 28, puck: 4.1, pop: bounce(.3, 19, 8.5),
+  r: { [ROLE.WELL]: 2.4, [ROLE.BLOCK]: 3.2, [ROLE.REGION]: 3, [ROLE.TILE]: 4.7, [ROLE.SHEET]: 3.4, [ROLE.MOVER]: 3.6, boxed: 3.4, 'bin v0': 2.4, 'seen v0': 2.4, 'seen v2': 2.4 },
+  gap: { [ROLE.WELL]: .32, [ROLE.BLOCK]: .32, [ROLE.REGION]: .32, [ROLE.TILE]: .3, [ROLE.MOVER]: .4, boxed: 0, kgrid: 1 },
+  forms: { 'bin v1': [8, .055], tblock: [6, .06], island: [9, .05], psrc: [8, .07], puck: [8, .05] },
+  look: `uniform vec3 slab;
+vec2 fall() { return vec2(0, 3. * px); }
+vec4 outer(float d) { float line = halo * clamp(2. - abs(d - 3.5 * px) / px, 0., 1.); return vec4(focus * line, line); }
+vec4 shadow() { if (K.y != MOVER) return vec4(0); float a = .20 * smoothstep(4. * px, -px, D2) + .10 * smoothstep(12. * px, -px, D2); return vec4(drop * a, a) * C.a; }
+vec4 paint(float d) {
+  float r = K.y, a = C.a; vec3 c = C.rgb;
+  if (r == SLAB) return vec4(slab, 1);
+  if (r == WELL || r == REGION) { bool here = hotOn > 0. && all(lessThan(abs(mouse - R.xy), R.zw)); c = mix(c, r == REGION ? ink : slab, r == REGION ? .20 * seam(.6 * px) : 0.); if (r == WELL) c = fence(c, d); if (here) c = mix(c, focus, .12 * hotOn); return vec4(c, 1); }
+  if (r == PICK) return vec4(mix(c, focus, clamp(d + 3. * px + .5, 0., 1.)), 1);
+  if (r == BLOCK) c = joint(c);
+  float e = rim(d); c = mix(c, E.rgb, e); a = mix(a, 1., e); return vec4(c * a, a);
+}`,
+});
+
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'material', panes, inside, field, frag, vars, cardVars, drops: [['#board.blank > .boardph, #board:not(.blank) > .board', { ring: 8, body: 'band' }]], grow: true, rise: true, wave: true, bend: true, still: true,
-  colors: (rgb) => ({ band: rgb('var(--band)'), low: rgb('var(--low)') }),
+  name: 'material', panes, inside, field, frag, vars, cardVars, board, drops: [['#board.blank > .boardph', { ring: 8, body: 'band' }]], grow: true, rise: true, wave: true, bend: true, still: true,
+  colors: (rgb) => ({ slab: rgb('var(--slab)'), band: rgb('var(--band)'), low: rgb('var(--low)') }),
   press: { size: 0, px: 0, lean: 0 },
   springs: { press: [800, 34], open: [380, 31], close: [380, 39], view: [200, 22.6] }, // 공간 용수철 fast(잦아듦 .6)·default(.8)·slow(.8). 닫을 때는 튀지 않는다
   dim: () => .32,

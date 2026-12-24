@@ -31,6 +31,7 @@
 .themed .shade { background: none; }
 .themed .themelid { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 19; pointer-events: none; } /* 창의 바탕. 막대의 글자(5)보다 위, 창의 글(21)보다 아래라서 창이 글자를 정말로 덮는다 */
 .themed .sheet[open], .themed .sheet, .themed .done, .themed .done[open] { transition: display .5s allow-discrete; } /* 닫힌 뒤에도 단추로 되돌아갈 때까지 남아 있는다. 움직임은 theme.js가 맡는다 */
+:root.themeopen .toast { background: var(--fill, var(--card)); } /* 캔버스가 그리는 바탕은 창의 글보다 아래다: 창이 열려 있으면 알림이 제 바탕을 갖는다 */
 .themed dialog:not([open]) { pointer-events: none; }
 .themed :is(.sheet, .sheet *) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 38%, transparent) transparent; }
 
@@ -47,6 +48,13 @@
 .themed :is(.sheet, .done) > * { --round: initial; }
 .themed .board:focus-visible { outline: none; } /* 초점 테두리도 받침과 함께 캔버스가 그린다 */
 .themed .cards > li::before { content: none; }
+
+/* ---- 판의 조각 ---- 칸, 조각, 선은 캔버스가 테마의 재질로 그린다 (pieces.js). 여기서는 감추기만 한다: 색(fill, stroke)은 그대로 두어야 캔버스와 tests/contrast.js가 읽는다 */
+.themed.themebits .board { background: none; }
+.themed.themebits .board :is(.cell, .bin, .seen, .ncell, .hcell, .tpcell, .lcell, .tcell, .ccell, .pcell, .kgrid, .kbed, .kblack, .twall, .cwall, .sblock, .qcell, .piece:not(.drag), .end, .island, .pearl, .mend, .send, .psrc, .pjoint, .mendhalo, .path, .spath, .mline, .mhalo, .dot, .kwall, .link, .qwall, .nfive, .bridge, .pipe, .kpiece rect:not(.ksel), .tblock rect) { fill-opacity: 0; stroke-opacity: 0; }
+.themed.themebits .board.board .island.err.err { stroke-opacity: 1; } /* 틀린 섬은 색을 가리지 못해도 알 수 있게 점선 테두리를 그대로 둔다 */
+.themed.themebits .board .send { fill: var(--card); } /* 길의 끝 고리: 속을 채워 숫자 둘레에 길 색이 남지 않는다 */
+.themed.themebits .board :is(.frame, .corners, .gline, .qgrid) { visibility: hidden; }
 
 /* 푼 문제 수와 풀던 판의 꼬리표를 카드 안에 두는 테마에서는 제목과 같은 줄에 놓고, 자리가 모자라면 제목 아래 줄로 내린다. 겹쳐 띄우면 좁은 카드에서 제목을 가린다 */
 .themed:not(.crayon, .c64) .card { flex-flow: row wrap; place-content: center flex-start; align-items: center; column-gap: 8px; }

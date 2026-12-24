@@ -1,5 +1,6 @@
 // 유리 테마. 사용자가 받겠다고 할 때만 받는다 (js/app/theme.js). 화면을 캔버스로 옮기고 움직이는 일은 공통 엔진(theme.js)이 맡고, 여기에는 유리의 모양만 있다: 뒤가 휘어 보이는 유리 한 장을 막대·단추·창 자리마다 그린다.
 // 애플 휴먼 인터페이스 지침의 Materials와 Motion을 따른다: 유리는 조작하는 것에만, 색은 주된 단추 하나에만 넣는다.
+import { ROLE, pieces, bounce } from './pieces.js';
 import { SHAPE, lerp, smooth, clamp, ready as prepare, start as run } from './theme.js';
 
 /** 바탕에 까는 색의 세기 */
@@ -36,23 +37,27 @@ const frag = (SCENE) => ({
       o = vec4(c, 1);
     }`,
   // 유리 한 장. 가장자리가 볼록한 두께를 가진 유리로 보고 빛이 꺾이는 대로(스넬의 법칙) 뒤의 장면을 옮겨 읽는다
-  glass: SCENE + SHAPE + `uniform sampler2D soft, softer; uniform vec4 rect, accent, glow; uniform vec3 card, ink, label; uniform vec2 light; uniform float r, on, deep, plate, shift, milk, fill, lo, hi, disp;
+  glass: SCENE + SHAPE + `uniform sampler2D soft, softer; uniform vec4 rect, accent, glow; uniform vec3 card, ink, label; uniform vec2 light; uniform float r, on, deep, plate, shift, milk, fill, lo, hi, disp; uniform int prism, taps;
     float sd(vec2 p) { return box1(p, rect, r, deep); }
     vec3 behind(vec2 p, float sharp) { vec3 c = mix(texture(soft, p / view).rgb, texture(softer, p / view).rgb, max(deep, plate)); return sharp > 0. ? mix(c, scene(p), sharp) : c; }
     void main() {
-      float d = sd(at);
+      float d = 0., low = 0.; vec2 n = vec2(0);
+      for (int i = 0; i < taps; i++) { // 가장자리까지의 거리, 가장자리의 방향, 그림자. sd를 부르는 자리를 하나로 모아야 번역이 빠르다
+        vec2 s = i == 1 ? vec2(.75, 0) : i == 2 ? vec2(-.75, 0) : i == 3 ? vec2(0, .75) : i == 4 ? vec2(0, -.75) : vec2(0);
+        float v = sd(at + s - (i == 5 ? vec2(0, px * mix(4., 12., deep)) : vec2(0))); if (i == 0) d = v; else if (i == 5) low = v; else n += s * v;
+      }
       vec3 back = texture(softer, at / view).rgb; float busy = abs(dot(texture(soft, at / view).rgb - back, Y)); // 뒤가 글자처럼 복잡하면 그림자를 짙게
-      float shade = ((.07 + .08 * (1. - dot(back, Y)) + min(busy * .8, .1) + .08 * deep) * exp(-max(sd(at - vec2(0, px * mix(4., 12., deep))), 0.) / (px * mix(7., 22., deep))) + .05 * exp(-max(d, 0.) / px)) * on * (1. - .82 * plate);
+      float shade = ((.07 + .08 * (1. - dot(back, Y)) + min(busy * .8, .1) + .08 * deep) * exp(-max(low, 0.) / (px * mix(7., 22., deep))) + .05 * exp(-max(d, 0.) / px)) * on * (1. - .82 * plate);
       float cover = clamp(.5 - d, 0., 1.);
       if (cover <= 0.) { o = vec4(0, 0, 0, shade); return; }
-      vec2 e = vec2(.75, 0), n = normalize(vec2(sd(at + e.xy) - sd(at - e.xy), sd(at + e.yx) - sd(at - e.yx)) + 1e-5);
+      n = normalize(n + 1e-5);
       float w = min(min(rect.z, rect.w) * .5, px * mix(16., 30., deep)), t = clamp(1. + d / w, 0., .985), t4 = t * t * t * t;
       float tall = pow(1. - t4, .25), slope = t * t * t / pow(1. - t4, .75);
-      vec3 N = normalize(vec3(n * slope, 1.)), c;
+      vec3 N = normalize(vec3(n * slope, 1.)), c = vec3(0);
       float sharp = label.z > 0. || plate > 0. ? 0. : smoothstep(.15, .8, t) * mix(.75, .35, deep) * (1. - fill), far = w * mix(.95, .8, deep) * (tall + .35) * on;
-      for (int i = 0; i < 3; i++) { // 색마다 꺾이는 정도가 조금씩 달라 가장자리에 무지갯빛이 번진다
+      for (int i = 0; i < prism; i++) { // 색마다 꺾이는 정도가 조금씩 달라 가장자리에 무지갯빛이 번진다
         vec3 R = refract(vec3(0, 0, -1), N, 1. / (1.5 + (float(i) - 1.) * disp));
-        c[i] = behind(at + R.xy / -R.z * far, sharp)[i];
+        c += behind(at + R.xy / -R.z * far, sharp) * vec3(i == 0, i == 1, i == 2);
       }
       float g = dot(c, Y);
       c = mix(vec3(g), c, 1.35);                                    // 뒤의 색이 유리에 짙게 밴다
@@ -101,10 +106,58 @@ const frag = (SCENE) => ({
     }`,
 });
 
+/** 판 받침의 색: 뒤의 색에 카드 색을 섞는 비율과 그 위에 글자색을 섞는 비율. tests/contrast.js가 이 값으로 잰다 */
+export const BED = { light: [.55, .11], dark: [.74, .1] };
+const bed = (i) => `mix(${BED.light[i].toFixed(2)}, ${BED.dark[i].toFixed(2)}, night)`;
+/** 판의 재질: 두꺼운 색유리. 판은 뒤의 색이 비치는 유리 한 장, 칸은 거기에 얕게 판 자리, 조각은 볼록한 유리, 선은 유리관이다 */
+const board = pieces({
+  ring: 9, round: 22, puck: 3.9, pop: bounce(.55, 17, 9),
+  r: { [ROLE.WELL]: 1.7, [ROLE.BLOCK]: 1.9, [ROLE.REGION]: 2, [ROLE.TILE]: 2.7, [ROLE.SHEET]: 2.4, [ROLE.MOVER]: 2.6, boxed: 2.6, 'bin v0': 2.7, 'seen v0': 2.7 },
+  gap: { [ROLE.WELL]: .28, [ROLE.BLOCK]: .4, [ROLE.REGION]: .34, [ROLE.TILE]: .1, [ROLE.MOVER]: .45, boxed: 0, kgrid: 1, 'bin v0': .1, 'seen v0': .1 },
+  look: `const vec2 SUN = vec2(-.503, -.864);
+float high() { return K.y == MOVER ? 1.7 : K.y == BLOCK ? .7 : 1.; }
+vec2 fall() { return shade1 > .5 ? -SUN * 2.2 * px * high() : vec2(0, 10. * px); }
+vec4 outer(float d) { float s = .16 * exp(-max(D2, 0.) / (px * 16.)) + .10 * exp(-max(d, 0.) / (px * 1.6)), line = halo * clamp(2. - abs(d - 3.5 * px) / px, 0., 1.); return vec4(mix(drop * s, focus, line), mix(s, 1., line)); }
+vec4 shadow() { // 색유리의 그림자에는 유리의 색이 비친다
+  float r = K.y; if (r == PICK || r == FLAT || r == SHEET || r == REGION) return vec4(0);
+  float up = high(), d = D2, a = (.30 * smoothstep(9. * px * up, -2. * px, d) + .14 * smoothstep(2.5 * px, -px, d)) * max(C.a, E.a > 0. ? .4 : 0.);
+  return vec4(mix(C.rgb * .45, drop, night > .5 ? 1. : .35) * a, a) * (night > .5 ? 1.5 : 1.);
+}
+vec4 paint(float d) {
+  float r = K.y; vec2 n = N; float lit = dot(n, SUN), line = smoothstep(-1.7 * px, -.2 * px, d), bent = clamp(1. + d / (r == SLAB ? 13. * px : min(min(R.z, R.w), 9. * px)), 0., 1.);
+  vec3 back = ground(at - n * bent * bent * 36. * px); // 뒤의 색: 가장자리로 갈수록 꺾여 보인다
+  if (r == FLAT) return vec4(C.rgb, 1);
+  if (r == SLAB) {
+    float t = clamp(1. + d / (13. * px), 0., 1.); vec3 c = mix(back, card, ${bed(0)}); c = mix(c, ink, ${bed(1)});
+    c += line * (.10 + .75 * pow(max(lit, 0.), 3.) + .4 * pow(max(-lit, 0.), 4.)) * (night > .5 ? .5 : 1.) + .05 * t * t * max(lit, 0.) * (1. - night); return vec4(c, 1);
+  }
+  if (r == WELL || r == REGION) { // 유리에 얕게 판 자리: 빛 쪽 가장자리에 그늘, 맞은쪽에 빛
+    float t = clamp(1. + d / (6. * px), 0., 1.); vec3 c = C.rgb; bool here = hotOn > 0. && all(lessThan(abs(mouse - R.xy), R.zw));
+    c = mix(c, ink, (r == WELL ? .13 : .05) * t * t * max(lit, 0.)); c += line * .5 * max(-lit, 0.) * (night > .5 ? .25 : 1.); if (r == REGION) { c = mix(c, vec3(1), line * .55 * max(lit, 0.)); c = mix(c, ink, .18 * seam(.5 * px)); }
+    if (r == WELL) c = fence(c, d); if (here) c = mix(c, focus, .10 * hotOn); return vec4(c, 1);
+  }
+  if (r == PICK) { float ring = clamp(d + 2.2 * px + .5, 0., 1.), t = clamp(1. + d / (9. * px), 0., 1.); vec3 c = mix(C.rgb, focus, .16 * t * t); return vec4(mix(c, focus, ring), 1); }
+  float half1 = K.z == 2. ? K.x : K.z == 3. ? F.z : min(R.z, R.w), w = min(half1, px * (r == MOVER ? 13. : 9.)), t = clamp(1. + d / w, 0., 1.), t3 = t * t * t; vec3 c = C.rgb; float a = C.a;
+  if (r == SHEET) { c = C.rgb; a = mix(C.a, min(1., C.a + .28), t3); c = mix(c, vec3(1), line * .5 * max(lit, 0.)); float e = rim(d); a = mix(a, 1., e); c = mix(c, E.rgb, e); return vec4(c * a, a); }
+  float dark1 = 1. - dot(c, vec3(.2126, .7152, .0722));
+  if (r == BLOCK) { c = joint(mix(c, back, .10 * t + .05)); }
+  if (r == MOVER || r == TILE) c *= 1. + .07 * dot((at - R.xy) / R.zw, -SUN); // 두꺼운 색유리는 빛이 빠져나가는 쪽이 밝다
+  // 볼록한 유리: 들어온 빛이 맞은편 가장자리에 모여 밝고, 빛 쪽 어깨에 또렷한 반사가 앉는다
+  c = mix(c, c * .80, t3 * max(lit, 0.) * .7); c = mix(c, min(c * 1.32 + .08, 1.), t * t * max(-lit, 0.) * .75);
+  float shoulder = smoothstep(.30, .62, t) * smoothstep(1., .72, t); c += shoulder * pow(max(lit, 0.), 2.) * mix(.12, .46, dark1);
+  c += line * (.10 + .75 * pow(max(lit, 0.), 2.) + .35 * pow(max(-lit, 0.), 3.)) * mix(.35, .8, dark1);
+  if (r == TUBE || r == PIPE) { float mid = smoothstep(.55, .05, abs((d + half1 * .78) / half1)); c += mid * .10; }
+  if (r == PUCK || r == BEAD) { // 진주와 구슬: 빛 쪽 어깨에 둥근 반사, 맞은쪽 아래로 옅은 그늘
+    vec2 q = (at - R.xy) / R.zw; c = mix(c, mix(c, ink, .16), smoothstep(-.1, 1.15, dot(q, -SUN)) * (1. - dark1)); c += smoothstep(.34, .05, length((q - SUN * .52) * vec2(1, 1.25))) * F.w * mix(.0, .55, smoothstep(.55, .95, dark1)); // 글자가 있는 구슬에는 반사를 얹지 않는다
+    float e = rim(d); c = mix(c, E.rgb * (1. + .25 * max(-lit, 0.)) + .30 * pow(max(lit, 0.), 3.), e); a = mix(a, 1., e); if (a <= 0.) return vec4(0); }
+  return vec4(clamp(c, 0., 1.) * a, a);
+}`,
+});
+
 /** 그림자. 카드는 마우스를 올리면 조금 더 뜬다 (hot). 판은 흰 받침까지 */
 const drops = /** @type {[string, any][]} */ ([
   ['.card', { near: [1, 2, 0, .05], far: [6, 20, 0, .06], hot: [[2, 4, 0, .06], [12, 32, 0, .12]] }], ['.stargets li', { near: [1, 6, 0, .09] }],
-  ['#board.blank > .boardph, #board:not(.blank) > .board', { ring: 7, body: 'card', far: [8, 30, 4, .1] }], ['.loading', { far: [4, 24, 0, .16] }],
+  ['#board.blank > .boardph', { ring: 7, body: 'card', far: [8, 30, 4, .1] }], ['.loading', { far: [4, 24, 0, .16] }],
 ]);
 /** 막대의 아이콘 가장자리에서 빛이 도는 쪽이 빛난다. 돌아가는 그러데이션을 CSS로 두면 크롬이 처음 그릴 때 1초 넘게 멈추므로, 그래픽 장치를 거치지 않는 작은 그림에 직접 그린다 */
 let lit = /** @type {HTMLCanvasElement | null} */ (null), litWas = '';
@@ -119,7 +172,7 @@ const glint = (brand, { dpr, colors, turn }) => {
 
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'glass', panes, inside, field, frag, drops, glint, off: () => { lit?.remove(); lit = null; },
+  name: 'glass', panes, inside, field, frag, drops, board, glint, off: () => { lit?.remove(); lit = null; },
   colors: (rgb, { solid, sharp, options }) => { // options.clear: 기기에서 투명 효과를 껐어도 투명하게
     const hue = (h) => rgb('oklch(var(--field-l) var(--field-c) ' + h + ')');
     return { hue: [...hue(285), ...hue(195), ...hue(45)], tint: sharp ? 0 : TINT, dusty: sharp ? 0 : 1, fill: sharp ? 1 : solid && !options.clear ? .9 : 0 };
@@ -137,7 +190,7 @@ const skin = {
     if (p.icon) { draw('icon', box, { ...own, rect, r, on, light: beam, card, hi: pal.hi[0], tilt: [light.x + .5, light.y + .86], glow: [glow.x * dpr, glow.y * dpr, 70 * dpr, calm ? 0 : near1 * .22] }); return; }
     const grown = deep === 1 && p.src ? smooth(0, .5, p.morph.x) : 1;
     const heat = pressed ? glow.on * .3 : p.hot * .07 + (p.grow.x > .01 ? glow.on * .3 * clamp(p.grow.x) : 0);
-    draw('glass', box, { ...own,
+    draw('glass', box, { ...own, prism: 3, taps: 6,
       rect, r, on: smooth(0, 1, on), deep, plate, disp: calm ? 0 : .045, light: beam, card, lo, hi, fill: p.thumb ? .94 : colors.fill,
       milk: inside ? .4 : plate ? .66 : lerp(.14, .66, deep * grown), label,
       accent: [...colors.main, p.main ? 1 : 0], glow: [glow.x * dpr, glow.y * dpr, 80 * dpr, heat], ...(p.thumb ? { card: knob, ink: knob } : {}),

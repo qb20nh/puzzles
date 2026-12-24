@@ -13,7 +13,7 @@ const PLACES = {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** 크롬을 하나 띄운다. 다 쓰면 close()로 닫는다 (프로필도 지운다) */
-async function open() {
+async function open({ hang = 0 } = {}) { // hang: 이만큼(ms) 대답이 없으면 화면이 끝나지 않는 반복에 빠진 것으로 보고, 멈춘 줄을 적고 그만둔다
   const chrome = process.env.CHROME || (PLACES[process.platform] || []).find((f) => fs.existsSync(f));
   if (!chrome) throw new Error('크롬을 찾지 못했습니다. 환경 변수 CHROME에 자리를 적으십시오.');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pz-chrome-'));
@@ -29,7 +29,7 @@ async function open() {
   const list = await (await fetch(`http://${new URL(url).host}/json/list`)).json();
   const ws = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl);
   await new Promise((r) => { ws.onopen = r; });
-  let n = 0;
+  let n = 0, said = '';
   const waiting = new Map(), on = new Map();
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
@@ -37,8 +37,12 @@ async function open() {
     if (m.id) { waiting.get(m.id)(m); waiting.delete(m.id); }
   };
   const send = (method, params = {}) => new Promise((r, no) => {
-    const id = ++n;
-    waiting.set(id, (m) => (m.error ? no(new Error(`${method}: ${m.error.message}`)) : r(m.result)));
+    const id = ++n, stuck = hang ? setTimeout(async () => {
+      const at = new Promise((got) => { on.set('Debugger.paused', (p) => got(p.callFrames.slice(0, 8).map((f) => `  ${f.functionName || '(이름 없음)'} ${f.url.split('/').pop()}:${f.location.lineNumber + 1}:${f.location.columnNumber}`).join('\n'))); });
+      ws.send('{"id":0,"method":"Debugger.pause"}');
+      no(new Error(`${method}: ${hang / 1000}초 동안 대답이 없음. 멈춘 곳:\n` + await Promise.race([at, wait(5000).then(() => '  JS 바깥')]) + '\n마지막 경고: ' + (said || '없음')));
+    }, hang) : 0;
+    waiting.set(id, (m) => (clearTimeout(stuck), m.error ? no(new Error(`${method}: ${m.error.message}`)) : r(m.result)));
     ws.send(JSON.stringify({ id, method, params }));
   });
   /** 화면에서 식을 셈해 값을 받는다 */
@@ -60,6 +64,7 @@ async function open() {
     for (let i = 0; i < 10; i++) { try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch (e) { await wait(300); } } // 윈도는 파일을 조금 늦게 놓는다
   };
   await send('Page.enable');
+  if (hang) { on.set('Log.entryAdded', (p) => { said = `${p.entry.text} ${p.entry.url || ''}:${p.entry.lineNumber ?? ''}`.slice(0, 400); }); await send('Log.enable'); await send('Debugger.enable'); }
   return { send, run, on, close };
 }
 

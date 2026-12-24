@@ -748,7 +748,7 @@
   PZ.cursor = (board, { rows, cols, x, y, cell }) => {
     const { svg } = board;
     const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
-    let hooks = null, at = null, drag = null, mark = null;
+    let hooks = null, at = null, drag = null, mark = null, armed = false; // armed: 판이 받은 Space를 누르고 있다
     // 옮길 때마다 새로 만든다 (PZ.crisp는 처음 본 좌표를 기억해 두고 다시 맞추므로 좌표만 바꾸면 되돌아간다).
     // 다시 그리기(board.clear)로 지워져도 늘 맨 위에 다시 붙인다
     const place = () => {
@@ -759,7 +759,7 @@
     };
     new MutationObserver(() => { if (mark && svg.lastChild !== mark && svg.isConnected) svg.appendChild(mark); }).observe(svg, { childList: true });
     const kbd = (on) => svg.classList.toggle('kbd', on);
-    svg.addEventListener('pointerdown', (ev) => { kbd(false); const c = hooks && board.cellAt(ev); if (c) { at = c; place(); } });
+    svg.addEventListener('pointerdown', (ev) => { armed = false; kbd(false); const c = hooks && board.cellAt(ev); if (c) { at = c; place(); } });
     svg.addEventListener('focus', () => { if (!hooks) return; if (!at) at = [0, 0]; place(); });
     const endDrag = (cancelled) => {
       if (!drag) return;
@@ -771,10 +771,14 @@
     };
     svg.addEventListener('keyup', (ev) => {
       if (ev.key === 'Shift') endDrag(false);
-      // Space는 손을 뗄 때 누른다 (단추와 같게)
-      else if (ev.key === ' ' && hooks && hooks.tap && !ev.shiftKey && ev.target === svg) { hooks.tap(at); place(); board.say(at); }
+      // Space는 손을 뗄 때 누른다 (단추와 같게). 누를 때 판이 받지 않았으면(마우스로 끄는 도중, Ctrl+Space 등) 떼는 것도 받지 않는다
+      else if (ev.key === ' ') {
+        const mine = armed;
+        armed = false;
+        if (mine && hooks && hooks.tap && !ev.shiftKey && ev.target === svg) { hooks.tap(at); place(); board.say(at); }
+      }
     });
-    svg.addEventListener('blur', () => endDrag(false));
+    svg.addEventListener('blur', () => { armed = false; endDrag(false); });
     board.keyboard = (h) => { hooks = h; };
     // 판 아래 방향 단추 (PZ.stepPad): Shift+화살표 한 번과 같게, 커서 칸(마지막으로 누른 칸)에서 한 칸 끈다.
     // 끄기 어려운 사람도 누르기만으로 선을 그을 수 있게 (KWCAG 6.5.1 단일 포인터 입력)
@@ -800,8 +804,8 @@
       kbd(true);
       if (!at) at = [0, 0];
       if (ev.key === 'Escape') { if (!drag) return false; endDrag(true); ev.preventDefault(); return true; }
-      if (ev.key === ' ') { ev.preventDefault(); return true; } // 페이지가 내려가지 않게. 동작은 keyup에서
-      if (ev.key === 'Enter') { if (drag || !hooks.tap) return false; hooks.tap(at); place(); board.say(at); ev.preventDefault(); return true; }
+      if (ev.key === ' ') { armed = true; ev.preventDefault(); return true; } // 페이지가 내려가지 않게. 동작은 keyup에서
+      if (ev.key === 'Enter') { if (drag || !hooks.tap) return false; if (ev.repeat) { ev.preventDefault(); return true; } hooks.tap(at); place(); board.say(at); ev.preventDefault(); return true; }
       const next = [at[0] + d[0], at[1] + d[1]];
       const inside = next[0] >= 0 && next[0] < rows && next[1] >= 0 && next[1] < cols;
       // shift가 false를 돌려주면 (그 칸에서는 할 일이 없으면) 그냥 옮긴다
@@ -851,6 +855,9 @@
     // 키보드: Enter·Space는 누르고 바로 뗀 것, Shift+화살표는 끄는 것
     board.keyboard({ tap: (c) => { if (down(c) !== false) up(false, false); }, drag: { down, over, up } });
   };
+
+  /** 누른 글자 키(소문자). 한글이나 다른 자판, Caps Lock에서도 같은 자리의 키면 같은 글자로 본다 @param {KeyboardEvent} e */
+  PZ.letterOf = (e) => (/^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : e.key);
 
   // 수를 세는 퍼즐의 기록. history: 수마다 두기 전 상태 (길이가 곧 수의 개수).
   // 방금 둔 수가 바로 앞 수를 그대로 되돌린 것이면 두 수를 함께 지워, 수가 늘지 않고 하나 줄어든다.

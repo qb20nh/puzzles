@@ -6,7 +6,7 @@ import { generate, makeAhead, warmUp } from './maker.js';
 import { setGoalOnly, firstRules, fillEarly, rulesWith } from './rules.js';
 import { holdSpace, stopLoading } from './space.js';
 import * as session from './session.js';
-import { dropOldSaves, stageOpen } from './store.js';
+import { dropOldSaves, stageOpen, tabGet, tabSet } from './store.js';
 import { toast, hideToast } from './toast.js';
 import { startTheme, themeOn } from './theme.js';
 
@@ -38,7 +38,7 @@ const readyCards = () => { if (!cardsBuilt) { cardsBuilt = true; buildCards(); }
 const LIST_Y = 'pz-list-y';
 history.scrollRestoration = 'manual';
 let listShown = false; // 첫 길찾기 전에는 목록이 보여도 아직 자리를 되돌리기 전이다
-const keepListY = () => { if (listShown) sessionStorage.setItem(LIST_Y, String(Math.round(window.scrollY))); };
+const keepListY = () => { if (listShown) tabSet(LIST_Y, String(Math.round(window.scrollY))); };
 window.addEventListener('pagehide', keepListY);
 
 /** 화면 하나만 보인다. 어느 화면인지 html의 class로도 알린다 (style.css) @param {HTMLElement} view */
@@ -68,7 +68,7 @@ function showMenu(from) {
   listShown = true;
   session.closeDone();
   document.title = '심심풀이 퍼즐';
-  const y = Number(sessionStorage.getItem(LIST_Y)) || 0;
+  const y = Number(tabGet(LIST_Y)) || 0;
   window.scrollTo(0, y);
   const got = window.scrollY;
   if (wasPlaying && from) focusCard(from.c.id);
@@ -106,6 +106,7 @@ function showPuzzle(c, mode, seed) {
     (p) => {
       clearTimeout(slow);
       if (session.current() !== me) return;
+      if (!p) throw new Error('파일에 퍼즐이 없음: ' + c.id); // 옛 파일과 섞였거나 깨져 왔다
       me.p = p;
       fillEarly(p);
       pinfo.textContent = '만드는 중…';
@@ -114,7 +115,7 @@ function showPuzzle(c, mode, seed) {
         if (session.current() !== me) return;
         await session.show(p, q, mode); // 난이도·번호는 단추에 보이므로 상태 줄은 한 줄로 짧게
         if (session.current() !== me) return;
-        sessionStorage.removeItem(RELOADED);
+        tabSet(RELOADED, null);
         // 판부터 그린다. 규칙 창까지 한 번에 그리면 느린 휴대폰이 그동안 멈춘다
         afterPaint(() => {
           settle();
@@ -124,7 +125,7 @@ function showPuzzle(c, mode, seed) {
           // 푸는 동안 다음 스테이지를 미리 만들어 둔다 (깨고 넘어갈 때 기다리지 않게)
           me.next = seed < PZ.BOARDS ? makeAhead(c, p, mode, seed + 1, (s) => session.current()?.next === s) : null;
         });
-      }).catch((e) => { console.error(e); recover(me); });
+      });
     },
     () => {
       clearTimeout(slow);
@@ -135,7 +136,7 @@ function showPuzzle(c, mode, seed) {
       pinfo.textContent = '퍼즐을 받지 못했습니다. 인터넷 연결을 확인하십시오. ';
       PZ.el('button', { type: 'button', class: 'retry' }, pinfo, '다시 받기').addEventListener('click', route);
     },
-  );
+  ).catch((e) => { console.error(e); recover(me); }); // 받기, 만들기, 그리기 어디서 잘못돼도 '만드는 중'에 멈춰 있지 않게
 }
 
 // 문제를 만들거나 그리다 실패했을 때. 흔한 까닭은 옛 파일과 새 파일이 섞인 것이다: 이 화면은 저장해 둔 옛 common.js로
@@ -145,13 +146,12 @@ const RELOADED = 'pz-reloaded';
 function recover(me) {
   if (session.current() !== me) return;
   const pinfo = $('pinfo');
-  if (sessionStorage.getItem(RELOADED) !== location.hash) {
+  if (tabGet(RELOADED) !== location.hash && tabSet(RELOADED, location.hash)) { // 적어 둘 수 없으면 끝없이 다시 열게 되므로 단추를 보인다
     pinfo.textContent = '새 버전을 받는 중…';
     const t0 = Date.now();
     const wait = () => {
       if (session.current() !== me) return;
       if (!updateReady && Date.now() - t0 < 8000) { setTimeout(wait, 250); return; }
-      sessionStorage.setItem(RELOADED, location.hash);
       location.reload();
     };
     wait();
@@ -229,11 +229,12 @@ document.addEventListener('keydown', (e) => {
   if (!ctrl || openDialog() || play.hidden) return;
   // Ctrl+Z 되돌리기, Ctrl+Y·Ctrl+Shift+Z 다시 하기 (스스로 무르기가 있는 퍼즐은 그 퍼즐이 받는다)
   if (!ctrl.ownUndo && (e.ctrlKey || e.metaKey) && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(/** @type {Element} */ (e.target).tagName)) {
-    const k = e.key.toLowerCase();
+    const k = PZ.letterOf(e);
     if (k === 'z' && !e.shiftKey) { session.undo(); e.preventDefault(); return; }
     if (k === 'y' || (k === 'z' && e.shiftKey)) { session.redo(); e.preventDefault(); return; }
   }
-  if (e.altKey || ((e.ctrlKey || e.metaKey) && e.key !== 'z') || !boardKeys(e)) return;
+  if (session.held()) return; // 마우스나 손가락으로 끄는 도중에는 키로 판을 바꾸지 않는다
+  if (e.altKey || ((e.ctrlKey || e.metaKey) && PZ.letterOf(e) !== 'z') || !boardKeys(e)) return;
   ctrl.key(e);
 });
 

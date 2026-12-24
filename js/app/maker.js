@@ -18,7 +18,7 @@ let ready = null;
 function startWorker() {
   try {
     home = HOME;
-    worker = new Worker(scriptURL('js/worker.js'));
+    const me = worker = new Worker(scriptURL('js/worker.js'));
     worker.postMessage({ preload: [urlOf('common.js')] });
     worker.onmessage = ({ data }) => {
       if (!pending || data.job !== pending.job) return;
@@ -28,6 +28,7 @@ function startWorker() {
     };
     worker.onerror = (e) => {
       e.preventDefault();
+      if (worker !== me) return; // 이미 새 일꾼으로 바꾸었다
       worker = null;
       if (pending) { const job = pending; pending = null; fail(job); }
     };
@@ -58,10 +59,10 @@ export function generate(c, p, mode, seed, ahead = false) {
   if (worker && home !== HOME) { worker.terminate(); worker = null; } // 일꾼은 제 폴더의 파일만 받는다
   if (!worker) startWorker();
   if (!worker && ahead) return null;
-  const { promise, resolve } = Promise.withResolvers();
+  const { promise, resolve, reject } = Promise.withResolvers();
   // '만드는 중'이 먼저 그려지도록 잠깐 미룬 뒤 만든다
   const st = PZ.stage(p.id, mode, seed);
-  const local = () => setTimeout(() => resolve(PZ.build(p, mode, st)), 30);
+  const local = () => setTimeout(() => { try { resolve(PZ.build(p, mode, st)); } catch (e) { reject(e); } }, 30); // 만들지 못하면 js/app/main.js의 recover가 받는다
   if (!worker) { local(); return promise; }
   const job = ++jobs, ask = () => ({ job, id: p.id, mode, stage: st, scripts: ['common.js', ...scriptsOf(c)].map(urlOf) });
   pending = { key, job, resolve, local, ask, promise, ahead };
@@ -78,7 +79,7 @@ export function makeAhead(c, p, mode, seed, wanted) {
   const key = `${p.id}/${mode}/${seed}`;
   const pr = generate(c, p, mode, seed, true);
   if (!pr) return null;
-  pr.then((q) => { if (!(ready && ready.key === key) && wanted(seed)) ready = { key, puzzle: q }; });
+  pr.then((q) => { if (!(ready && ready.key === key) && wanted(seed)) ready = { key, puzzle: q }; }, () => {}); // 만들지 못한 것은 그 판을 열 때 다시 만들며 알린다
   return seed;
 }
 

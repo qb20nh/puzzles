@@ -18,7 +18,7 @@ const COUNT = +countArg, SEED = seedArg === undefined ? (Date.now() % 1e6) : +se
 const SLOW_INDEX = 132; // 느린 휴대폰의 Lighthouse benchmarkIndex: 크롬 개발자 도구의 저사양 기준(264)의 절반
 const LIMIT = 100; // 한 번에 멈춰도 되는 시간(ms)
 
-let state = 0;
+let state = 0, lost = () => '';
 const rnd = () => { state = (state + 0x6d2b79f5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const int = (n) => Math.floor(rnd() * n);
 const pick = (list) => list[int(list.length)];
@@ -27,7 +27,8 @@ const pick = (list) => list[int(list.length)];
 const INJECT = `(() => {
   if (!location.protocol.startsWith('http')) return; // 뒤로 가다 나온 빈 페이지
   ${THEME ? `try { localStorage.setItem('pz-theme', '${THEME}'); } catch (e) { /* 저장을 막은 곳 */ }` : ''}
-  const T = window.T = { errors: [], tasks: [], ctrl: null };
+  const T = window.T = { errors: [], tasks: [], ctrl: null, opened: [] };
+  { const f = HTMLDialogElement.prototype.show; HTMLDialogElement.prototype.show = function () { T.opened.push(this.id + (document.querySelector('dialog[open]') ? '(다른 창 위에)' : '')); return f.call(this); }; }
   addEventListener('error', (e) => T.errors.push(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno));
   addEventListener('unhandledrejection', (e) => T.errors.push('받지 않은 거절: ' + (e.reason && e.reason.stack || e.reason)));
   document.addEventListener('securitypolicyviolation', (e) => T.errors.push('보안 정책 위반: ' + e.violatedDirective + ' ' + e.blockedURI));
@@ -58,7 +59,7 @@ const INJECT = `(() => {
   T.look = () => {
     const bad = T.errors.splice(0), views = ['menu', 'play', 'credits'].filter(shown);
     if (views.length !== 1) bad.push('보이는 화면이 하나가 아님: ' + views);
-    if (document.querySelectorAll('dialog[open]').length > 1) bad.push('창이 둘 열림');
+    { const open = [...document.querySelectorAll('dialog[open]')].map((d) => d.id); if (open.length > 1) bad.push('창이 둘 열림: ' + open.join(', ') + ' / 연 차례: ' + T.opened.slice(-4).join(' → ')); }
     if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('옆으로 넘침 ' + document.documentElement.scrollWidth + ' > ' + innerWidth);
     if (views[0] !== 'play' && document.querySelector('dialog[open]:not(#themedlg)')) bad.push('퍼즐 화면이 아닌데 창이 열려 있음');
     if (views[0] === 'play') {
@@ -84,10 +85,10 @@ const INJECT = `(() => {
 (async () => {
   await new Promise((r) => { server.listen(0, () => r(undefined)); }); // 비어 있는 포트 아무 데나
   const HOME = `http://localhost:${/** @type {any} */ (server.address()).port}/`;
-  const b = await open();
+  const b = await open({ hang: LAG ? 0 : 60000 });
   const { send, run } = b;
   const problems = [];
-  let where = '';
+  let where = ''; const trail = /** @type {string[]} */ ([]); lost = () => `${where}\n` + trail.slice(-8).join('\n'); // 화면이 옮겨 다닌 자취 (DEBUG=1)
   const fail = (what) => { problems.push(`${where}: ${what}`); console.log(`  ✗ ${where}: ${what}`); };
 
   // 앱이 스스로 되살아나며 넘긴 오류도 콘솔에는 남는다 (js/app/main.js의 recover)
@@ -119,8 +120,10 @@ const INJECT = `(() => {
     return !!r;
   };
   let home = '';
+  b.on.set('Page.frameNavigated', (p) => { if (process.env.DEBUG && !p.frame.parentId) trail.push(`${where} ${p.type} ${p.frame.url.slice(0, 70)}`); });
+  b.on.set('Page.frameRequestedNavigation', (p) => { if (process.env.DEBUG) trail.push(`${where} 요청 ${p.reason} ${p.url.slice(0, 70)}`); });
   const calm = async (what = '판') => { // 판이 다 놓일 때까지
-    if (!(await run('!!window.T'))) await load(home); // 뒤로 가다 사이트를 벗어났으면 돌아온다
+    if (!(await run('!!window.T'))) { if (process.env.DEBUG) console.log(`  (${where}: 사이트를 벗어남 ${await run('location.href')})`); await load(home); } // 뒤로 가다 사이트를 벗어났으면 돌아온다
     for (let i = 0; i < 400; i++) { if (!(await run('T.busy()'))) return true; await wait(25); }
     fail(what + '이 10초 안에 나오지 않음');
     return false;
@@ -347,6 +350,7 @@ const INJECT = `(() => {
     for (let i = 0; i < 6; i++) await choose(PLAY.slice(0, 8))[2]();
     await closeDialogs();
     await wait(50);
+    await calm(); // 마구 누르다 스테이지 화살표를 눌렀으면 판이 바뀌는 중이다: 주소는 새것인데 판은 옛것인 때에 적지 않는다
     const mine = await run('T.saved()'), here = await run('location.hash'), other = mode === 'easy' ? 'normal' : 'easy';
     for (const when of ['다 놓은 뒤', '만드는 도중', '규칙 창이 열렸을 때', '완료 창이 열렸을 때']) {
       where = `${id} 앞뒤로(${when})`;
@@ -457,6 +461,14 @@ const INJECT = `(() => {
     if (got !== '#pipes/easy/' + want) fail(`'${text.slice(0, 12)}'을 넣었더니 ${got} (바란 것 ${want})`);
   }
 
+  // 틀린 글자가 있는 판을 바꾸자마자 화면에서 떼어 낸다: 밑줄 긋기(PZ.errUnderline)가 끝없이 되풀이한 적이 있다. 되풀이하면 b.open의 hang이 잡기 전에 스스로 끊는다
+  where = '떼어 낸 판의 밑줄';
+  const lines = await run(`(async () => { const own = PZ.el, svg = own('svg', {}); let n = 0; document.body.append(svg); PZ.errUnderline(svg);
+    PZ.el = (tag, ...rest) => { if (tag === 'line' && ++n > 50) throw new Error('끝없음'); return own(tag, ...rest); };
+    const t = own('text', { x: 5, y: 5, class: 'err' }, svg, '3'); await new Promise((r) => setTimeout(r, 50)); const shown = n;
+    t.classList.add('x'); svg.remove(); await new Promise((r) => setTimeout(r, 50)); PZ.el = own; return [shown, n - shown]; })()`);
+  if (lines[0] !== 1 || lines[1]) fail('밑줄을 ' + lines + '번 그음 (바란 것 1,0)');
+
   // 엉터리 주소
   state = SEED;
   const BITS = ['', '/', '//', 'easy', 'hard', 'queens', 'pipes', '999', '-1', '0', '1e3', '1000', 'NaN', '%', '%00', '%ZZ', '"><b>', "']", '한글', '__proto__', 'constructor', 'toString', 'credits', ' ', '#', '?x=1', 'a'.repeat(3000)];
@@ -481,4 +493,4 @@ const INJECT = `(() => {
   await b.close();
   console.log(problems.length ? `\n문제 ${problems.length}개. 다시 해 보기: bun tests/monkey.js ${which} ${COUNT} ${SEED}` : '\n문제 없음');
   process.exit(problems.length ? 1 : 0);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { console.error(e, '\n있던 곳: ' + lost()); process.exit(1); });

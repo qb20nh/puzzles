@@ -95,7 +95,7 @@
   };
   // 처음 여는 퍼즐이면 규칙 창부터 연다: 기다리는 동안 목표를 읽는다. 규칙 글은 퍼즐 파일이 오면 채운다 (js/app/rules.js)
   // 창 뒤의 퍼즐 화면은 창을 그린 다음에 놓는다. 한 번에 하면 느린 휴대폰은 첫 장면이 그만큼 늦고, 그동안 멈춘다
-  const dlg = document.querySelector('dialog'), seen = 'pz-rules-' + id; // 첫 번째 dialog가 규칙 창이다. 이름은 js/app/store.js의 firstVisit과 같다
+  const dlg = document.querySelector('dialog'), seen = 'pz-rules-' + id; // 첫 번째 dialog가 규칙 창이다. 이름은 js/app/store.js의 rulesShown과 같다
   let first = false;
   try {
     first = !localStorage.getItem(seen) && !!dlg.show;

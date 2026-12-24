@@ -1,6 +1,6 @@
 // 규칙 창. 규칙은 판 위를 차지하지 않고 창으로 본다. 처음 여는 퍼즐이면 문제를 다 만든 뒤 저절로 한 번 연다
 import { $, richText, breathe, openDialog, openTop } from './dom.js';
-import { firstVisit } from './store.js';
+import { rulesShown, markRules } from './store.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
 /** @typedef {import('../types').CatalogEntry} CatalogEntry */
@@ -25,8 +25,10 @@ $('brules').addEventListener('click', async () => {
   if (!openDialog() && !$('play').hidden && location.hash === from) openTop(dlg); // 그사이 다른 판으로 갔으면 열지 않는다
 });
 
+let wanted = ''; // 지금 보고 있는 퍼즐. 글을 익히는 사이 다른 퍼즐로 갔는지 안다
 /** @param {Puzzle} p */
 export function setRules(p) {
+  wanted = p.id;
   if (rules.dataset.id === p.id) return;
   rules.dataset.id = p.id;
   $('rtitle').textContent = p.title;
@@ -40,6 +42,7 @@ export function setRules(p) {
 
 /** 퍼즐 스크립트를 받기 전에도 규칙 창은 목표 한 줄로 열 수 있게 @param {CatalogEntry} c */
 export function setGoalOnly(c) {
+  wanted = c.id;
   if (rules.dataset.id === c.id) return;
   $('rtitle').textContent = c.title;
   $('pgoal').textContent = c.sub;
@@ -84,6 +87,7 @@ export function readyRules() {
 export async function fillEarly(p) {
   if (!dlg.classList.contains('wait')) return;
   await warm([...p.rules, ...p.howto].map((s) => /** @type {[string, Element]} */ ([s, rules])).concat(textsIn(dlg)));
+  if (wanted !== p.id) return; // 그사이 다른 퍼즐로 갔다: 그 퍼즐의 규칙을 덮어쓰지 않는다
   setRules(p);
   dlg.querySelector('.rwait')?.remove();
   dlg.classList.remove('wait');
@@ -91,7 +95,8 @@ export async function fillEarly(p) {
 
 /** 화면이 바뀌면서 창도 처음부터 열려 있어야 하는 테마(카드가 커져 판이 되는 것)에서: 처음 여는 퍼즐이면 화면을 바꾸기 전에 규칙 창을 열어 둔다. 퍼즐 파일이 아직이면 js/boot.js처럼 목표 한 줄만 보인다 @param {CatalogEntry} c @param {Puzzle | undefined} p */
 export function rulesWith(c, p) {
-  if (openDialog() || !firstVisit(c.id)) return;
+  if (openDialog() || rulesShown(c.id)) return;
+  markRules(c.id);
   if (p) setRules(p);
   else {
     setGoalOnly(c);
@@ -102,13 +107,13 @@ export function rulesWith(c, p) {
     $('pgoal').after(box);
   }
   dlg.classList.add('early');
-  openTop(dlg);
+  openTop(dlg, true);
   auto = true;
 }
 
 /** 처음 여는 퍼즐이면 규칙 창을 연다 (다른 창이 열려 있거나 그 퍼즐 화면이 아니면 그냥 넘어간다) @param {Puzzle} p @param {() => boolean} here 아직 그 판을 보고 있는지 */
 export async function firstRules(p, here) {
-  if (openDialog() || !firstVisit(p.id)) return; // 판이 오기 전에 번호 창을 열었으면 규칙은 다음에 이 퍼즐을 열 때 보인다
+  if (openDialog() || rulesShown(p.id)) return; // 판이 오기 전에 번호 창을 열었으면 규칙은 다음에 이 퍼즐을 열 때 보인다
   await readyRules();
-  if (here() && !openDialog() && !$('play').hidden) { openTop(dlg); auto = true; }
+  if (here() && !openDialog() && !$('play').hidden) { markRules(p.id); openTop(dlg, true); auto = true; }
 }

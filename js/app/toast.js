@@ -13,7 +13,9 @@ let above = 0;
 function lift(least = 24) {
   const bar = document.querySelector('.playing .playfoot .actions');
   if (!bar) return;
-  above = Math.max(least, innerHeight - bar.getBoundingClientRect().top + 8);
+  // 캔버스에 담는 테마에서는 창이 아니라 그 안의 화면 끝부터 재고, 확대해 비추는 만큼 나눈다
+  const home = box.popover ? null : /** @type {HTMLElement} */ (box.parentElement.offsetParent), r = home?.getBoundingClientRect();
+  above = Math.max(least, ((r ? r.bottom : innerHeight) - bar.getBoundingClientRect().top) / (r ? r.height / home.offsetHeight : 1) + 8);
   box.style.setProperty('--toast-above', `${above}px`);
 }
 document.addEventListener('pz-view', () => { if (up()) lift(); }); // 퍼즐을 열기 바로 전에 띄운 알림은 단추 줄이 나타난 이때 자리를 잡는다
@@ -28,11 +30,12 @@ export function toast(text) {
   else { const a = $('announce'); a.textContent = ''; requestAnimationFrame(() => (a.textContent = text)); }
   hideLater();
 }
-/** 바로 닫는다 (다른 화면으로 옮길 때: 앞 화면의 알림이 따라오지 않게) */
+/** 바로 닫는다 (다른 화면으로 옮기거나 창을 열 때: 앞의 알림이 따라오거나 창을 가리지 않게) */
 export function hideToast() {
   clearTimeout(hideTimer);
   if (up()) open(false);
 }
+document.addEventListener('pz-dialog', hideToast);
 function hideLater() {
   clearTimeout(hideTimer);
   hideTimer = setTimeout(() => {

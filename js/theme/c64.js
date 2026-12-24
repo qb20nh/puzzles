@@ -5,7 +5,7 @@
 // 진짜 요소는 그대로 있고 누르는 자리만 그림에 맞춘다(updateElementGeometry). 그래서 키보드와 화면 읽기 프로그램은 기본 화면과 같다.
 // 가만히 있으면 전원 간섭 띠(hum)만 1초에 다섯 번, 마지막 단계만 다시 그린다. 화면 전체가 깜박이는 것은 없다: 빛에 민감한 사람에게도 안전하다.
 // 움직임을 줄이는 설정에서는 띠, 잔상, 떨림, 화면 바꾸기가 모두 없고, 대비를 높이는 설정에서는 휨과 번짐 없이 또렷한 점만 그린다
-import { breath, clamp, compile, lerp, paper, rehearse, smooth } from './theme.js';
+import { breath, clamp, compile, lerp, paper, rehearse, smooth, undoable } from './theme.js';
 
 /** 이 컴퓨터의 열여섯 색 */
 const PALETTE = ['000000', 'ffffff', '813338', '75cec8', '8e3c97', '56ac4d', '2e2c9b', 'edf171', '8e5029', '553800', 'c46c71', '4a4a4a', '7b7b7b', 'a9ff9f', '706deb', 'b2b2b2'].map((h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
@@ -202,10 +202,10 @@ const FINE = 4; // 화면의 점 하나를 가로세로 몇 조각으로 받는�
 const BORDER = 8, TOP = 24; // 테두리와 맨 위 줄 (c64.css의 --edge, --bar)
 
 /** @param {{ made: any, options: any, lost: () => void, keep?: () => void }} how */
-export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
+export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog, deep }, lost, keep }) => {
   const doc = document, root = doc.documentElement, $ = (id) => /** @type {any} */ (doc.getElementById(id)), PZ = /** @type {any} */ (window).PZ;
   const make = (cls) => { const e = doc.createElement('div'); e.className = cls; return e; };
-  const stop = new AbortController(), at0 = scrollY, toast = $('toast');
+  const at0 = scrollY, toast = $('toast');
   const on = (to, type, f, more = {}) => to.addEventListener(type, f, { signal: stop.signal, ...more });
 
   // ---------- 요소 옮기기 ----------
@@ -219,6 +219,14 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   const folds = /** @type {HTMLElement[]} */ ([...main.querySelectorAll('.cards > li')]).filter((el) => el.checkVisibility() && !el.contains(doc.activeElement));
   for (const el of folds) { el.style.containIntrinsicHeight = '64px'; el.style.contentVisibility = 'hidden'; }
   const unfold = (n) => { for (const el of folds.splice(0, n)) { el.style.contentVisibility = ''; el.style.containIntrinsicHeight = ''; } };
+  undo.push(() => {
+    const y = scrollY, up = toast.classList.contains('up'); PZ.lens = null; unfold(99); roll.style.transform = '';
+    for (const [el, mark] of homes) { move(/** @type {any} */ (mark.parentNode), el, mark); mark.remove(); }
+    toast.classList.remove('up'); toast.setAttribute('popover', 'manual'); if (up) toast.showPopover();
+    for (const svg of /** @type {NodeListOf<SVGElement>} */ (doc.querySelectorAll('.board'))) svg.style?.removeProperty('--u');
+    canvas.remove(); tall.remove(); low.remove(); root.classList.remove('c64', 'c64wide', 'c64mouse', 'c64steady'); root.style.removeProperty('--cols'); root.style.removeProperty('--rows');
+    gl.getExtension('WEBGL_lose_context')?.loseContext(); scrollTo(0, y); doc.dispatchEvent(new Event('pz-look'));
+  });
   const wasOpen = toast.matches(':popover-open'); toast.removeAttribute('popover'); toast.classList.toggle('up', wasOpen);
   doc.body.prepend(canvas); canvas.append(tv); canvas.after(tall, low); port.append(roll);
   for (const el of all) { if (el === main) { tv.append(port); move(roll, el); move(roll, foot); } else if (el !== foot) move(tv, el); }
@@ -457,6 +465,7 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   const sized = new ResizeObserver(() => { later = later || requestAnimationFrame(() => { later = 0; if (!stop.signal.aborted) size(); }); });
   for (const el of [roll, root]) sized.observe(el);
   const fitted = new ResizeObserver(([e]) => { const q = e.devicePixelContentBoxSize[0]; real = [q.inlineSize, q.blockSize]; size(); }); fitted.observe(canvas, { box: 'device-pixel-content-box' });
+  undo.push(() => { seen.disconnect(); placed.disconnect(); sized.disconnect(); fitted.disconnect(); cancelAnimationFrame(raf); clearTimeout(resting); cancelAnimationFrame(later); });
 
   // ---------- 켜기 ----------
   PZ.lens = {
@@ -471,14 +480,5 @@ export async function start({ made: { canvas, gl, prog, deep }, lost, keep }) {
   unfold(99); place(); if (keep) keep(); else if (Math.abs(scrollY - at0) > 1) scrollTo(0, at0);
   size();
 
-  const off = () => {
-    stop.abort(); seen.disconnect(); placed.disconnect(); sized.disconnect(); fitted.disconnect(); cancelAnimationFrame(raf); clearTimeout(resting); cancelAnimationFrame(later);
-    const y = scrollY, up = toast.classList.contains('up'); PZ.lens = null; unfold(99); roll.style.transform = '';
-    for (const [el, mark] of homes) { move(/** @type {any} */ (mark.parentNode), el, mark); mark.remove(); }
-    toast.classList.remove('up'); toast.setAttribute('popover', 'manual'); if (up) toast.showPopover();
-    for (const svg of /** @type {NodeListOf<SVGElement>} */ (doc.querySelectorAll('.board'))) svg.style?.removeProperty('--u');
-    canvas.remove(); tall.remove(); low.remove(); root.classList.remove('c64', 'c64wide', 'c64mouse', 'c64steady'); root.style.removeProperty('--cols'); root.style.removeProperty('--rows');
-    gl.getExtension('WEBGL_lose_context')?.loseContext(); scrollTo(0, y); doc.dispatchEvent(new Event('pz-look'));
-  };
-  return { off, set: () => {}, draws: () => draws, open: () => flip(true), close: () => flip(false) };
-}
+  return { set: () => {}, draws: () => draws, open: () => flip(true), close: () => flip(false) };
+});

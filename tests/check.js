@@ -39,9 +39,16 @@ if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join
   const src = fs.readFileSync(at('js/app/theme.js'), 'utf8'), flat = (f) => fs.statSync(at('js/theme/' + f)).size;
   const size = (what, bytes, said) => { const kb = bytes / 1024; if (!(Math.abs(kb - said) <= 1.5)) { console.log(`${what}의 크기는 ${kb.toFixed(1)}KB인데 ${said}KB라고 적혀 있습니다 (js/app/theme.js)`); fail++; } };
   size('테마 공통 파일', zip('js/theme/theme.js') + zip('js/theme/theme.css') + flat('noise.bin'), +(/SHARED = (\d+)/.exec(src) || [])[1]);
+  size('판의 조각 파일', zip('js/theme/pieces.js'), +(/BITS = (\d+)/.exec(src) || [])[1]);
   const kinds = [...src.matchAll(/^  (\w+): \{ title: '([^']+)'.*kb: (\d+) \}/gm)];
   for (const [, name, title, kb] of kinds) size(title + ' 테마', fs.readdirSync(at('js/theme')).filter((f) => f.startsWith(name)).reduce((sum, f) => sum + (f.endsWith('.woff2') ? flat(f) : zip('js/theme/' + f)), 0), +kb);
   if (!kinds.length) { console.log('js/app/theme.js에서 테마 목록을 읽지 못했습니다'); fail++; }
+  // 엔진(theme.js의 pass)은 값을 이름으로만 셰이더에 넘긴다: 한 테마의 그림과 다른 곳의 숫자가 이름이 같으면 그림 자리에 숫자가 들어가 그 테마가 그려지지 않는다 (c64는 엔진을 쓰지 않는다)
+  const pictures = new Map();
+  for (const f of fs.readdirSync(at('js/theme')).filter((n) => n.endsWith('.js') && n !== 'c64.js')) for (const [, type, names] of fs.readFileSync(at('js/theme/' + f), 'utf8').matchAll(/uniform (?:highp |mediump )?(\w+) ([^;`]+);/g)) for (const name of names.split(',').map((n) => n.replace(/\[.*/, '').trim())) {
+    const picture = type === 'sampler2D', was = pictures.get(name);
+    if (was && was[0] !== picture) { console.log(`셰이더의 값 ${name}이 ${was[1]}과 ${f}에서 하나는 그림, 하나는 숫자입니다`); fail++; } else pictures.set(name, [picture, f]);
+  }
 }
 if (PZ.puzzles.length !== PZ.catalog.length) { console.log('목록에 없는 퍼즐이 있습니다'); fail++; }
 // 판 번호 표(js/seeds/<id>.js): 퍼즐·단계마다 서로 다른 씨앗 PZ.BOARDS개, 그리고 판 1~3번이 표를 만들 때와 같은지

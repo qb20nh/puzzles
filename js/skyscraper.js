@@ -87,7 +87,8 @@
   function mount(root, p, api) {
     const n = p.n, S = 10, O = S;
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: O }), { svg } = board;
-    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens || PZ.grid(n, n, 0), board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
+    const about = (r, c) => [['left', r, '왼쪽'], ['right', r, '오른쪽'], ['top', c, '위'], ['bottom', c, '아래']].filter(([s, i]) => p[s][i]).map(([s, i, name]) => `${name} 단서 ${p[s][i]}`).join(', ');
+    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens || PZ.grid(n, n, 0), about, board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
     function draw() {
       board.clear();
       const ev = evaluate(p, entry.vals);

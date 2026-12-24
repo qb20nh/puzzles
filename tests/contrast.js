@@ -295,6 +295,17 @@ function pairs(C, at, chromeOnly = false) {
   add('빌딩 단서 / 바탕', ink, paper, 'text', 24, 800);
   add('부등호 / 바탕', ink, paper, 'text', 18.6, 800);
   add('틀린 단서 / 바탕', v('--bad'), paper, 'text', 24, 800);
+  // 판을 캔버스가 그리는 테마: 칸 밖의 글과 선은 흰 칸이 아니라 짙은 받침 위에 놓인다 (js/theme/pieces.js)
+  if (C.theme && has('.cell', 'fill') && (C.glass || raw(':root', '--slab') || ['material', 'winui'].includes(C.theme))) {
+    const night = ink[0] > 128, B = C.glass && Function('return ' + /export const BED = (.*);/.exec(read('js/theme/glass.js', null))[1])()[night ? 'dark' : 'light'];
+    const beds = B ? [285, 195, 45].map((h) => { const f = over([...col(`oklch(var(--field-l) var(--field-c) ${h})`).slice(0, 3), C.glass.TINT], paper); return over([...ink.slice(0, 3), B[1]], over([...card.slice(0, 3), B[0]], f)); }) : [v('--slab')];
+    for (const [i, b] of beds.entries()) for (const [n, c, kind, px, w] of /** @type {any[]} */ ([
+      ['빌딩 단서', ink, 'text', 24, 800], ['틀린 단서', v('--bad'), 'text', 24, 800], ['부등호', ink, 'fine'], ['틀린 부등호', v('--bad'), 'fine'], ['네모 로직 단서', css('.nclue', 'fill'), 'text', 17, 700], ['네모 로직 맞춘 단서', css('.nclue.ok', 'fill'), 'text', 17, 700], ['네모 로직 틀린 단서', css('.nclue.err', 'fill'), 'text', 17, 700],
+      ['섬 잇기 점', css('.dot', 'fill'), 'decor'], ['다리', css('.bridge', 'stroke'), 'fine'], ['섬 잇기 끄는 선', css('.dragline', 'stroke'), 'fine'], ['다 이은 섬 테두리', css('.island.ok', 'stroke'), 'fine'], ['넘친 섬 테두리', css('.island.err', 'stroke'), 'fine'], ['구역선', css('.qwall', 'stroke'), 'fine'], ['블록 밀기 벽', css('.kwall', 'stroke'), 'fine'], ['새는 곳 물방울', css('.pleak', 'fill'), 'solid'],
+      ...(night ? [] : [['칸', css('.cell', 'fill'), 'decor']]), ['칠한 칸', css('.ncell.on', 'fill'), 'solid'], ['초점 테두리', v('--accent'), 'fine'],
+    ])) add(`받침 ${i + 1}: ${n}`, c, b, kind, px, w);
+    if (night) for (const k of ['.cell', '.hcell', '.kbed', '.tcell', '.pcell']) add(`받침의 칸 테두리 / 칸 (${k})`, v('--line'), css(k, 'fill'), 'decor');
+  }
   // 조각 스도쿠
   for (const [i, c] of jsv('jigsaw.js', 'TINTS').entries()) {
     const t = css('.cell.jig', 'fill', null, { '--c': c });
@@ -501,7 +512,7 @@ function pairs(C, at, chromeOnly = false) {
     add('겹친 숫자: 틀린 지운 칸 점 테두리', css('.errbox.on-shade', 'stroke'), css('.hcell.off', 'fill'), 'fine');
     add('겹친 숫자: 틀린 ○ / 칸', css('.hring.err', 'stroke'), css('.hcell', 'fill'), 'fine');
     add('둘레 덩어리: 틀린 칸 점 테두리', css('.errbox.on-shade', 'stroke'), css('.tpcell.on', 'fill'), 'fine');
-    add('네 칸 조각: 틀린 칸 점 테두리', css('.errbox.on-mid', 'stroke'), css('.lcell.on', 'fill'), 'fine');
+    add('네 칸 조각: 틀린 칸 점 테두리', css('.errbox.on-paint', 'stroke'), css('.lcell.on', 'fill'), 'fine');
     add('네 칸 조각: 틀린 빈칸 점 테두리', css('.errbox.on-card', 'stroke'), css('.lcell', 'fill'), 'fine');
     // 틀린 칸 점 테두리(.errbox)는 칸 안쪽에 들여 그려 칸 색에만 닿는다
     add('두 색: 틀린 칸 테두리 / 빈칸', css('.errbox.on-card', 'stroke'), css('.bin.v0', 'fill'), 'fine');

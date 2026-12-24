@@ -12,7 +12,7 @@
   --paper: oklch(.982 .008 var(--h)); --card: oklch(.998 .002 var(--h)); --ink: oklch(.2 .015 var(--h)); --muted: oklch(.35 .025 var(--h)); --line: oklch(.825 .025 var(--h));
   --accent: oklch(.44 var(--c-day) var(--h)); --on-ink: oklch(.995 .003 var(--h)); --good: #1e7a34; --bad: #b2000d; --sel: oklch(.93 var(--c-soft) var(--h));
   --low: oklch(.953 .018 var(--h)); --band: oklch(.94 .024 var(--h)); --tonal: oklch(.905 .042 var(--h)); --pc: oklch(.905 var(--c-soft) var(--h));
-  --ter: oklch(.9 .06 calc(var(--h) + 75)); --drop: var(--ink); --flip: var(--ink);
+  --ter: oklch(.9 .06 calc(var(--h) + 75)); --drop: var(--ink); --flip: var(--ink); --slab: oklch(.88 .05 var(--h));
   --pal-l: .62; --pal-c: .16;
   --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 27%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
   --mix-piece: 21%; --bin-up: .155; --mix-pipe: 36%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in srgb, var(--ink) 86%, var(--card)); --mix-quiet: 29%;
@@ -25,7 +25,7 @@
     --paper: oklch(.165 .012 var(--h)); --card: oklch(.225 .012 var(--h)); --ink: oklch(.965 .008 var(--h)); --muted: oklch(.88 .02 var(--h)); --line: oklch(.53 .02 var(--h));
     --accent: oklch(.885 var(--c-night) var(--h)); --on-ink: oklch(.16 .02 var(--h)); --good: #7ee29a; --bad: #ffc2be; --sel: oklch(.34 var(--c-deep) var(--h));
     --low: oklch(.21 .016 var(--h)); --band: oklch(.235 .02 var(--h)); --tonal: oklch(.315 .036 var(--h)); --pc: oklch(.33 var(--c-deep) var(--h)); --ter: oklch(.37 .07 calc(var(--h) + 75));
-    --pal-l: .77; --pal-c: .14; --drop: var(--on-ink);
+    --pal-l: .77; --pal-c: .14; --drop: var(--on-ink); --slab: oklch(.31 .035 var(--h));
     --lit: oklch(.61 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
     --mix-piece: 38%; --bin-up: .08; --mix-pipe: 51%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));
   }
@@ -153,6 +153,15 @@
 .material .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
 .material .ccell { fill: var(--unlit); }
 .material .ccell.lit { fill: var(--lit); }
+/* 내가 칠한 칸은 강조색, 처음부터 있던 벽은 먹색 */
+:root.material { --bad-on-paint: var(--bad-on-shade); --paint: var(--accent); }
+.material :is(.ncell, .tpcell, .lcell).on { fill: var(--paint); }
+.material .gline.on { stroke: color-mix(in srgb, var(--card) 42%, var(--paint)); }
+.material .kblack { stroke: var(--kedge); stroke-width: .4; }
+@media (prefers-color-scheme: dark) { :root.material { --paint: color-mix(in srgb, var(--accent) 78%, var(--card)); } }
+.material .kwall { stroke-linecap: round; stroke-width: .8; }
+.material .dot { fill: color-mix(in srgb, var(--ink) 38%, var(--card)); }
+.material .nclue.err { fill: color-mix(in srgb, var(--bad) 72%, var(--ink)); }
 
 /* 넓은 화면: 사이트 이름을 판 옆 칸의 왼쪽 끝에 맞춘다 */
 @media (min-width: 1000px) { :root.material.playing .top { max-width: 1280px; } }

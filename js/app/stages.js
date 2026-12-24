@@ -1,5 +1,5 @@
 // 스테이지 고르기: 앞뒤 화살표와, 가운데 단추("보통 7")를 누르면 열리는 번호 창. 난이도도 이 창에서 고른다
-import { $, DIFF_NAMES } from './dom.js';
+import { $, DIFF_NAMES, openTop } from './dom.js';
 import { stageCleared, stageOpen } from './store.js';
 
 const dlg = /** @type {HTMLDialogElement} */ ($('stagedlg'));
@@ -75,7 +75,7 @@ export function prepareStages() {
 open.addEventListener('click', () => {
   if (!at || dlg.open) return;
   showMode(at.mode);
-  dlg.show(); // showModal이 아닌 까닭은 dom.js의 dialogs에
+  openTop(dlg);
   showTab(Math.floor((at.seed - 1) / PAGE));
 });
 modes.addEventListener('click', (e) => {

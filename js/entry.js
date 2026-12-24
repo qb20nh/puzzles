@@ -4,8 +4,8 @@
   const PZ = G.PZ;
 
   // givens: h×w (0 = 빈칸). max: 넣을 수 있는 가장 큰 수. blocked(r,c): 고를 수 없는 칸 (가쿠로의 검은 칸)
-  // board(PZ.board)를 주면 칸을 눌러 고르고, pad를 주면 숫자판을 붙인다.
-  PZ.makeEntry = ({ h, w, max, givens, onChange, blocked = (_r, _c) => false, board, pad }) => {
+  // board(PZ.board)를 주면 칸을 눌러 고르고, pad를 주면 숫자판을 붙인다. about(r,c): 그 칸에 걸린 단서를 글로 (화면 읽기 프로그램)
+  PZ.makeEntry = ({ h, w, max, givens, onChange, blocked = (_r, _c) => false, about = (_r, _c) => '', board, pad }) => {
     const multi = max > 9;
     const st = {
       vals: givens.map((r) => r.slice()),
@@ -29,7 +29,7 @@
         onChange();
       },
       move(dr, dc) {
-        if (!st.sel) st.sel = [0, 0];
+        if (!st.sel) { const k = Array.from({ length: h * w }, (_, i) => i).find((i) => !blocked((i / w) | 0, i % w)) ?? 0; st.sel = [(k / w) | 0, k % w]; } // 막힌 칸에서 시작하면 그 줄이 모두 막혔을 때 갇힌다 (가쿠로)
         else {
           let [r, c] = st.sel;
           for (let t = 0; t < h * w; t++) {
@@ -80,7 +80,7 @@
       controller: (check) => ({ save: () => st.vals, load: (s) => st.load(s), reset: () => st.reset(), key: (e) => st.key(e), check }),
     };
     // 화면 읽기 프로그램에 알릴 칸 상태
-    if (board) board.describe = ([r, c]) => (st.vals[r][c] ? String(st.vals[r][c]) + (givens[r][c] > 0 ? ', 주어진 수' : '') : '빈칸');
+    if (board) board.describe = ([r, c]) => (st.vals[r][c] ? String(st.vals[r][c]) + (givens[r][c] > 0 ? ', 주어진 수' : '') : '빈칸') + (about(r, c) && ', ' + about(r, c));
     if (board) board.svg.addEventListener('pointerdown', (ev) => { const c = board.cellAt(ev); if (c) st.select(c[0], c[1]); });
     if (pad) PZ.keypad(pad, PZ.digitKeys(max), (v) => st.put(v));
     return st;

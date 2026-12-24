@@ -222,7 +222,7 @@
       reset: () => { pos = start(); steps.clear(); draw(); api.changed(); },
       key: (e) => {
         if (e.key in KEYS) { move(KEYS[e.key]); e.preventDefault(); return true; }
-        if (e.key === 'Backspace' || (e.key === 'z' && (e.ctrlKey || e.metaKey))) { undo(); e.preventDefault(); return true; }
+        if (e.key === 'Backspace' || (PZ.letterOf(e) === 'z' && (e.ctrlKey || e.metaKey))) { undo(); e.preventDefault(); return true; }
         return false;
       },
       check: () => {

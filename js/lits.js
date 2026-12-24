@@ -362,7 +362,7 @@
           const k = r * n + c, x = M + c * S, y = M + r * S, v = g[k];
           const shape = shapeAt(k);
           // 틀린 칸: 칸 선에 닿지 않게 안쪽에 들여 그린 점 테두리
-          if (ev.bad[k]) PZ.el('rect', { x: x + 1.5, y: y + 1.5, width: S - 3, height: S - 3, rx: 1.1, class: 'errbox ' + (v === 1 ? 'on-mid' : 'on-card') }, svg);
+          if (ev.bad[k]) PZ.el('rect', { x: x + 1.5, y: y + 1.5, width: S - 3, height: S - 3, rx: 1.1, class: 'errbox ' + (v === 1 ? 'on-paint' : 'on-card') }, svg);
           if (v === 2) PZ.el('circle', { cx: x + S / 2, cy: y + S / 2, r: 0.7, class: 'tpdot' }, svg);
           if (shape && !ev.bad[k]) PZ.el('text', { x: x + S / 2, y: y + S / 2, class: 'lletter' }, svg, shape);
         }

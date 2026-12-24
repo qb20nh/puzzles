@@ -2,7 +2,7 @@
 // 퍼즐과는 mount가 돌려준 손잡이(Controller)로만 이야기한다 (js/types.d.ts)
 import { $, breathe, openTop } from './dom.js';
 import { toast } from './toast.js';
-import { readSave, writeSave, addSolved, timeHidden, setTimeHidden, stageCleared, clearStage } from './store.js';
+import { readSave, writeSave, timeHidden, setTimeHidden, stageCleared, clearStage } from './store.js';
 import { setRules, whenAutoClosed, warm, textsIn, readyRules } from './rules.js';
 import { busy, placed } from './space.js';
 import { showStage, prepareStages } from './stages.js';
@@ -28,25 +28,28 @@ export const closeDone = () => { if (done.open) done.close(); };
 // ---------- 걸린 시간 ----------
 // 시간을 숨겼거나 탭이 안 보이면 글자를 바꾸지 않는다 (다시 보일 때 바로 맞춘다)
 // 탭을 떠나 있던 동안은 세지 않는다: 숨을 때 시각을 적어 두고, 돌아오면 그만큼 시작 시각을 늦춘다
-let started = 0, pausedAt = 0, spent = 0, timer = 0, finished = false, solvedOnce = false;
+let started = 0, pausedAt = 0, spent = 0, timer = 0, finished = false;
 const fmt = (ms) => {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`;
 };
-const elapsed = () => (pausedAt || Date.now()) - started;
-const startClock = (from = 0) => { started = Date.now() - from; pausedAt = 0; };
-const runClock = () => { clearInterval(timer); timer = setInterval(tick, 1000); };
+const elapsed = () => Math.max(0, (pausedAt || Date.now()) - started); // 기기의 시계가 뒤로 맞춰져도 0부터
+const startClock = (from = 0) => { const now = Date.now(); started = now - from; pausedAt = document.hidden ? now : 0; }; // 뒤에 있는 탭에서 열었으면 볼 때부터 센다
+const runClock = () => { clearInterval(timer); beat = Date.now(); if (!document.hidden) timer = setInterval(() => { skipSleep(); tick(); }, 1000); };
+// 판을 띄운 채 기기가 잠들면 탭이 숨지 않아 잠든 시간까지 세게 된다. 매초 오던 것이 오래 비었거나 시계가 뒤로 갔으면 그만큼 뺀다
+let beat = 0; // 마지막으로 깨어난 시각
+const skipSleep = () => { const now = Date.now(), gap = now - beat; beat = now; if (gap < 0 || gap > 10000) started += gap - 1000; };
 // 글자 마디의 내용만 고친다. textContent로 마디를 갈아 끼우면 :has() 규칙 때문에 브라우저가 판 전체의 모양을 매초 다시 계산한다
 const clockText = $('ptime').appendChild(document.createTextNode(''));
 const setTime = (ms) => { const s = fmt(ms); if (clockText.data !== s) clockText.data = s; };
 function tick() { if (!finished && !document.hidden && !$('pstatus').classList.contains('notime')) setTime(elapsed()); }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (!pausedAt) pausedAt = Date.now(); persist(); }
-  else if (pausedAt) { started += Date.now() - pausedAt; pausedAt = 0; }
+  if (document.hidden) { if (!pausedAt) pausedAt = Date.now(); persist(false); }
+  else { if (pausedAt) { started += Date.now() - pausedAt; pausedAt = 0; } adopt(); }
   if (ctrl && !finished && !document.hidden) runClock(); else clearInterval(timer); // 보이지 않는 동안은 매초 깨어나지 않는다
   tick();
 });
-window.addEventListener('pagehide', () => persist());
+window.addEventListener('pagehide', () => persist(false));
 // 걸린 시간은 알려 주기만 한다 (제한 시간 없음). 매초 바뀌는 글자가 거슬리면 숨길 수 있다 (KWCAG 6.2.2 정지 기능)
 function showTimePref() {
   $('pstatus').classList.toggle('notime', timeHidden());
@@ -60,7 +63,9 @@ whenAutoClosed(() => { if (ctrl && last === initial && !finished) { startClock()
 // ---------- 되돌리기와 이어 풀기 ----------
 // 판이 바뀔 때마다 퍼즐의 상태(ctrl.save())를 글자로 적어 두고, 바뀌기 전 것을 쌓는다 (되돌리기).
 // 지금 상태와 걸린 시간은 판 주소(퍼즐/난이도/번호)마다 저장해 다시 열면 이어 푼다
-let hist = [], future = [], last = null, initial = null, pressing = false, boardId = '';
+let hist = [], future = [], last = null, initial = null, boardId = '';
+/** 이 탭이 마지막으로 읽었거나 적은 저장의 상태. 저장된 것이 이것과 다르면 다른 탭이 같은 판을 더 푼 것이다 @type {string | null} */
+let stored = null;
 // 판 지문: 문제(JSON)의 FNV-1a 해시. 같은 번호라도 생성기를 고쳐 판이 바뀌면 옛 저장을 새 판에 얹지 않는다
 const fingerprint = (q) => {
   const s = JSON.stringify(q);
@@ -79,10 +84,38 @@ const sameKind = (state, first) => {
   return true;
 };
 const keyOf = () => cur && `${cur.c.id}/${cur.mode}/${cur.seed}`;
-function persist() {
+/** @param {boolean} [moved] 방금 판을 바꾸었는지. 아니면(탭이 가려질 때 등) 다른 탭이 적은 것을 덮어쓰지 않는다 */
+function persist(moved = true) {
   const k = keyOf();
   if (!k || !ctrl || last === null) return;
-  writeSave(k, last === initial && !finished ? null : { s: last, t: finished ? spent : elapsed(), done: finished, b: boardId });
+  if (!moved && (readSave(k)?.s ?? null) !== stored) return;
+  stored = last === initial && !finished ? null : last;
+  writeSave(k, stored === null ? null : { s: last, t: finished ? spent : elapsed(), done: finished, b: boardId });
+}
+/** 저장한 상태와 시간을 판에 얹는다 @param {import('./store.js').Save} saved @returns {boolean} 얹었는지 (망가진 저장이면 판을 그대로 둔다) */
+function resume(saved) {
+  let solved = false;
+  try {
+    const state = JSON.parse(saved.s);
+    if (!sameKind(state, JSON.parse(initial))) throw new TypeError('이 판의 저장이 아님');
+    ctrl.load(state);
+    solved = ctrl.check().done; // 얹을 수는 있어도 규칙 검사에서 넘어지는 망가진 저장도 여기서 거른다
+  } catch (e) { ctrl.load(JSON.parse(last)); return false; }
+  last = stored = saved.s;
+  startClock(saved.t);
+  finished = saved.done === true || solved;
+  if (finished) { spent = saved.t; clearStage(cur.c.id, cur.mode, cur.seed); nextState(); }
+  return true;
+}
+/** 돌아와 보니 다른 탭에서 같은 판을 더 풀었으면 거기서 잇는다 (되돌리기로 이 탭의 것으로 돌아올 수 있다) */
+function adopt() {
+  const saved = controller() && ctrl.load && !held() ? readSave(keyOf()) : null, was = last;
+  if (!saved || saved.s === stored || saved.b !== boardId || !resume(saved)) return;
+  hist.push(was); future = [];
+  $('msg').textContent = '';
+  setTime(finished ? spent : elapsed());
+  setInfo();
+  undoState();
 }
 function undoState() {
   const b = /** @type {HTMLButtonElement} */ ($('bundo'));
@@ -102,13 +135,14 @@ function restore(s) {
   ctrl.load(JSON.parse(s));
   last = s;
   $('msg').textContent = '';
-  setInfo();
+  // 다 푼 모습으로 돌아왔으면('처음부터'를 무른 것) 다 푼 판이다: 그때의 시간으로 되돌리고 시계를 멈춘다
+  if (setInfo().done && !finished) { finished = true; clearInterval(timer); setTime(spent); }
   persist();
   undoState();
 }
 // 끄는 도중에 판을 통째로 바꾸면, 그 끌기가 끝나면서 바뀐 판에 옛 끌기를 얹고 다시 하기 목록도 지운다.
 // 그래서 키로 끌던 것은 먼저 끝맺어 한 수로 쌓고, 손가락·마우스로 누르고 있는 동안은 판을 바꾸지 않는다
-const settle = () => { if (PZ.settle) PZ.settle(); return !pressing; };
+const settle = () => { if (PZ.settle) PZ.settle(); return !held(); };
 export function undo() {
   if (!controller() || !settle() || !hist.length) return;
   future.push(last);
@@ -120,10 +154,21 @@ export function redo() {
   restore(future.pop());
 }
 // 끄는 동안 바뀐 것은 손을 뗄 때 한 번에 쌓는다 (선 하나를 긋는 것이 되돌리기 한 번)
-$('board').addEventListener('pointerdown', () => { pressing = true; }, true);
-const release = () => { if (!pressing) return; pressing = false; setTimeout(() => { commit(); openDone(); }); };
+/** 판을 누르고 있는 손가락이나 마우스. 판은 첫 손가락만 받으므로 둘째 손가락이 닿거나 떨어지는 것은 세지 않는다 @type {number | null} */
+let pressing = null;
+let touched = false; // 누르고 있는 동안 판이 바뀌었는지
+export const held = () => pressing !== null;
+$('board').addEventListener('pointerdown', (e) => { if (!e.isPrimary) return; if (PZ.settle) PZ.settle(); pressing = e.pointerId; }, true);
+const release = (e) => { if (e.pointerId !== pressing) return; pressing = null; setTimeout(() => { if (held()) return; if (touched) changed(); else commit(); }); };
 window.addEventListener('pointerup', release, true);
 window.addEventListener('pointercancel', release, true);
+// 끄는 도중에는 단추판(키보드로 누른 것)도 받지 않는다: 끌던 블록이 딴 데로 가 있어 놓을 때 겹친다
+$('pad').addEventListener('click', (e) => { if (held()) { e.preventDefault(); e.stopPropagation(); } }, true);
+// 창 밖에서 떼는 등으로 마우스를 뗀 것을 놓치면, 돌아온 마우스가 누르지 않았는데도 판을 이어 끈다: 그때 끌기를 끝맺는다
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== pressing || e.buttons || e.pointerType !== 'mouse') return;
+  ($('board').querySelector('svg') || window).dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, isPrimary: true, pointerId: e.pointerId, pointerType: e.pointerType }));
+}, true);
 
 // ---------- 상태 줄과 완료 ----------
 // 스테이지 번호는 옆의 번호 단추에 있다 (stages.js). 좁은 화면에서는 뒤가 잘리므로 남은 수를 덧붙인 말보다 먼저 적는다
@@ -143,7 +188,12 @@ function setInfo() {
 function changed() {
   const r = setInfo();
   $('msg').textContent = '';
-  if (r && r.done && !finished) {
+  // 끄는 도중에는 지나가며 잠깐 풀린 모양이 될 수 있다: 풀렸는지는 손을 뗀 모습으로 정한다. 창도 그때 연다
+  // (누르고 있을 때 열면 브라우저가 떼는 것을 '창 바깥 누르기'로 여겨 창을 도로 닫는다)
+  touched = held();
+  if (touched) return;
+  const won = !!r && r.done && !finished;
+  if (won) {
     finished = true;
     clearInterval(timer);
     spent = elapsed();
@@ -152,17 +202,9 @@ function changed() {
     nextState();
     $('donetime').textContent = `스테이지 ${cur.seed} 완료 · 걸린 시간 ${fmt(spent)}`;
     $('donenext').textContent = cur.seed < PZ.BOARDS ? '다음 스테이지' : '닫기';
-    doneDue = true;
-    if (!solvedOnce) { solvedOnce = true; addSolved(cur.p.id); }
   }
-  if (!pressing) { commit(); openDone(); }
-}
-// 누르고 있는 동안 풀렸으면 손을 뗀 뒤에 완료 창을 연다. 바로 열면 브라우저가 떼는 것을 '창 바깥 누르기'로 여겨 창을 도로 닫는다
-let doneDue = false;
-function openDone() {
-  if (!doneDue) return;
-  doneDue = false;
-  if (finished && ctrl && !done.open) openTop(done);
+  commit();
+  if (won && !done.open) openTop(done);
 }
 
 // 확인 글·완료 창·목록의 글자를 한가할 때 미리 익혀 둔다. 처음 보는 한글 글자마다 배치 시간이 들어, 느린 휴대폰은 처음 보일 때 0.1초 넘게 멈춘다
@@ -214,9 +256,10 @@ export function nextStage() {
 /** 지금 판을 저장하고 닫는다 @returns {Game | null} 닫은 판 */
 export function leave() {
   if (ctrl) settle();
-  persist();
+  persist(false);
   clearInterval(timer);
   ctrl = null;
+  touched = false;
   const was = cur;
   cur = null;
   return was;
@@ -290,7 +333,6 @@ export async function show(p, q, mode) {
   $('msg').textContent = '';
   closeDone();
   finished = false;
-  solvedOnce = false;
   $('ptitle').textContent = p.title;
   boardId = fingerprint(q); // mount 전에 (퍼즐이 q를 고쳐 쓰더라도 같은 지문이 나오게)
   const made = p.mount(board, q, { pad, changed, toast });
@@ -308,19 +350,8 @@ export async function show(p, q, mode) {
   let saved = keyOf() && readSave(keyOf());
   // 지문이 다르면 다른 판의 저장이다. 지문 없는 옛 저장은 예전처럼 얹어 보되, 지문을 적기 전에 판이 거의 다 바뀐 단계면 버린다
   if (saved && saved.b !== boardId) { writeSave(keyOf(), null); saved = null; }
-  let resumed = false;
-  if (saved && saved.s !== initial && ctrl.load) {
-    try {
-      const state = JSON.parse(saved.s);
-      if (!sameKind(state, JSON.parse(initial))) throw new TypeError('이 판의 저장이 아님');
-      ctrl.load(state);
-      ctrl.check(); // 얹을 수는 있어도 규칙 검사에서 넘어지는 망가진 저장도 여기서 거른다
-      last = saved.s;
-      startClock(saved.t || 0);
-      resumed = true;
-      if (saved.done) { finished = solvedOnce = true; spent = saved.t || 0; clearStage(cur.c.id, cur.mode, cur.seed); nextState(); }
-    } catch (e) { ctrl.load(JSON.parse(initial)); last = initial; }
-  }
+  stored = saved ? saved.s : null;
+  const resumed = !!saved && saved.s !== initial && !!ctrl.load && resume(saved);
   if (blank && svg) {
     await behind(svg, height);
     if (cur !== me) return;

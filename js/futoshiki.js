@@ -68,7 +68,10 @@
   function mount(root, p, api) {
     const n = p.n, S = 10, GAP = 5, STEP = S + GAP, M = 2;
     const board = PZ.board(root, { rows: n, cols: n, cell: S, gap: GAP, pad: M }), { svg } = board;
-    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens, board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
+    // p.h, p.v의 '<'는 왼쪽·위 칸이 작다는 뜻
+    const about = (r, c) => [[c < n - 1 && p.h[r][c], '<', '오른쪽'], [c > 0 && p.h[r][c - 1], '>', '왼쪽'], [r < n - 1 && p.v[r][c], '<', '아래'], [r > 0 && p.v[r - 1][c], '>', '위']]
+      .filter(([op]) => op).map(([op, less, name]) => `${name} 칸보다 ${op === less ? '작은' : '큰'} 수`).join(', ');
+    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens, about, board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
     // 꺾쇠: 뾰족한 끝이 작은 쪽을 가리킨다
     const chevron = (cx, cy, dir) => {
       const a = 0.9, b = 1.5;

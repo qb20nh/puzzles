@@ -30,7 +30,7 @@ export function refreshCards() {
   for (const a of cards.querySelectorAll('.card')) {
     const id = a.getAttribute('href').slice(1).split('/')[0];
     for (const el of a.querySelectorAll('.cardmarks')) el.remove();
-    const open = saves.find((k) => k.startsWith(id + '/') && !readSave(k)?.done);
+    const open = saves.find((k) => k.startsWith(id + '/') && readSave(k)?.done === false);
     a.setAttribute('href', '#' + (open || id + '/normal'));
     const n = solvedCount(id);
     if (!n && !open) continue;

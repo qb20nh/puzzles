@@ -408,7 +408,7 @@
       ownUndo: true,
       reset: () => { pieces = p.pieces.map((x) => ({ ...x })); steps.clear(); chain = null; drawAll(); api.changed(); },
       key: (e) => {
-        if ((e.key === 'z' && (e.ctrlKey || e.metaKey)) || e.key === 'Backspace') { undo(); e.preventDefault(); return true; }
+        if ((PZ.letterOf(e) === 'z' && (e.ctrlKey || e.metaKey)) || e.key === 'Backspace') { undo(); e.preventDefault(); return true; }
         return board.key(e);
       },
       check: () => ({ ...evaluate(p, pieces), errors: 0, empty: 0, note: `${steps.history.length}수 · 가장 적게는 ${p.min}수` }),

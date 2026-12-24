@@ -132,6 +132,14 @@
 .glass .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
 .glass .ccell { fill: var(--unlit); }
 .glass .ccell.lit { fill: var(--lit); }
+/* 내가 칠한 칸은 강조색, 처음부터 있던 벽은 먹색 */
+:root.glass { --bad-on-paint: var(--bad-on-shade); --paint: color-mix(in srgb, var(--accent) 90%, var(--ink)); }
+.glass :is(.ncell, .tpcell, .lcell).on { fill: var(--paint); }
+.glass .gline.on { stroke: color-mix(in srgb, var(--card) 42%, var(--paint)); }
+.glass .kblack { stroke: var(--kedge); stroke-width: .4; }
+@media (prefers-color-scheme: dark) { :root.glass { --paint: color-mix(in srgb, var(--accent) 74%, var(--card)); } }
+.glass .kwall { stroke-linecap: round; stroke-width: .8; }
+.glass .dot { fill: color-mix(in srgb, var(--ink) 38%, var(--card)); }
 @media (prefers-reduced-motion: no-preference) {
   .glass .kpiece { transition: transform .28s cubic-bezier(.2, 1.35, .4, 1); }
   .glass .tblock { transition: transform .32s cubic-bezier(.2, 1.25, .4, 1); }

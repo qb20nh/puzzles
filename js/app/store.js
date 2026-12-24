@@ -1,6 +1,10 @@
 // 이 기기에 적어 두는 것 (localStorage). 저장하지 못해도 푸는 데는 지장이 없으므로 실패는 조용히 넘긴다
 const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+/** 이 탭에서만 기억하는 것 (sessionStorage). 저장소를 막은 브라우저에서는 읽기만 해도 오류가 나므로 늘 이것으로 쓴다 */
+export const tabGet = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+/** @param {string | null} v null이면 지운다 @returns {boolean} 적었는지 */
+export const tabSet = (k, v) => { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); return true; } catch (e) { return false; } };
 const json = (k) => { try { return JSON.parse(get(k)); } catch (e) { return null; } };
 
 // ---------- 이어 풀기 ----------
@@ -8,7 +12,7 @@ const json = (k) => { try { return JSON.parse(get(k)); } catch (e) { return null
 /** @typedef {{ s: string, t: number, done: boolean, b?: string }} Save  s: 퍼즐 상태(JSON), t: 걸린 시간(ms), b: 판 지문 (같은 번호라도 생성기가 바뀌어 판이 달라졌으면 버린다) */
 const SAVE_MAX = 30, LIST = 'pz-saves';
 /** @returns {string[]} 최근에 푼 판 주소, 새것부터 */
-export const savedKeys = () => { const l = json(LIST); return Array.isArray(l) ? l.filter((k) => typeof k === 'string') : []; };
+export const savedKeys = () => { const l = json(LIST); return Array.isArray(l) ? l.filter((k) => /^[\w-]+\/(easy|normal|hard)\/\d+$/.test(k)) : []; };
 /** 꼴이 맞지 않는 저장은 없는 것으로 친다 @returns {Save | null} */
 export function readSave(k) {
   const v = json('pz-save-' + k);
@@ -20,7 +24,14 @@ export function writeSave(k, save) {
     const list = savedKeys().filter((x) => x !== k);
     if (!save) localStorage.removeItem('pz-save-' + k);
     else {
-      localStorage.setItem('pz-save-' + k, JSON.stringify(save));
+      // 저장소가 꽉 찼으면 가장 오래된 판부터 지워 자리를 만든다 (지금 푸는 판이 먼저다)
+      for (;;) {
+        try { localStorage.setItem('pz-save-' + k, JSON.stringify(save)); break; } catch (e) {
+          const old = list.pop();
+          if (!old) throw e;
+          localStorage.removeItem('pz-save-' + old);
+        }
+      }
       list.unshift(k);
     }
     for (const old of list.splice(SAVE_MAX)) localStorage.removeItem('pz-save-' + old);
@@ -48,9 +59,8 @@ export function clearStage(id, mode, n) {
   if (n > stageCleared(id, mode)) set(`pz-stage-${id}-${mode}`, String(n));
 }
 
-// ---------- 푼 문제 수 ----------
-export const solvedCount = (id) => +(get('pz-solved-' + id) || 0);
-export const addSolved = (id) => set('pz-solved-' + id, String(solvedCount(id) + 1));
+/** 푼 문제 수: 세 난이도에서 깬 스테이지를 더한 것. 따로 세어 적으면 다시 푼 판까지 세어 스테이지 창의 수와 어긋난다 */
+export const solvedCount = (id) => ['easy', 'normal', 'hard'].reduce((n, mode) => n + stageCleared(id, mode), 0);
 
 // ---------- 설정 ----------
 export const timeHidden = () => get('pz-time-hidden') === '1';
@@ -67,13 +77,9 @@ export const setTone = (v) => set('pz-tone', String(v));
 /** 기기에서 투명 효과를 꺼 두었어도 유리를 투명하게 볼지 */
 export const glassClear = () => get('pz-glass-clear') === '1';
 export const setGlassClear = (on) => set('pz-glass-clear', on ? '1' : '0');
-/** 이 퍼즐을 처음 여는지. 한 번 물으면 다음부터는 false (적지 못하면 다음에도 true) */
-export function firstVisit(id) {
-  const k = 'pz-rules-' + id;
-  if (get(k)) return false;
-  set(k, '1');
-  return true;
-}
+/** 이 퍼즐의 규칙 창을 저절로 연 적이 있는지. 창을 정말 열 때 적는다 (열기 전에 떠났으면 다음에 연다) */
+export const rulesShown = (id) => !!get('pz-rules-' + id);
+export const markRules = (id) => set('pz-rules-' + id, '1');
 
 // ---------- 판 높이 ----------
 // 퍼즐·난이도·화면 폭마다 실제로 그려진 판·숫자판 높이 (만드는 동안 그만큼 자리를 잡아 두려고)

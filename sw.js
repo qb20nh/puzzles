@@ -57,6 +57,7 @@ const check = (cache) => (checking = checking || (async () => {
   const page = await fresh(SCOPE);
   if (!page.ok) return;
   const old = await cache.match(SCOPE), html = await page.clone().text(), was = old && await old.text();
+  if (shellOf(html).length < 2) return; // 이 사이트의 화면이 아니다 (와이파이 로그인 화면 따위): 저장해 둔 것을 지킨다
   const home = homeOf(shellOf(html)[0]), oldHome = was ? homeOf(shellOf(was)[0]) : '';
   // 버전 폴더가 있으면 버전만 견준다 (index.html에는 지나는 서버가 그때그때 다른 것을 끼워 넣기도 한다)
   if (was && (home ? home === oldHome : was === html)) return;
@@ -94,7 +95,9 @@ const refreshAll = (cache) =>
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || !req.url.startsWith(SCOPE)) return;
-  const page = req.mode === 'navigate', key = page ? SCOPE : url.origin + url.pathname, inHome = HOME.test(key.slice(SCOPE.length));
+  const at = url.origin + url.pathname, page = req.mode === 'navigate';
+  if (page && at !== SCOPE && at !== SCOPE + 'index.html') return; // 그림 따위를 바로 연 것: 첫 화면을 내주지 않는다
+  const key = page ? SCOPE : at, inHome = HOME.test(key.slice(SCOPE.length));
   e.respondWith(caches.open(CACHE).then(async (cache) => {
     const hit = await cache.match(key);
     if (page) {
@@ -112,7 +115,7 @@ self.addEventListener('fetch', (e) => {
     const net = fresh(key).then(async (res) => {
       if (res.ok) {
         const changed = old && (await old) !== (await res.clone().text());
-        await cache.put(key, res.clone());
+        await cache.put(key, res.clone()).catch(() => {}); // 저장할 자리가 없어도 받은 것은 내준다
         if (changed) { await refreshAll(cache); await tell(); } // 열린 화면에 알려 새 파일로 다시 열게 한다
       }
       return res;

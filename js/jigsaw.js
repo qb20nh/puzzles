@@ -145,7 +145,7 @@
   function mount(root, p, api) {
     const n = p.n, S = 10, M = 1;
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
-    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens, board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
+    const entry = PZ.makeEntry({ h: n, w: n, max: n, givens: p.givens, about: (r, c) => `${p.region[r][c] + 1}번 조각`, board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
     const colors = tint(p);
     function draw() {
       board.clear();

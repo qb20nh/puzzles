@@ -229,7 +229,8 @@
   function mount(root, p, api) {
     const { h, w } = p, S = 10, M = 1;
     const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M }), { svg } = board;
-    const entry = PZ.makeEntry({ h, w, max: 9, givens: PZ.grid(h, w, 0), blocked: (r, c) => !p.white[r][c], board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
+    const about = (r, c) => p.runs.filter((ru) => ru.cells.some(([y, x]) => y === r && x === c)).map((ru) => `${ru.dir === 'a' ? '가로' : '세로'} ${ru.cells.length}칸 합 ${ru.sum}`).join(', ');
+    const entry = PZ.makeEntry({ h, w, max: 9, givens: PZ.grid(h, w, 0), blocked: (r, c) => !p.white[r][c], about, board, pad: api.pad, onChange: (edit) => { draw(); if (edit) api.changed(); } });
     const clueAt = {};
     p.runs.forEach((ru, i) => { const k = ru.clue.join(); (clueAt[k] = clueAt[k] || {})[ru.dir] = i; });
     function draw() {

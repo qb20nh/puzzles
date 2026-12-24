@@ -195,6 +195,7 @@
 :root.c64 .done .actions { gap: 6px; margin: 10px 0 0; }
 :root.c64 .toast { position: absolute; z-index: 30; inset: auto 12px 14px; max-width: calc(100% - 24px); padding: 2px 2px 2px 8px; gap: 4px; border: 0; border-radius: 0; background: var(--ink); color: var(--on-ink); }
 :root.c64 .toast.up { display: flex; }
+:root.c64.playing:not(.c64wide) .toast { bottom: var(--toast-above, 14px); } /* 단추 줄을 가리지 않게 그 위에 (js/app/toast.js) */
 :root.c64 .toastx { min-width: 24px; min-height: 24px; color: var(--on-ink); border-radius: 0; }
 :root.c64 .toastx:focus-visible { outline-color: var(--paper); }
 /* 불러오는 중: 깜박이는 커서. 1초에 한 번 */

@@ -1,19 +1,20 @@
 // 테마 고르기 (js/theme/): 사용자가 고를 때만 받아서 켠다. 이 모듈은 고르는 창과 설정만 맡고, 공통 엔진은 js/theme/theme.js다.
 // HTML-in-Canvas(크롬 157부터)가 없는 브라우저에서는 단추를 보이지 않는다
-import { $, HOME, scriptURL } from './dom.js';
+import { $, HOME, scriptURL, useSpare, openTop } from './dom.js';
 import { themeOf, setTheme, themesGot, addTheme, glassClear, setGlassClear, tone, setTone } from './store.js';
 import { toast } from './toast.js';
 
-/** 테마 목록. kb: 이 테마만의 크기. font: 윈도우가 아닌 기기에서 함께 받는 글꼴(유리 테마의 것). 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 @type {Record<string, { title: string, note: string, font?: number, kb: number }>} */
+/** 테마 목록. kb: 이 테마만의 크기. font: 윈도우가 아닌 기기에서 함께 받는 글꼴(유리 테마의 것). 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 @type {Record<string, { title: string, note: string, font?: number, bits?: boolean, kb: number }>} */
 const THEMES = {
-  glass: { title: '투명', note: '뒤가 비치고 휘어 보이는 단추', kb: 91 },
-  material: { title: '추상', note: '둥글고 말랑한 도형과 부드러운 색', kb: 95 },
-  winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, kb: 10 },
+  glass: { title: '투명', note: '뒤가 비치고 휘어 보이는 단추', bits: true, kb: 93 },
+  material: { title: '추상', note: '둥글고 말랑한 도형과 부드러운 색', bits: true, kb: 96 },
+  winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, bits: true, kb: 11 },
   c64: { title: '레트로', note: '파란 화면과 브라운관의 줄무늬', kb: 31 },
   crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', kb: 60 },
-  aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, kb: 25 },
+  aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, kb: 27 },
 };
-const SHARED = 48; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
+const BITS = 10; // 판의 조각을 그리는 파일(js/theme/pieces.js)의 크기(KB). bits가 있는 테마들이 함께 쓴다
+const SHARED = 50; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
 /** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */
 const TONES = { 파랑: 258, 청록: 200, 초록: 150, 노랑: 95, 주황: 55, 빨강: 25, 분홍: 350, 보라: 300, '퍼즐마다 다르게': -1 };
 
@@ -43,7 +44,7 @@ function build() {
     redo.push(() => {
       const on = (live ? live.name : '') === name, t = THEMES[name], got = themesGot();
       b.setAttribute('aria-pressed', String(on));
-      state.textContent = busy === name && busy ? '받는 중…' : on ? '켜짐' : !t || got.includes(name) ? '' : `받기 ${t.kb + (windows || got.includes('glass') ? 0 : t.font || 0) + (got.length ? 0 : SHARED)}KB`;
+      state.textContent = busy === name && busy ? '받는 중…' : on ? '켜짐' : !t || got.includes(name) ? '' : `받기 ${t.kb + (windows || got.includes('glass') ? 0 : t.font || 0) + (got.length ? 0 : SHARED) + (t.bits && !got.some((n) => THEMES[n]?.bits) ? BITS : 0)}KB`;
     });
     list.append(b);
   };
@@ -78,12 +79,26 @@ const styles = (name) => new Promise((resolve, reject) => {
 });
 /** @type {Record<string, Promise<any>>} */
 const files = {};
+/** 아직 오지 않은 파일들 */
+const coming = new Set();
 /** 한 번 받은 파일은 다시 받지 않는다. 받지 못한 것만 다음에 다시 */
-const once = (key, get) => (files[key] = files[key] || get().catch((e) => { delete files[key]; throw e; }));
+const once = (key, get) => {
+  if (!files[key]) { coming.add(key); files[key] = get().then((v) => { coming.delete(key); return v; }, (e) => { coming.delete(key); delete files[key]; throw e; }); }
+  return files[key];
+};
 const load = async (name) => {
   const [m] = await Promise.all([once(name, () => import(HOME + 'js/theme/' + name + '.js')), once('theme.css', () => styles('theme')).then(() => once(name + '.css', () => styles(name)))]);
   return m;
 };
+const PATIENCE = 40000; // 받기와 준비가 이만큼(ms) 걸리면 매달린 것으로 본다
+const letGL = (made) => made?.gl.getExtension('WEBGL_lose_context')?.loseContext(); // 쓰지 않게 된 그래픽 연결을 놓는다: 크롬은 열여섯 개가 넘으면 앞의 것을 끊는다
+/** 받아서 켤 준비까지. 파일 하나가 매달리면 '받는 중'에서 헤어나지 못해 다른 테마도 고를 수 없으므로, 오래 걸리면 그만두고 다음에는 사본에서 받는다 */
+const fetchTheme = (name) => new Promise((resolve, reject) => {
+  let late = false;
+  const timer = setTimeout(() => { late = true; useSpare(); for (const key of coming) delete files[key]; coming.clear(); reject(new Error('오래 걸림')); }, PATIENCE);
+  load(name).then(async (m) => { const made = await m.ready((file) => new Worker(scriptURL('js/theme/' + file))); if (late) letGL(made); else resolve({ m, made }); })
+    .catch(reject).finally(() => clearTimeout(timer));
+});
 
 // ---------- 켜고 끄기 ----------
 /** 켜고 끌 때 바탕색으로 덮였다가 새 모습이 드러난다. 화면 전체의 투명도를 바꾸면 크롬이 처음에 0.2초 멈추므로 단색 막을 덮는다.
@@ -125,8 +140,10 @@ async function turnOn(name, boot = false) {
   if (busy || live?.name === name || forced.matches) return;
   busy = name;
   show();
+  let made = /** @type {any} */ (null);
   try {
-    const m = await load(name), made = await m.ready((file) => new Worker(scriptURL('js/theme/' + file)));
+    const got = await fetchTheme(name), { m } = got;
+    made = got.made;
     await letGo();
     if (forced.matches) throw new Error('forced-colors');
     await live?.close?.();
@@ -139,6 +156,7 @@ async function turnOn(name, boot = false) {
     addTheme(name);
   } catch (e) {
     console.error(e);
+    letGL(made);
     toast('테마를 켜지 못했습니다. 인터넷 연결을 확인하십시오.');
   }
   busy = '';
@@ -158,7 +176,7 @@ export const themeOn = () => !!live || !!busy;
 export function startTheme() {
   if (!supported()) return;
   const allow = () => { button.hidden = forced.matches; if (forced.matches) { sheet.close(); turnOff(); } }; // 색을 직접 정한 화면(고대비)에서는 쓰지 않는다
-  button.addEventListener('click', () => { if (!redo.length) build(); show(); sheet.show(); });
+  button.addEventListener('click', () => { if (!redo.length) build(); show(); openTop(sheet); });
   forced.addEventListener('change', allow);
   solid.addEventListener('change', show);
   allow();

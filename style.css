@@ -221,6 +221,7 @@ dialog[open] + .shade { display: block; }
   width: min(520px, calc(100% - 32px)); max-height: calc(100svh - 48px); overflow: auto; color: var(--ink); background: var(--paper);
   padding: 10px 24px 8px; overscroll-behavior: contain;
 }
+.sheetbody { display: contents; } /* 테마에서만 상자가 되어 이 안만 굴러간다 (theme.css) */
 .sheettitle { min-height: 1lh; margin: 0 0 6px; font-size: var(--fs-h3); letter-spacing: -0.02em; }
 .goal { margin: 0 0 16px; font-size: var(--fs-h2); font-weight: 700; line-height: 1.6; } /* 가장 먼저 읽을 한 문장. 규칙 글보다 먼저 뜨므로 창에서 가장 크게 */
 .sheet:where(dialog) h3 { margin: 14px 0 6px; font-size: var(--fs-m); }
@@ -268,7 +269,7 @@ dialog[open] + .shade { display: block; }
 /* 퍼즐 주소로 처음 열었을 때: 규칙 창이 첫 화면부터 떠 있다 (js/boot.js). 위쪽을 붙박아 규칙 글이 채워져도 제목과 목표가 움직이지 않는다 */
 .sheet:where(dialog).early { margin-top: max(24px, 9svh); max-height: calc(91svh - 24px); transition: none; }
 .sheet:where(dialog).wait { overflow: visible; filter: none; } /* 첫 화면은 그림자 없이 그려 빨리 띄운다. 글이 채워지면 켠다 */
-.wait > :is(h3, .rlist, .keyhelp) { display: none; }
+.wait :is(h3, .rlist, .keyhelp) { display: none; }
 .rwait { display: grid; min-height: 260px; }
 .rwait > .loading { position: static; }
 

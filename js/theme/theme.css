@@ -37,6 +37,12 @@
 .themed .sheet:where(dialog)[open], .themed .sheet:where(dialog), .themed .done:where(dialog), .themed .done:where(dialog)[open] { transition: display .5s allow-discrete; } /* 닫힌 뒤에도 단추로 되돌아갈 때까지 남아 있는다. 움직임은 theme.js가 맡는다 */
 :root.themeopen .toast { background: var(--fill, var(--card)); } /* 캔버스가 그리는 바탕은 창의 글보다 아래다: 창이 열려 있으면 알림이 제 바탕을 갖는다 */
 .themed dialog:not([open]) { pointer-events: none; }
+/* 화면보다 긴 창: 제목과 맨 아래 단추는 제자리에 두고 가운데(.sheetbody)만 굴린다. 창을 통째로 굴리면 캔버스가 그리는 창틀과 어긋난다 */
+.themed .sheet:where(dialog) { flex-direction: column; overflow: hidden; }
+.themed .sheet:where(dialog)[open] { display: flex; }
+.themed .sheetbody { display: block; min-height: 0; margin: -4px -12px; padding: 4px 12px; overflow: auto; overscroll-behavior: contain; } /* 고른 것과 초점의 테두리가 잘리지 않게 조금 넓다 */
+.themed .sheet:where(dialog) > :not(.sheetbody) { flex: none; }
+@media (max-height: 17rem) { .themed .sheet:where(dialog)[open] { display: block; overflow: auto; } .themed .sheetbody { overflow: visible; } } /* 크게 키운 화면: 가운데가 남지 않으므로 통째로 굴린다 */
 .themed :is(.sheet:where(dialog), .sheet:where(dialog) *) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 38%, transparent) transparent; }
 
 /* 켤 때 잠깐 두는 준비 (theme.js): 커지는 카드가 덮은 막대 글자의 오림, 자라는 창의 마스크 */

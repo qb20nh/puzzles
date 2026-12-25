@@ -94,7 +94,7 @@ CI는 `check`만 돌립니다. 화면 쪽(`js/app/`, `js/common.js`, `js/theme/`
 | `sw.js` | 오프라인용 서비스 워커 |
 | `icons/all.svg` | 목록 아이콘. `tests/icons.js`에서 만드므로 손으로 고치지 않습니다 |
 
-자세한 작업 규칙은 [CLAUDE.md](CLAUDE.md)에 있습니다.
+자세한 작업 규칙은 [CLAUDE.md](CLAUDE.md)에, 테마의 것은 [docs/테마.md](docs/테마.md)에 있습니다.
 
 ### 스테이지 씨앗
 

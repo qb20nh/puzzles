@@ -87,7 +87,8 @@
 
 /* ---- 창 ---- 위는 내용, 아래는 한 단계 짙은 단추 줄 (ContentDialog) */
 .winui :is(.sheet:where(dialog), .done:where(dialog)), .winui .sheet:where(dialog).early { --fill: var(--layer); --base: var(--paper); --rim: .06 .06 1; --round: 8px; box-sizing: border-box; background: none; border: 0; padding: 24px; width: min(calc(100% - 32px), 460px); max-width: 548px; margin: auto; text-align: left; }
-.winui .sheetactions { justify-content: flex-end; margin: 24px -24px 0; padding: 24px 24px 0; }
+.winui .sheetbody { margin-bottom: 0; padding-bottom: 24px; }
+.winui .sheetactions { justify-content: flex-end; margin: 0 -24px; padding: 24px 24px 0; }
 .winui .sheetactions .btn { width: calc(50% - 4px); }
 .winui dialog .btn { min-height: var(--h1); padding: 0 11px; }
 .winui .done:where(dialog) .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 24px -24px 0; padding: 24px 24px 0; }
@@ -96,7 +97,8 @@
 .winui #bstage { anchor-name: --stage; }
 .winui #stagedlg { --fill: var(--fly); --glass: 1; position: fixed; position-anchor: --stage; inset: auto; top: calc(anchor(bottom) + 4px); left: clamp(8px, anchor(center) - 170px, 100vw - 348px); width: min(340px, 100vw - 16px); max-height: calc(100svh - 170px); margin: 0; padding: 16px; }
 .winui #stagedlg .sheettitle { font-size: var(--fs-m); line-height: 20px; margin-bottom: 4px; }
-.winui #stagedlg .sheetactions { margin: 12px 0 0; padding: 0; }
+.winui #stagedlg .sheetbody { padding-bottom: 4px; }
+.winui #stagedlg .sheetactions { margin: 8px 0 0; padding: 0; }
 .winui .choose { gap: 0; margin-bottom: 12px; } /* 난이도: 고른 것 밑에 막대가 옮겨 다닌다 (SelectorBar) */
 .winui dialog .choose .chip { --fill: var(--fly); --over: color-mix(in srgb, var(--ink) 5%, var(--fly)); --down: color-mix(in srgb, var(--ink) 3%, var(--fly)); --veil: 0; --rim: 0 0 1; flex: 1; background: none; border: 0; border-radius: 4px; color: var(--ink); min-height: 40px; }
 .winui dialog .choose .chip:not(.on) { color: var(--muted); }

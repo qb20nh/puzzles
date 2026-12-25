@@ -78,6 +78,7 @@
 /* ---- 창 ---- 유리 틀(제목은 틀 위에) 안에 불투명한 속 */
 .aero :is(.sheet:where(dialog), .done:where(dialog)), .aero .sheet:where(dialog).early { --fill: var(--card); --round: 9px; box-sizing: border-box; background: none; border: 0; padding: 10px 24px 24px; }
 .aero .sheettitle { font-size: 1.0625rem; line-height: 24px; margin: 0 -10px 22px; }
+.aero .sheetbody { margin: -14px -16px -4px; padding: 14px 16px 4px; } /* 불투명한 속의 가장자리까지 */
 .aero .done:where(dialog) { padding-top: 12px; }
 .aero .donebig { font-size: 1.5rem; line-height: 32px; margin: 0 0 24px; color: var(--ink); }
 .aero dialog .btn { min-height: 42px; }

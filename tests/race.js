@@ -134,6 +134,42 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
         await run('T.errors.length = 0');
       } finally { swap = {}; await run("localStorage.removeItem('pz-theme')"); }
     }],
+    ['테마의 일꾼이 도화지를 만들지 못했다: 기본 화면이 남고, 다시 고르면 켜진다', async () => {
+      const pick = "document.querySelector('[data-name=crayon]').click()", idle = "!/받는 중/.test(document.getElementById('themes').textContent)";
+      swap = { 'crayon-paper.js': 'throw 1' };
+      try {
+        await load('');
+        await run("document.getElementById('btheme').click(); " + pick);
+        if (!(await until(idle, 9000))) return "'받는 중'에서 헤어나지 못함";
+        if (await run("document.documentElement.classList.contains('crayon')")) return '도화지 없이 켜짐';
+        if ((await run('T.errors')).some((e) => e.startsWith('받지 않은 거절'))) return '일꾼의 실패를 받지 않음';
+        await run('T.errors.length = 0');
+        swap = {};
+        await run(pick);
+        if (!(await until("document.documentElement.classList.contains('crayon') && " + idle, 9000))) return '다시 골라도 켜지지 않음';
+      } finally { swap = {}; await run("localStorage.removeItem('pz-theme')"); }
+    }],
+    ['테마를 켠 채 화면보다 긴 창: 굴려도 제목과 단추가 창 안에 있고, 끌면 닫힌다', async () => {
+      const size = (height) => send('Emulation.setDeviceMetricsOverride', { width: 360, height, deviceScaleFactor: 1.75, mobile: true }), on = "document.getElementById('themedlg').open";
+      const where = () => run(`(() => { const d = document.getElementById('themedlg'), q = d.getBoundingClientRect(), all = [d.querySelector('h2'), d.querySelector('.sheetactions .btn')].map((e) => e.getBoundingClientRect());
+        return document.activeElement.matches('.sheetbody') ? '굴리는 자리가 초점을 받음' : q.top < 0 || q.bottom > innerHeight + 1 ? '창이 화면 밖에 있음' : all.some((r) => r.top < q.top || r.bottom > q.bottom) ? '제목이나 단추가 창 밖에 있음' : ''; })()`);
+      const pull = async (y0, y1) => { await touch('touchStart', [[180, y0]]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [[180, y0 + (y1 - y0) * i / 8]]); await wait(20); } await touch('touchEnd', []); await wait(700); };
+      const title = () => run("(() => { const q = document.querySelector('#themedlg h2').getBoundingClientRect(); return q.top + q.height / 2; })()");
+      try {
+        for (const name of ['material', 'crayon', 'aero']) {
+          await size(600); await run(`localStorage.setItem('pz-theme', '${name}')`); await load('');
+          if (!(await until(`document.documentElement.classList.contains('${name}')`, 9000))) return name + ': 켜지지 않음';
+          await wait(900); await run("document.getElementById('btheme').click()"); await wait(700);
+          for (const act of ['', "document.querySelector('#themedlg .sheetbody').scrollTop = 9999", "document.querySelector('#themedlg .sheetbody').scrollTop = 0"]) { if (act) { await run(act); await wait(200); } const bad1 = await where(); if (bad1) return name + ': ' + bad1; }
+          await size(700); await wait(500); { const bad1 = await where(); if (bad1) return name + ', 높이가 바뀐 뒤: ' + bad1; }
+          if (name !== 'material') continue;
+          let y = await title(); await pull(y, y + 40); if (!(await run(on))) return '조금만 내렸는데 닫힘';
+          if (Math.abs((await title()) - y) > 2) return '손을 뗐는데 제자리로 돌아오지 않음';
+          await pull(y, y - 90); if ((await title()) > y - 20) return '올려도 커지지 않음'; { const bad1 = await where(); if (bad1) return '키운 뒤: ' + bad1; }
+          y = await title(); await pull(y, y + 450); if (await run(on)) return '끝까지 내려도 닫히지 않음';
+        }
+      } finally { await run("localStorage.removeItem('pz-theme')"); await size(823); await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 823, deviceScaleFactor: 1.75, mobile: true }); }
+    }],
     ['규칙이 뜨기 전에 떠난 퍼즐: 다음에 열 때 규칙이 뜬다', async () => {
       await run("localStorage.removeItem('pz-rules-queens')");
       await load('', SLOW + 'window.SLOW = 12;');

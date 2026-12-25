@@ -79,11 +79,11 @@ const shared = (SCENE) => ({
   show: GLSL + `in vec2 at; out vec4 o; uniform vec2 view; uniform sampler2D from, noise; uniform float beat;
     float n(ivec2 p, int c) { p += ivec2(11, 19) * c; return texelFetch(noise, ivec2(p.x & 31, (p.y & 31) + 32 * (int(beat) & 15)), 0).r * 255. / 256.; }
     void main() { ivec2 p = ivec2(at); o = vec4(texelFetch(from, ivec2(gl_FragCoord.xy), 0).rgb + (vec3(n(p, 0), n(p, 1), n(p, 2)) - .498) / 255., 1); }`,
-  // 카드가 커져 판이 되는(또는 판이 카드로 줄어드는) 상자. 안의 화면은 상자 폭에 맞춰 함께 커진다. see: 안의 화면이 드러난 정도, dim: 상자 바깥이 어두워지는 정도
-  grow: GLSL + SHAPE + `in vec2 at; out vec4 o; uniform vec2 view; uniform sampler2D from; uniform vec4 rect; uniform vec3 body; uniform float r, see, dim, px, on;
+  // 카드가 커져 판이 되는(또는 판이 카드로 줄어드는) 상자. 안의 화면은 상자 폭에 맞춰 함께 커진다. see: 안의 화면이 드러난 정도, dim: 상자 바깥이 어두워지는 정도. left: 카드에 있던 내용(list의 card 자리)이 남은 정도. 상자와 함께 움직이고 커진다
+  grow: GLSL + SHAPE + `in vec2 at; out vec4 o; uniform vec2 view; uniform sampler2D from, list; uniform vec4 rect, card; uniform vec3 body; uniform float r, see, dim, px, on, left;
     void main() {
       float d = box1(at, rect, r, 0.), in1 = clamp(.5 - d, 0., 1.), s = dim + .2 * exp(-max(d, 0.) / (px * 14.)) * step(.001, dim);
-      vec4 t = texture(from, (at - rect.xy) * view.x / rect.z / view) * see; vec3 c = body * (1. - t.a) + t.rgb;
+      vec4 t = texture(from, (at - rect.xy) * view.x / rect.z / view) * see; vec3 c = body * (1. - t.a) + t.rgb; vec2 q = (at - rect.xy) * card.z / rect.z; vec4 u = texture(list, (q + card.xy) / view) * left * clamp(card.w - q.y, 0., 1.); c = c * (1. - u.a) + u.rgb;
       o = vec4(c * in1, in1 + s * (1. - in1)) * on;
     }`,
   // 끝까지 굴렸을 때 내용이 늘어난다. pull: 늘어난 비율 (+는 위 끝, -는 아래 끝)
@@ -444,9 +444,10 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     grow: spring(), lean: [0, 0], morph: spring(1, 1), from: /** @type {any} */ (null) });
   const panes = skin.panes.map((p) => pane(p, p.css.map((c) => /** @type {HTMLElement} */ (doc.querySelector(c)))));
   const sheets = panes.filter((p) => p.deep === 1);
+  for (const p of sheets) p.inner = p.els[0].querySelector('.sheetbody'); // 창에서 굴러가는 가운데 (theme.css)
   undo.push(() => {
     for (const el of doc.querySelectorAll('.themeflip')) el.classList.remove('themeflip');
-    for (const el of [...bars, brand, ...panes.flatMap((p) => p.els)]) if (el) for (const k of ['transform', 'translate', 'willChange', 'transformOrigin', 'clipPath', 'maskImage', 'maskRepeat', 'maskSize', 'opacity', 'filter', 'visibility', 'transition', 'pointerEvents']) el.style[k] = '';
+    for (const el of [...bars, brand, ...panes.flatMap((p) => p.els)]) if (el) for (const k of ['transform', 'translate', 'willChange', 'transformOrigin', 'clipPath', 'maskImage', 'maskRepeat', 'maskSize', 'opacity', 'filter', 'visibility', 'transition', 'pointerEvents', 'bottom', 'height', 'maxHeight']) el.style[k] = '';
   });
   const keys = /** @type {Map<HTMLElement, any>} */ (new Map());
   const light = { x: -.5, y: -.86, tx: -.5, ty: -.86 }, glow = { x: 0, y: 0, on: 0, want: 0 }, fade = [0, 0];
@@ -488,6 +489,8 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     if (riding) for (const b of [head, foot]) css(b, 'transform', ''); // 제자리를 잰다. 이어서 dress가 다시 건다
     if (viewOf() === 'play') topOff = getComputedStyle(bars[0]).getPropertyValue('--off') === '1';
     bars.forEach((b, i) => { const s = shown[i]; s.want = getComputedStyle(b).getPropertyValue('--off') === '1' ? 0 : 1; if (s.on < 0) s.on = s.want; });
+    // 창이 놓이는 높이도 우리가 정한다. 브라우저에 맡기면 휴대폰의 막대가 움직일 때 글만 새 가운데로 옮겨져, 캔버스가 그린 창과 어긋난다
+    for (const p of sheets) if (!p.hang) { css(p.els[0], 'bottom', palm.matches ? 'calc(100% - ' + high + 'px)' : ''); if (p.tall) css(p.els[0], 'maxHeight', high - 8 + 'px'); }
     const gone = /** @type {any} */ ({ came: null, left: null });
     for (const p of panes) {
       const sheet = p.deep === 1, over = p.over && panes.find((s) => s.css[0] === p.over);
@@ -496,11 +499,11 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
       const open = sheet ? el.open : p.over ? over.els[0].open : p.deep ? el.matches(':popover-open') : getComputedStyle(p.els[p.els.length - 1]).getPropertyValue('--off') !== '1';
       const fresh = sheet && open && !p.want && !!trans && trans.kind === 3 && trans.s.x < .1 && !calm.matches; // 화면과 함께 열린 창: 커지는 상자 안에 처음부터 다 열려 있다
       let b = open || !p.on ? around(p.els, [lowered && !p.deep && !p.over ? { x: 0, y: 0, dx: 0, dy: lowered, s: 1 } : null, over && over.put, p.put]) : null;
-      if (sheet && open && p.put && b) b = [p.box[0], p.hang ? p.box[1] : p.box[1] + (p.box[3] - el.offsetHeight) / (getComputedStyle(el).marginBottom === '0px' || p.low ? 1 : 2), p.box[2], el.offsetHeight]; // 자라는 동안에는 크기만 다시 잰다
+      if (sheet && open && p.put && b) b = [p.box[0], p.hang ? p.box[1] : p.box[1] + (p.box[3] - el.offsetHeight + high - p.seat) / (getComputedStyle(el).marginBottom === '0px' ? 1 : 2), p.box[2], el.offsetHeight]; // 자라는 동안에는 크기만 다시 잰다
       const want = b && open ? 1 : 0;
       if (want !== p.want) {
         if (sheet) { // 창은 누른 단추가 커지며 나타나고, 닫으면 그 단추로 되돌아간다. 저절로 열린 창은 제자리에서 떠오른다
-          if (want) { p.rise = !!skin.rise && !calm.matches && b[1] + b[3] > high - 2; p.src = !p.rise && !skin.pop && opener && opener.want ? opener : null; if (!p.on) { p.morph.x = 0; p.morph.v = 0; }
+          if (want) { p.kept = undefined; p.rise = !!skin.rise && !calm.matches && b[1] + b[3] > high - 2; p.src = !p.rise && !skin.pop && opener && opener.want ? opener : null; if (!p.on) { p.morph.x = 0; p.morph.v = 0; }
             p.boxed = fresh; if (fresh) { p.rise = false; p.morph.x = 1; p.morph.v = 0; p.src = skin.pop ? null : panes.find((q) => q.css[0] === '#brules' && q.want) || null; } }
           else if (p.boxed) { p.boxed = false; p.rise = !!skin.rise && p.box[1] + p.box[3] > high - 2; if (p.rise) p.src = null; }
           p.morph.to = want;
@@ -509,7 +512,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
         p.want = want;
       }
       if (b && open) {
-        p.box = b; p.r = corner(el, b[3]); if (p.pick) p.main = el.matches(p.pick); skin.read?.(rgb, p, el);
+        p.box = b; p.seat = high; if (sheet) p.clip = p.inner && around([p.inner], [p.put]); p.r = corner(el, b[3]); if (p.pick) p.main = el.matches(p.pick); skin.read?.(rgb, p, el);
         p.at.forEach((s, i) => { s.to = b[i]; if (!p.slide || snap || !p.on || calm.matches) { s.x = s.to; s.v = 0; } });
       }
     }
@@ -543,7 +546,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     go1(follow(dt)); place();
     const barUp = thumb.classList.contains('show') ? 1 : 0, barWide = held || thumb.matches(':hover') ? 10 : 7;
     bar.on = near(bar.on, barUp, dt / (barUp ? 100 : 350)); bar.wide = near(bar.wide, barWide, dt / 50); go1(bar.on !== barUp || (bar.on > 0 && bar.wide !== barWide));
-    if (remeasure || moving) { remeasure = false; measure(); }
+    if (remeasure || moving) { remeasure = false; if (palm.matches) { sill1 = seenNow(); go1(sill1 !== high); } measure(); } // 막대가 움직인 것을 알려 주지 않는 브라우저도 있다
     if (trans) {
       if (trans.ms) { trans.t = Math.min(1, trans.t + dt / trans.ms); if (trans.t >= 1) trans = null; } else if (!trans.s.step(dt, ...skin.springs.view)) trans = null;
       if (!trans) { ghosts = []; if (skin.grow) snapBar = true; }
@@ -565,7 +568,9 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
       p.on = rides(p) ? p.on : sheet ? near(p.on, want, dt / (p.rise ? 1 : p.src ? 60 : pace.sheet)) : p.deep || p.over || !p.css ? near(p.on, want, dt / (want ? pace.came : pace.left)) : flow(p.on, want, dt, pace.left); go1(p.on !== want);
       p.flip = near(p.flip, p.flipTo, dt / 200); go1(p.flip !== p.flipTo);
       p.hot = near(p.hot, p.hotTo, dt / pace.hot); go1(p.hot !== p.hotTo);
-      go1(p.grow.step(dt, ...skin.springs.press)); go1(sheet && !p.want ? p.morph.step(dt, ...skin.springs.close) : p.morph.step(dt, ...skin.springs.open));
+      if (p.size) sizing(p, dt, go1);
+      go1(p.grow.step(dt, ...skin.springs.press)); if (!p.held) go1(sheet && !p.want ? p.morph.step(dt, ...skin.springs.close) : p.morph.step(dt, ...skin.springs.open));
+      if (p.kept && !p.held && (p.want ? p.morph.x === 1 && !p.morph.v : p.on <= 0)) { [p.rise, p.src] = p.kept; p.kept = undefined; } // 끌던 것이 제자리로 돌아왔다
       if (p.slide) for (const s of p.at) go1(s.step(dt, 420, 34));
     }
     for (const s of shown) { s.on = trans && trans.kind > 2 ? s.want : flow(s.on, s.want, dt, Math.min(100, pace.left)); go1(s.on !== s.want); }
@@ -577,7 +582,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     { const dx = light.tx - light.x, dy = light.ty - light.y; if (Math.abs(dx) + Math.abs(dy) > .01) { light.x += dx * Math.min(1, dt / 110); light.y += dy * Math.min(1, dt / 110); moving = true; } }
     if (trans && trans.kind === 4 && !trans.card) { // 돌아갈 카드의 자리는 굴린 자리를 되돌린 다음에야 안다. 화면 밖이면 그 자리에서 옅어진다
       const q = trans.link.getBoundingClientRect(); trans.r = corner(trans.link, q.height);
-      trans.card = q.bottom > 0 && q.top < high ? [q.left, q.top, q.width, q.height] : [wide * .06, high * .06, wide * .88, high * .88];
+      trans.far1 = q.bottom <= 0 || q.top >= high; trans.card = !trans.far1 ? [q.left, q.top, q.width, q.height] : [wide * .06, high * .06, wide * .88, high * .88];
     }
     if (pull.x || pull.to) { pull.to = 0; go1(pull.step(dt, 300, 30)); }
     if (skin.air && skin.air.step(dt, { wide, high: full, dpr, scrolled, view: viewOf(), mouse, idle: now - touched, calm: calm.matches, cheer: !!doc.querySelector('#done[open]') })) moving = blurry = windy = true;
@@ -663,7 +668,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
         // 글의 크기는 바꾸지 않는다: 배율이 달라질 때마다 브라우저가 글자를 새로 그려 창이 멈칫한다. 단추에서 자라는 창은 유리만 자라고 글은 처음부터 마지막 자리에 있다:
         // 움직이는 동안 눌러도 보고 누른 바로 그것이 눌린다. 아직 유리가 닿지 않은 아래쪽은 마스크로 부드럽게 감춘다.
         // clip-path로 오리면 그곳을 누른 것이 창 바깥을 누른 것이 되어, 열자마자 누르면 창이 닫힌다
-        if (skin.pop && !p.hang) { const s = q.box[2] / w; css(el, 'transformOrigin', '50% 50%'); css(el, 'transform', 'scale(' + s + ')'); veiled(el, -1); p.put = { x: x + w / 2, y: y + h / 2, dx: 0, dy: 0, s }; continue; }
+        if (skin.pop && !p.hang && !p.rise) { const s = q.box[2] / w; css(el, 'transformOrigin', '50% 50%'); css(el, 'transform', 'scale(' + s + ')'); veiled(el, -1); p.put = { x: x + w / 2, y: y + h / 2, dx: 0, dy: 0, s }; continue; }
         const dx = p.src || p.hang ? 0 : q.box[0] + q.box[2] / 2 - x - w / 2, dy = p.src || p.hang ? 0 : q.box[1] - y, end = p.rise ? h : p.hang ? q.box[3] : q.box[1] + q.box[3] - y - dy - Math.max(0, 1 - p.morph.x) * h * .3;
         css(el, 'transform', dx || dy ? 'translate(' + dx + 'px,' + dy + 'px)' : '');
         veiled(el, end < h && (!p.src || reveal(p) > 0) ? Math.max(0, end) : -1); // 글이 아직 다 숨어 있으면(단추에서 자라는 처음) 가릴 것도 없다
@@ -760,11 +765,14 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     const under = (p) => { if (prog.over || p.drop) return 1; // 막대 바탕이 덮어 준다
       const y = p.box[1] + p.box[3] / 2; return 1 - Math.max(hold[0] ? smooth(hold[0] * 1.15, hold[0] * .5, y) * fade[0] : 0, hold[1] ? smooth(hold[1] * 1.1, hold[1] * .4, high - y) * fade[1] : 0); };
     if (trans && trans.kind > 2 && trans.card) {
-      const { into, k, b, zoom, r, see, dim: shade } = boxNow(), put = (p) => { const q = shape(p), [x, y, w, h] = q.box; return { zoom, off: [b[0], b[1]], shape: { ...q, box: [b[0] + x * zoom, b[1] + y * zoom, w * zoom, h * zoom], r: q.r * zoom } }; };
+      const { into, k, b, zoom, r, see, dim: shade } = boxNow(), gone = trans.far1 ? 0 : 1 - smooth(.03, .36, k), put = (p) => { const q = shape(p), [x, y, w, h] = q.box; return { zoom, off: [b[0], b[1]], shape: { ...q, box: [b[0] + x * zoom, b[1] + y * zoom, w * zoom, h * zoom], r: q.r * zoom } }; };
       for (const p of into ? ghosts : keys.values()) lay(p, { inside: true, old: into, on: under(p) });
-      over();
-      pass('grow', whole, [0, 0, W, H], { from: into ? face.t : prev.t, rect: b.map((v) => v * dpr), r: r * dpr, body: colors.card.map((v, i) => lerp((colors.low || colors.card)[i], colors.paper[i], smooth(0, .5, k))), see, dim: shade, on: into ? smooth(0, .1, k) : smooth(0, .22, k) });
+      over(); // 상자는 카드의 자리에 닿을 때까지 밑의 카드를 덮는다: 먼저 옅어지면 글이 두 겹으로 보인다
+      pass('grow', whole, [0, 0, W, H], { from: into ? face.t : prev.t, rect: b.map((v) => v * dpr), r: r * dpr, body: colors.card.map((v, i) => lerp((colors.low || colors.card)[i], colors.paper[i], smooth(0, .5, k))), see, dim: shade, on: smooth(0, trans.far1 ? .22 : .02, k), list: into ? prev.t : face.t, card: trans.card.map((v) => v * dpr), left: gone });
       gl.enable(gl.SCISSOR_TEST); gl.scissor(b[0] * dpr, H - (b[1] + b[3]) * dpr, b[2] * dpr, b[3] * dpr);
+      if (gone) for (const p of into ? ghosts : keys.values()) if (p.icon && trans.link.contains(p.els[0])) { // 카드의 아이콘도 글과 함께
+        const c = trans.card, z = b[2] / c[2], q = shape(p), [x, y, w, h] = q.box, X = b[0] - c[0] * z, Y = b[1] - c[1] * z; lay(p, { inside: true, old: into, on: gone, zoom: z, off: [X, Y], shape: { ...q, box: [X + x * z, Y + y * z, w * z, h * z], r: q.r * z } });
+      }
       for (const p of into ? keys.values() : ghosts) lay(p, { inside: true, old: !into, on: see * under(p), ...put(p) });
       for (const p of inBar) lay(p, { on: see, ...put(p) });
       gl.disable(gl.SCISSOR_TEST);
@@ -786,7 +794,8 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
       if (bx0) { gl.enable(gl.SCISSOR_TEST); gl.scissor(bx0.b[0] * dpr, H - low1 * dpr, bx0.b[2] * dpr, bx0.b[3] * dpr); } lay(p, { on: seen1 });
       const q = shape(p), s = p.put ? p.put.s : 1, [bx, by] = p.put ? [p.put.x, p.put.y] : [0, 0], [tx, ty] = p.put ? [p.put.x + p.put.dx, p.put.y + p.put.dy] : [0, 0], text = p.src && !calm.matches ? reveal(p) : 1;
       gl.enable(gl.SCISSOR_TEST); { const e = Math.min(low1, q.box[1] + q.box[3]); gl.scissor(q.box[0] * dpr, H - e * dpr, q.box[2] * dpr, Math.max(0, e - q.box[1]) * dpr); } if (hand) hand.over(p.els[0], { W, H, dpr, box: q.box, on: smooth(0, 1, p.on) * seen1 }); // 창 안에서 굴러 나간 단추는 창 밖에 그리지 않는다
-      for (const b of panes) if (b.over === p.css[0]) { const z = shape(b); lay(b, { on: text * p.on * seen1, shape: { ...z, box: [tx + (z.box[0] - bx) * s, ty + (z.box[1] - by) * s, z.box[2] * s, z.box[3] * s], r: z.r * s } }); }
+      const end = Math.min(low1, q.box[1] + q.box[3]), all = [q.box[0] * dpr, H - end * dpr, q.box[2] * dpr, Math.max(0, end - q.box[1]) * dpr], [cx, cy, cw, ch] = p.clip || [0, 0, 0, 0], low2 = Math.max(all[1], H - (ty + (cy + ch - by) * s) * dpr), mid = [(tx + (cx - bx) * s) * dpr, low2, cw * s * dpr, Math.max(0, Math.min(all[1] + all[3], H - (ty + (cy - by) * s) * dpr) - low2)];
+      for (const b of panes) if (b.over === p.css[0]) { const z = shape(b); if (p.clip && p.inner.contains(b.els[0])) gl.scissor(...mid); else gl.scissor(...all); lay(b, { on: text * p.on * seen1, shape: { ...z, box: [tx + (z.box[0] - bx) * s, ty + (z.box[1] - by) * s, z.box[2] * s, z.box[3] * s], r: z.r * s } }); }
       gl.disable(gl.SCISSOR_TEST);
     }
     for (const p of panes) if (p.deep && p.deep !== 1) { lay(p); if (hand && p.on > 0) hand.over(p.els[0], { W, H, dpr, box: shape(p).box, on: smooth(0, 1, p.on) }); }
@@ -923,8 +932,53 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     if (r.top < t || r.height > b - t) scrollBy(0, r.top - t); else if (r.bottom > b) scrollBy(0, r.bottom - b);
   });
   on(canvas, 'webglcontextlost', () => lost());
+  // ---------- 아래에 붙은 창을 끌기 ---------- 내리면 닫히고, 제목을 잡아 올리면 커진다. 가운데는 맨 위까지 굴러가 있을 때만 끌려 내려온다
+  let grip = /** @type {any} */ (null);
+  const settle = (p) => { p.held = false; next(); }, natural = (p) => Math.min(high - 8, p.els[0].offsetHeight + p.inner.scrollHeight - p.inner.clientHeight);
+  const fit = (p, h) => { const el = p.els[0]; p.tall = true; css(el, 'height', h + 'px'); css(el, 'maxHeight', high - 8 + 'px'); };
+  const unfit = (p) => { p.tall = false; p.size = null; css(p.els[0], 'height', ''); css(p.els[0], 'maxHeight', ''); };
+  /** 손을 뗀 뒤 창의 높이가 정한 데까지 간다 */
+  const sizing = (p, dt, go1) => {
+    if (!p.want && p.on <= 0) return unfit(p); if (p.held || !p.want) return;
+    const x = p.size.x; p.size.step(dt, ...skin.springs.close); go1(p.size.x !== x); if (p.size.x === p.base && p.size.to === p.base) unfit(p); else fit(p, p.size.x); remeasure = true;
+  };
+  const grab = (e, x, y, t) => {
+    const p = sheets.find((s) => s.want && s.els[0].contains(e.target)); grip = null; if (!p || p.hang || !p.inner || boxed(p) || p.morph.x < .5) return;
+    if (getComputedStyle(p.els[0]).marginBottom !== '0px' || p.box[1] + p.box[3] < high - 2) return;
+    grip = { p, x, y, body: p.inner.contains(e.target), on: false, seen: [[t, y]] };
+  };
+  /** 끌었으면 참: 브라우저가 굴리지 않게 */
+  const drag = (x, y, t) => {
+    if (!grip) return false; const { p } = grip, el = p.els[0], dx = x - grip.x, dy = y - grip.y;
+    if (!p.want) { drop(); return false; }
+    if (!grip.on) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return false;
+      if (Math.abs(dx) > Math.abs(dy) || (grip.body && (dy < 0 || p.inner.scrollTop > 0))) { grip = null; return false; }
+      if (p.kept === undefined) p.kept = [p.rise, p.src]; p.rise = true; p.src = null; p.held = true; grip.on = true; grip.x = x; grip.y = y; grip.h = el.offsetHeight; grip.top = (1 - p.morph.x) * grip.h; if (!p.tall) p.base = grip.h; grip.most = Math.max(p.base, natural(p)); return true;
+    }
+    const down = dy + grip.top, h = clamp(grip.h - down, Math.min(p.base, high - 8), grip.most), low1 = Math.max(0, down - (grip.h - h));
+    if (p.tall || h !== p.base) { fit(p, h); p.size = p.size || spring(h, h, .4); p.size.x = p.size.to = h; p.size.v = 0; }
+    p.morph.x = 1 - Math.min(1, low1 / h); p.morph.v = 0; grip.seen.push([t, y]); while (t - grip.seen[0][0] > 100) grip.seen.shift(); wake(0); return true;
+  };
+  const drop = (t = 0) => {
+    const g = grip; grip = null; if (!g || !g.on) return; const { p } = g, [t0, y0] = g.seen[0], [t1, y1] = g.seen[g.seen.length - 1], v = t - t1 > 80 ? 0 : (y1 - y0) / Math.max(16, t1 - t0), h = p.els[0].offsetHeight, down = (1 - p.morph.x) * h; // v: 화소/ms
+    if (p.want && down > 4 && v > -.2 && (v > .5 || down > h * .3)) { p.morph.v = -v * 1000 / h; p.els[0].close(); }
+    else { p.morph.to = 1; if (calm.matches) p.morph.x = 1; if (p.size) { p.size.to = v < -.3 || (v < .3 && p.size.x > (p.base + g.most) / 2) ? g.most : p.base; if (calm.matches) p.size.x = p.size.to; } }
+    settle(p); wake(0);
+  };
+  for (const { els: [el] } of sheets) {
+    on(el, 'touchstart', (e) => { if (e.touches.length > 1) drop(e.timeStamp); else grab(e, e.touches[0].clientX, e.touches[0].clientY, e.timeStamp); }, { passive: true });
+    on(el, 'touchmove', (e) => { if (e.cancelable && drag(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp)) e.preventDefault(); }, { passive: false });
+    for (const type of ['touchend', 'touchcancel']) on(el, type, (e) => drop(e.timeStamp));
+    on(el, 'pointerdown', (e) => { if (e.pointerType === 'mouse' && !e.button && !e.target.closest('button, .sheetbody')) { grab(e, e.clientX, e.clientY, e.timeStamp); if (grip) e.preventDefault(); } }); // 마우스로는 제목을 잡는다
+    // 초점은 아래 단추에 있으므로, 굴리는 글쇠는 가운데로 보낸다
+    on(el, 'keydown', (e) => { const b = el.querySelector('.sheetbody'), by = b && !b.contains(e.target) && { ArrowDown: 60, ArrowUp: -60, PageDown: b.clientHeight * .9, PageUp: -b.clientHeight * .9, Home: -1e6, End: 1e6 }[e.key]; if (by) { b.scrollTop += by; e.preventDefault(); } });
+  }
+  on(window, 'pointermove', (e) => { if (grip && e.pointerType === 'mouse') drag(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
+  for (const type of ['pointerup', 'pointercancel']) on(window, type, (e) => { if (e.pointerType === 'mouse') drop(e.timeStamp); });
+  on(window, 'blur', () => drop());
   const seen = new MutationObserver(() => wake(60));
-  for (const p of sheets) { seen.observe(p.els[0], { attributeFilter: ['open'] }); on(p.els[0], 'scroll', () => wake(0), { passive: true }); }
+  for (const p of sheets) { seen.observe(p.els[0], { attributeFilter: ['open'] }); for (const el of [p.els[0], p.inner]) if (el) on(el, 'scroll', () => wake(0), { passive: true }); }
   seen.observe(root, { attributeFilter: ['class'] }); seen.observe($('choose'), { attributeFilter: ['class'], subtree: true }); seen.observe($('themes'), { attributeFilter: ['aria-pressed'], childList: true, subtree: true });
   // 새 판이 다 놓여 빈 판을 걷을 때도 녹아들며 바뀐다
   const board = $('board'), ready = new MutationObserver((list) => { if (!board.classList.contains('blank') && list.some((m) => /\bblank\b/.test(m.oldValue || '')) && !trans) begin(0, 0, 260); });

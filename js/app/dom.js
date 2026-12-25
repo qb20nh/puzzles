@@ -58,7 +58,9 @@ export function dialogs() {
     // 감춘 단추(테마 색 따위)는 뺀다: 초점이 가지 않아 Tab이 그 앞에서 멈춘다
     const all = [.../** @type {NodeListOf<HTMLElement>} */ (dlg.querySelectorAll('button:not(:disabled, [tabindex="-1"])'))].filter((b) => b.getClientRects().length), i = all.indexOf(/** @type {any} */ (document.activeElement));
     e.preventDefault();
-    if (all.length) all[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+    if (!all.length) return;
+    const to = all[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + all.length) % all.length]; to.focus();
+    to.scrollIntoView({ block: 'nearest' }); // 단추가 하나뿐이면 초점이 이미 거기 있어 브라우저가 굴려 주지 않는다
   });
   if (!native) for (const s of document.querySelectorAll('.shade')) s.addEventListener('click', () => openDialog()?.close());
 }

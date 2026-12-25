@@ -5,7 +5,7 @@
 // 진짜 요소는 그대로 있고 누르는 자리만 그림에 맞춘다(updateElementGeometry). 그래서 키보드와 화면 읽기 프로그램은 기본 화면과 같다.
 // 가만히 있으면 전원 간섭 띠(hum)만 1초에 다섯 번, 마지막 단계만 다시 그린다. 화면 전체가 깜박이는 것은 없다: 빛에 민감한 사람에게도 안전하다.
 // 움직임을 줄이는 설정에서는 띠, 잔상, 떨림, 화면 바꾸기가 모두 없고, 대비를 높이는 설정에서는 휨과 번짐 없이 또렷한 점만 그린다
-import { breath, clamp, compile, lerp, paper, rehearse, smooth, undoable } from './theme.js';
+import { PALM, breath, clamp, compile, fingers, lerp, paper, rehearse, smooth, undoable } from './theme.js';
 
 /** 이 컴퓨터의 열여섯 색 */
 const PALETTE = ['000000', 'ffffff', '813338', '75cec8', '8e3c97', '56ac4d', '2e2c9b', 'edf171', '8e5029', '553800', 'c46c71', '4a4a4a', '7b7b7b', 'a9ff9f', '706deb', 'b2b2b2'].map((h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
@@ -22,8 +22,8 @@ export const shown = (rgb) => {
   return SHOWN[far.indexOf(Math.min(...far))].map((v) => v * 255);
 };
 
-/** 마우스 커서: 그 컴퓨터의 여러 색 스프라이트처럼 가로가 두 배인 굵은 점과 세 가지 색으로 그린다. #은 검은 테, o는 속, s는 그늘 */
-const MOUSE = (() => { const lines = '# ## #o# #o# #oo# #oo# #oos# #oos# #ooos# #ooos# #oos## #o#o# ##.oo# #..#o# ...#os# ....##'.split(' '); return ['#', 'o', 's'].flatMap((c) => lines.map((l) => [...l.padEnd(6, '.')].reduce((n, x) => n * 2 + +(x === c), 0))); })();
+/** 마우스 커서: 그 컴퓨터의 여러 색 스프라이트처럼 가로가 두 배인 굵은 점과 세 가지 색으로 그린다. #은 검은 테, o는 속, s는 그늘. 한 줄은 여섯 칸까지다 (넘으면 그 줄이 왼쪽으로 밀려 꼬리가 꺾인다) */
+const MOUSE = (() => { const lines = '# ## #o# #o# #oo# #oo# #oos# #oos# #ooos# #ooos# #oos## #o#o# ###oo# #..#o# ...#s# ....#'.split(' '); return ['#', 'o', 's'].flatMap((c) => lines.map((l) => [...l.padEnd(6, '.')].reduce((n, x) => n * 2 + +(x === c), 0))); })();
 
 const VERT = `#version 300 es
 uniform float up; out vec2 u; // u: 왼쪽 위가 0, 오른쪽 아래가 1. 텍스처의 첫 줄이 화면의 맨 위다
@@ -260,7 +260,7 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   const colors = PALETTE.flat(), labs = LABS.flat(), pairs = PAIRS.flat();
 
   // ---------- 크기와 자리 ----------
-  const media = (q) => matchMedia(q), calm = media('(prefers-reduced-motion: reduce)'), sharp = media('(prefers-contrast: more)'), palm = media('(hover: none) and (pointer: coarse)'); // palm: 휴대폰과 태블릿
+  const media = (q) => matchMedia(q), calm = media('(prefers-reduced-motion: reduce)'), sharp = media('(prefers-contrast: more)'), palm = media(PALM); // palm: 휴대폰과 태블릿
   let cols = 384, rows = 272, dpr = 1, wide = 0, high = 0, full = 0, z = 1, home = [0, 0], shift = [0, 0], curve = 0, frameWide = 0, rolled = 0, end = 0, steady = false, stale = true, filled = false;
   /** 창의 자리가 비추는 화면의 점. 셰이더의 tube가 유리를 휜 것과 같은 식 */
   const pointAt = (x, y) => {
@@ -285,7 +285,7 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   };
   let real = /** @type {null | number[]} */ (null); // 브라우저가 알려 준, 캔버스가 놓인 화면의 진짜 화소 수
   // 휴대폰은 굴릴 때 주소창이 접히고 펴지며 창의 높이가 바뀐다. 그때마다 점의 수를 다시 정하면 화면이 통째로 바뀌므로, 화면은 주소창이 있을 때의 높이(low: 100svh)로 정하고 캔버스는 접혔을 때의 높이(100lvh)로 둔다. 접히면 케이스의 아래쪽이 더 보일 뿐이다
-  // 켜진 뒤로는 손가락으로 굴리는 것을 직접 셈하므로 막대가 접히지 않는다(아래 '손가락으로 굴리기'). steady: 휴대폰이나 태블릿이고, 막대가 다 나와 있고 확대하지 않아 직접 굴려도 되는지. 접힌 채 켰으면 브라우저가 굴리게 두어, 내리면 막대가 다시 나온다
+  // 켜진 뒤로는 손가락으로 굴리는 것을 직접 셈하므로 막대가 접히지 않는다(theme.js의 fingers). steady: 휴대폰이나 태블릿이고, 막대가 다 나와 있고 확대하지 않아 직접 굴려도 되는지. 접힌 채 켰으면 브라우저가 굴리게 두어, 내리면 막대가 다시 나온다
   const size = () => {
     // 캔버스의 화소를 화면의 화소와 꼭 맞춘다: 1화소라도 다르면 브라우저가 그림을 늘여 형광체의 무늬가 어긋난다. 배율이 3을 넘으면 꼭 반으로 줄여 그린다
     const D = devicePixelRatio || 1, part = D > 3 ? 2 : 1, d = D / part, w = root.clientWidth, h = low.offsetHeight, tallest = Math.max(h, canvas.offsetHeight), [W, H] = [w, tallest].map((v, i) => Math.ceil((real && Math.abs(real[i] - v * D) <= D + 1 ? real[i] : Math.round(v * D)) / part));
@@ -330,26 +330,17 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   const next = () => { if (!raf && !stop.signal.aborted) raf = requestAnimationFrame(tick); };
   const tick = () => {
     raf = 0; if (stop.signal.aborted) return;
-    const t = performance.now(), since = t - clock, dt = Math.min(34, since); clock = t; gap = Math.min(250, since) / 16.7; clearTimeout(resting); slide(t); place();
+    const t = performance.now(), since = t - clock, dt = Math.min(34, since); clock = t; gap = Math.min(250, since) / 16.7; clearTimeout(resting); sliding = slide(t); place();
     if (trans && trans.begun) { trans.t += dt / trans.ms; if (trans.t >= 1) trans = null; }
     if (pull) { pull.t += dt / pull.ms; if (pull.t >= 1) pull.done(); }
     settle = Math.max(0, settle - dt / 1150);
     if (alive()) { seed = seed % 97 + 1; moved = true; } // 잡음과 떨림은 그릴 때마다 바뀐다
-    canvas.requestPaint(); if (trans || pull || coast || settle > 0) next(); else idle();
+    canvas.requestPaint(); if (trans || pull || sliding || settle > 0) next(); else idle();
   };
   /** 화면이 저절로 살아 움직여도 되는지 */
   const alive = () => !calm.matches && !sharp.matches && !doc.hidden;
 
-  // 손을 뗀 뒤의 미끄러짐. 빠르기가 FADE마다 1/e로 준다. 지난 시간으로 자리를 바로 셈하므로 장면이 빠져도 같은 곳에 선다
-  const FADE = 400, SLOP = 8;
-  let coast = /** @type {null | { v: number, from: number, at: number, t: number }} */ (null), drag = /** @type {any} */ (null), caught = /** @type {null | number} */ (null);
-  const speedNow = (t) => (coast ? coast.v * Math.exp((coast.t - t) / FADE) : 0);
-  const slide = (t) => {
-    if (!coast) return;
-    if (Math.abs(scrollY - coast.at) > 2) { coast = null; return; } // 그사이 다른 까닭으로 자리가 바뀌었다 (화면 바꾸기, 초점, 바퀴)
-    const v = speedNow(t), y = coast.from + (coast.v - v) * FADE, to = clamp(y, 0, end); scrollTo(0, to); coast.at = scrollY;
-    if (y !== to || Math.abs(v) < .015) coast = null;
-  };
+  let slide = /** @type {(t: number) => boolean} */ (() => false), sliding = false; // 손을 뗀 뒤의 미끄러짐 (theme.js의 fingers)
 
   // 멈춘 뒤에도 화면은 살아 있다: 잡음, 떨림, 전원 간섭 띠가 4초 동안은 그대로 움직이고, 그다음 2초에 걸쳐 1초에 다섯 번으로 느려진다 (PZ.calm과 같다)
   let resting = 0;
@@ -428,32 +419,8 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   on(track, 'pointerdown', (e) => { const k = roll.offsetHeight / port.offsetHeight, q = thumb.getBoundingClientRect(); if (e.clientY < q.top || e.clientY > q.bottom) scrollBy(0, (e.clientY - q.top - q.height / 2) * k); held = { y: scrollY, at: e.clientY, k }; e.preventDefault(); });
   on(window, 'pointermove', (e) => { if (held) scrollTo(0, held.y + (e.clientY - held.at) * held.k); }, { passive: true });
   for (const type of ['pointerup', 'pointercancel']) on(window, type, () => { held = null; }, { capture: true });
-  // 손가락으로 굴리기. 브라우저에 맡기면 주소창과 아래 막대가 접히고 펴지므로, 끌기와 미끄러짐을 직접 셈해 scrollTo로 옮긴다 (이렇게 옮기면 막대는 움직이지 않는다)
-  // 굴린 자리는 그대로 페이지의 것이라 앱, 굴림 막대, 화면 읽기 프로그램은 다른 때와 같다. 판과 창은 저마다의 끌기와 굴리기를 쓴다
-  const free = (e) => steady && end > 0 && e.isPrimary && e.pointerType !== 'mouse' && canvas.contains(e.target) && !e.target.closest('.board, .c64track, dialog, .shade') && !tv.querySelector('dialog[open]');
-  on(window, 'pointerdown', (e) => {
-    const speed = coast ? speedNow(performance.now()) : 0; coast = null; caught = Math.abs(speed) > .05 ? e.pointerId : null; // 미끄러지는 것을 짚어 세운 손가락은 단추를 누르지 않는다
-    drag = free(e) ? { id: e.pointerId, x: e.clientX, y: e.clientY, from: 0, going: false, speed, seen: [] } : null;
-  }, { capture: true, passive: true });
-  on(window, 'pointermove', (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.going) {
-      const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y); if (Math.max(dx, dy) < SLOP) return;
-      if (dx > dy) { drag = null; return; }
-      drag.going = true; drag.y = e.clientY; drag.from = scrollY; // 여기서부터 따라가 처음에 튀지 않는다
-    }
-    const y = drag.from + drag.y - e.clientY, to = clamp(y, 0, end); if (y !== to) { drag.from = to; drag.y = e.clientY; } // 끝을 지나친 만큼은 버려, 되돌리면 바로 따라온다
-    scrollTo(0, to); drag.seen.push([e.timeStamp, e.clientY]); while (e.timeStamp - drag.seen[0][0] > 100) drag.seen.shift();
-  }, { capture: true, passive: true });
-  on(window, 'pointerup', (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const { going, seen: path, speed } = drag, a = path[0], b = path[path.length - 1]; drag = null;
-    if (!going || path.length < 2 || e.timeStamp - b[0] > 60 || b[0] - a[0] < 8) return; // 멈추었다가 뗐으면 미끄러지지 않는다
-    let v = (a[1] - b[1]) / (b[0] - a[0]); if (v * speed > 0) v += speed; // 미끄러지는 중에 같은 쪽으로 또 튕기면 더 빨라진다
-    if (Math.abs(v) > .1) { coast = { v: clamp(v, -7, 7), from: scrollY, at: scrollY, t: performance.now() }; next(); }
-  }, { capture: true, passive: true });
-  on(window, 'pointercancel', () => { drag = null; }, { capture: true });
-  on(window, 'click', (e) => { if (caught !== null && e.pointerId === caught) { e.preventDefault(); e.stopImmediatePropagation(); } caught = null; }, { capture: true });
+  // 손가락으로 굴리기. 판과 창은 저마다의 끌기와 굴리기를 쓴다
+  slide = fingers({ on, end: () => end, next, free: (e) => steady && canvas.contains(/** @type {Element} */ (e.target)) && !/** @type {Element} */ (e.target).closest('.board, .c64track, dialog, .shade') && !tv.querySelector('dialog[open]') });
   // 캔버스 안의 요소로 초점이 가도 브라우저가 화면을 굴려 주지 않는다
   on(roll, 'focusin', (e) => {
     if (!e.target.matches(':focus-visible')) return;

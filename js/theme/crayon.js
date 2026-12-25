@@ -41,8 +41,8 @@ vec3 field(vec2 p) { return sheetOf((p + vec2(0, roll)) / px); }`;
 const frag = (SCENE) => ({
   page: SCENE + 'void main() { o = vec4(scene(at), 1); }',
   // 위아래 막대: 도화지를 한 장 덧댄 자리. 가장자리의 선은 크레용으로 긋는다
-  over: SCENE + `uniform vec2 edge, fade;
-    void main() { float a = max(edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0., edge.y > 0. ? clamp(at.y - view.y + edge.y + .5, 0., 1.) * fade.y : 0.); if (a <= 0.) discard; o = vec4(sheetOf(at / px), 1) * a; }`,
+  over: SCENE + `uniform vec2 edge, fade; uniform float sill;
+    void main() { float a = max(edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0., edge.y > 0. ? clamp(at.y - sill + edge.y + .5, 0., 1.) * fade.y : 0.); if (a <= 0.) discard; o = vec4(sheetOf(at / px), 1) * a; }`,
   // 창과 알림의 종이. tape: 창을 붙인 종이테이프. 테두리와 글은 크레용으로 긋는다
   sheet: SCENE + SHAPE + `uniform vec4 rect; uniform vec3 body, wash; uniform float r, on, lift, tape;
     void main() {

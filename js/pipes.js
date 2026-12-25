@@ -210,7 +210,7 @@
     const draw = () => {
       const ev = evaluate(p, turns);
       tiles.forEach((g, c) => {
-        const was = drawn[c], cls = 'ptile' + (ev.lit[c] ? (ev.done ? ' lit done' : ' lit') : ''); // 쓰지 않은 관은 다 풀어도 회색으로 남는다
+        const was = drawn[c], cls = 'ptile' + (ev.lit[c] ? (ev.done ? ' lit pdone' : ' lit') : ''); // 쓰지 않은 관은 다 풀어도 회색으로 남는다
         if (was.turn !== turns[c]) {
           g.style.transformOrigin = `${M + (c % n) * S + S / 2}px ${M + Math.floor(c / n) * S + S / 2}px`;
           g.style.transform = `rotate(${(was.turn = turns[c]) * 90}deg)`;
@@ -241,6 +241,7 @@
     };
     draw();
     const turn = ([r, c]) => {
+      if (p.tiles[r][c] === 15) return; // 사방으로 이어진 관은 돌려도 같으므로 돌리지 않은 것으로 친다 (되돌리기에도 남지 않는다)
       turns[r * n + c]++; // 숫자를 계속 키워 늘 시계 방향으로 돈다
       draw();
       api.changed();
@@ -266,7 +267,7 @@
       check: () => {
         const ev = evaluate(p, turns);
         return {
-          done: ev.done, errors: 0, empty: ev.dry, unit: '물 없는 집',
+          done: ev.done, errors: 0, empty: ev.dry, unit: '집',
           note: ev.loop ? '관이 고리처럼 돌아 이어진 곳이 있습니다.' : ev.loose ? `새는 곳 ${ev.loose}` : undefined,
         };
       },
@@ -286,7 +287,7 @@
       '<b>쓰지 않는 관</b>도 있습니다. 물이 안 흐르는 관은 어떻게 두어도 됩니다.',
     ],
     howto: [
-      '누를 때마다 시계 방향으로 90° 돕니다.',
+      '누를 때마다 시계 방향으로 90° 돕니다. 사방으로 이어진 관은 돌려도 같아서 돌지 않습니다.',
       '물이 닿은 관과 집은 파랗게 보입니다.',
       '물이 새는 관 끝에서는 물방울이 튑니다.',
     ],

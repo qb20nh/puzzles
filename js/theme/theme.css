@@ -4,23 +4,26 @@
 @property --theme-top { syntax: '*'; inherits: false; }
 @property --theme-bottom { syntax: '*'; inherits: false; }
 /* ---- 화면 짜임 ---- 내용은 캔버스 안에, 막대와 단추는 그 위에 고정 */
-.themed .themepage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; touch-action: pan-y pinch-zoom; }
-.themed .themeworld { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; padding-top: var(--theme-top, 72px); }
+/* 캔버스 셋의 높이는 휴대폰의 막대가 다 접혔을 때의 것(100lvh)으로 늘 같다: 막대가 움직여도 다시 그리지 않는다. 화소에 꼭 맞춘 값은 theme.js의 size가 적는다 */
+.themed .themepage { position: fixed; inset: 0 0 auto; width: 100%; height: 100lvh; display: block; z-index: 0; touch-action: pan-y pinch-zoom; }
+.themed .themeworld { width: 100%; min-height: 100svh; display: flex; flex-direction: column; padding-top: var(--theme-top, 72px); }
 .themed.playing body { display: block; }
 .themed .themeworld > main { flex: 1; width: 100%; display: flex; flex-direction: column; }
 .themed .themeworld > .foot { width: 100%; margin-top: 0; }
 .themed .themeworld > main > * { width: 100%; }
 /* 눈에 보이는 화면. WebGL이 그린 것은 크롬이 한 장면 늦게 내보내 글자(DOM)가 앞서 움직인다. 그래서 2D 캔버스에 옮겨 보인다: 이쪽은 글자와 같은 장면에 나간다 */
-.themed .themeglass { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
+.themed .themeglass { position: fixed; inset: 0 0 auto; width: 100%; height: 100lvh; display: block; z-index: 0; pointer-events: none; }
 /* 떠 있는 것은 없애지 않고 숨긴다: 나가는 것과 들어오는 것이 함께 녹아들며 바뀐다. --off는 theme.js가 읽는다 */
 :root.themed :is(.top, .playhead, .themefoot, .creditbar) { position: fixed; z-index: 5; display: block; transition: none; } /* 나타나고 사라지는 정도는 theme.js가 바탕과 함께 정한다 */
+/* 단추 줄이 놓이는 바닥. 휴대폰의 막대가 움직이면 theme.js가 높이를 장면마다 맞춘다: bottom으로 두면 브라우저가 글자만 먼저 옮겨 바탕과 어긋난다 */
+.themed .themefloor { position: fixed; inset: 0 0 auto; height: 100%; z-index: 5; pointer-events: none; }
+:root.themed .themefoot { position: absolute; pointer-events: auto; }
 .themed:not(.playing) :is(.playhead, .themefoot), .themed:not(.crediting) .creditbar { --off: 1; opacity: 0; visibility: hidden; }
 :root.themed { scrollbar-width: none; }
 .themed dialog, .themed .stagetabs { scrollbar-width: thin; } /* 굴림 막대가 자리를 차지하지 않게. 대신 .themebar가 굴릴 때만 뜬다 */
-.themed .themebar { position: fixed; z-index: 15; top: 0; right: 3px; width: 7px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 42%, transparent); opacity: 0; pointer-events: none; touch-action: none; transition: opacity .35s, width .2s; }
+.themed .themebar { position: fixed; z-index: 15; top: 0; right: 3px; width: 7px; opacity: 0; pointer-events: none; touch-action: none; } /* 누르는 자리만 맡는다. 보이는 막대는 캔버스가 그린다 (theme.js의 drawBar) */
 .themed .themebar::before { content: ""; position: absolute; inset: 0 -3px 0 -8px; }
-.themed .themebar.show { opacity: 1; pointer-events: auto; transition: opacity .1s, width .2s; }
-.themed .themebar:is(:hover, :active) { width: 10px; }
+.themed .themebar.show { pointer-events: auto; }
 .themed :is(.playhead, .themefoot, .creditbar) :is(.back, .rulesbtn, .stagestep, .stagenow, .btn) { border-color: transparent; background: none; box-shadow: none; }
 .themed .creditbar { left: 12px; top: 10px; }
 .themed .creditbar .back { margin: 0; }
@@ -29,7 +32,7 @@
 
 /* ---- 창과 알림 ---- 바탕과 움직임은 theme.js가 맡는다 */
 .themed .shade { background: none; }
-.themed .themelid { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 19; pointer-events: none; } /* 창의 바탕. 막대의 글자(5)보다 위, 창의 글(21)보다 아래라서 창이 글자를 정말로 덮는다 */
+.themed .themelid { display: none; position: fixed; inset: 0 0 auto; width: 100%; height: 100lvh; z-index: 19; pointer-events: none; } /* 창의 바탕. 막대의 글자(5)보다 위, 창의 글(21)보다 아래라서 창이 글자를 정말로 덮는다 */
 .themed .sheet[open], .themed .sheet, .themed .done, .themed .done[open] { transition: display .5s allow-discrete; } /* 닫힌 뒤에도 단추로 되돌아갈 때까지 남아 있는다. 움직임은 theme.js가 맡는다 */
 :root.themeopen .toast { background: var(--fill, var(--card)); } /* 캔버스가 그리는 바탕은 창의 글보다 아래다: 창이 열려 있으면 알림이 제 바탕을 갖는다 */
 .themed dialog:not([open]) { pointer-events: none; }
@@ -44,7 +47,10 @@
 
 /* ---- 둥근 것 ---- 크롬은 둥글게 오려 내는 그림(둥근 요소의 그림자, 둥근 판과 창 안의 내용)을 처음 그릴 때 0.2~0.7초 멈춘다.
    그래서 판과 창은 네모로 두고 --round만 적는다. 둥근 모양과 그림자는 캔버스가 그린다 (theme.js의 drops) */
-.themed :is(.sheet, .done, .board) { border-radius: 0; box-shadow: none; }
+.themed :is(.sheet, .done, .board) { border-radius: 0; outline: 0; filter: none; }
+.themed .sheet { padding: 22px 24px 20px; }
+.themed .done { padding: 26px 30px; }
+@media (max-width: 520px) and (min-height: 561px) { .themed .stagesheet { padding: 18px 16px max(16px, env(safe-area-inset-bottom)); } }
 .themed :is(.sheet, .done) > * { --round: initial; }
 .themed .board:focus-visible { outline: none; } /* 초점 테두리도 받침과 함께 캔버스가 그린다 */
 .themed .cards > li::before { content: none; }

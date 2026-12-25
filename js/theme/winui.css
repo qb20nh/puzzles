@@ -94,7 +94,7 @@
 .winui .keyhelp { border-top-color: var(--line); }
 /* 스테이지 고르기: 단추 밑에 펼쳐지는 비치는 판 (Flyout) */
 .winui #bstage { anchor-name: --stage; }
-.winui #stagedlg { --fill: var(--fly); --glass: 1; position: fixed; position-anchor: --stage; inset: auto; top: calc(anchor(bottom) + 4px); left: clamp(8px, anchor(center) - 170px, 100vw - 348px); width: min(340px, 100vw - 16px); max-height: calc(100dvh - 170px); margin: 0; padding: 16px; }
+.winui #stagedlg { --fill: var(--fly); --glass: 1; position: fixed; position-anchor: --stage; inset: auto; top: calc(anchor(bottom) + 4px); left: clamp(8px, anchor(center) - 170px, 100vw - 348px); width: min(340px, 100vw - 16px); max-height: calc(100svh - 170px); margin: 0; padding: 16px; }
 .winui #stagedlg .sheettitle { font-size: var(--fs-m); line-height: 20px; margin-bottom: 4px; }
 .winui #stagedlg .sheetactions { margin: 12px 0 0; padding: 0; }
 .winui .choose { gap: 0; margin-bottom: 12px; } /* 난이도: 고른 것 밑에 막대가 옮겨 다닌다 (SelectorBar) */

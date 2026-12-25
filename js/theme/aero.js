@@ -301,10 +301,10 @@ const frag = (SCENE) => ({
   wall, shore, hills, live1: live(1), live0: live(0), polar, cloud, mill, grass, bubble, butterfly,
   page: SCENE + 'void main() { o = vec4(scene(at), 1); }',
   // 위아래 막대: 뒤가 흐리게 비치는 유리 띠. 안쪽 끝에 밝은 줄과 어두운 줄이 나란히 있다
-  over: SCENE + LUMA + `uniform sampler2D softer; uniform vec2 edge, fade; uniform vec3 pane1; uniform float clear;
+  over: SCENE + LUMA + `uniform sampler2D softer; uniform vec2 edge, fade; uniform float sill; uniform vec3 pane1; uniform float clear;
     void main() {
-      float up = edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0., low = edge.y > 0. ? clamp(at.y - view.y + edge.y + .5, 0., 1.) * fade.y : 0., a = max(up, low); if (a <= 0.) discard;
-      float y = up > 0. ? at.y / edge.x : (at.y - view.y + edge.y) / edge.y, d = up > 0. ? edge.x - at.y : at.y - view.y + edge.y, night1 = hi < 1. ? 1. : 0.;
+      float up = edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0., low = edge.y > 0. ? clamp(at.y - sill + edge.y + .5, 0., 1.) * fade.y : 0., a = max(up, low); if (a <= 0.) discard;
+      float y = up > 0. ? at.y / edge.x : (at.y - sill + edge.y) / edge.y, d = up > 0. ? edge.x - at.y : at.y - sill + edge.y, night1 = hi < 1. ? 1. : 0.;
       vec3 c = mix(texture(softer, at / view).rgb, pane1, clear); float s = (at.x + at.y * .8) / view.x, streak = smoothstep(.04, .07, s) * smoothstep(.26, .16, s) + .7 * smoothstep(.34, .355, s) * smoothstep(.42, .40, s) + .5 * smoothstep(.66, .70, s) * smoothstep(.93, .76, s);
       c = mix(c, vec3(1), ((y < .5 ? .42 - .30 * y : .06 + .16 * smoothstep(.7, 1., y)) + streak * .16) * (1. - night1 * .84)); c = tame(c);
       c = mix(c, vec3(1), smoothstep(2., 1.4, d / px) * step(1., d / px) * (hi < 1. ? .22 : .9)); c = mix(c, vec3(0, .12, .2), smoothstep(1.1, .9, d / px) * (hi < 1. ? .6 : .34));

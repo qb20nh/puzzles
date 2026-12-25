@@ -513,7 +513,7 @@
         const [[r1, c1], [r2, c2]] = ed.ends(id);
         line += `M${cx(c1)} ${cy(r1)} L${cx(c2)} ${cy(r2)} `;
       }
-      if (line) PZ.el('path', { d: line, class: 'mline' + (ev.loopDone ? ' done' : '') }, svg);
+      if (line) PZ.el('path', { d: line, class: 'mline' + (ev.loopDone ? ' mdone' : '') }, svg);
       // 틀린 진주는 빨간 테두리만 선 위에 한 번 더 그려, 선이 지나가도 틀렸다는 표시가 가려지지 않게
       for (let r = 0; r < h; r++)
         for (let c = 0; c < w; c++)

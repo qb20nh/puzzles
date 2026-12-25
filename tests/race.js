@@ -432,6 +432,40 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       if (!(await until("!/받는 중/.test(document.getElementById('themes').textContent)", 2000))) return '계속 받는 중이라고 함';
       swap = {};
     }],
+    // 휴대폰은 굴릴 때 주소창과 아래 막대가 접히고 펴지며 창의 높이가 바뀐다. 접혔을 때의 높이(100lvh)는 흉내 낼 수 없어 767px 화면에서 823px로 못박는다
+    ...['glass', 'material', 'winui', 'crayon', 'aero', 'c64'].map((name) => /** @type {[string, () => Promise<string | void>]} */ ([`테마(${name})에서 휴대폰의 막대가 접히고 펴짐: 화면을 비우지 않고, 창과 판의 크기가 그대로고, ${name === 'c64' ? '손가락으로 굴려도 막대가 움직이지 않는다' : '단추 줄이 막대와 함께 움직인다'}`, async () => {
+      const LOW = 767, TALL = 823, high = (h) => send('Emulation.setDeviceMetricsOverride', { width: 412, height: h, deviceScaleFactor: 1.75, mobile: true }).then(() => send('Emulation.setSmallViewportHeightDifferenceOverride', { difference: h - LOW }));
+      try {
+        await high(LOW); await run(`localStorage.setItem('pz-theme', '${name}')`);
+        await load('', `const s = new CSSStyleSheet(); s.replaceSync('.themepage, .themeglass, .themelid { height: ${TALL}px !important } i[style*=lvh] { height: ${TALL}px !important }'); document.adoptedStyleSheets = [s];
+          T.wiped = 0; T.cancels = 0; addEventListener('pointercancel', () => { T.cancels++; }, true);
+          for (const k of ['width', 'height']) { const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k); Object.defineProperty(HTMLCanvasElement.prototype, k, { ...d, set(v) { if (this.isConnected) T.wiped++; d.set.call(this, v); } }); }`);
+        if (!(await until(`document.documentElement.classList.contains('${name}') && ![...document.body.children].some((e) => e.style.zIndex === '99')`, 9000))) return '(테마가 켜지지 않음)';
+        await wait(400); await run('scrollTo(0, 300); T.wiped = 0');
+        for (const h of [TALL, LOW, TALL, LOW]) { await high(h); await wait(120); }
+        const wiped = await run('T.wiped'); if (wiped) return `막대가 네 번 바뀌는 동안 캔버스를 ${wiped}번 비움`;
+        if (name === 'c64') {
+        const from = await run('scrollY'), x = 200; await touch('touchStart', [[x, 600]]);
+        for (let y = 580; y >= 400; y -= 20) { await touch('touchMove', [[x, y]]); await wait(16); }
+        await touch('touchEnd', []); await wait(80); const mid = await run('scrollY'); await wait(1500); const end = await run('scrollY');
+        if (await run('T.cancels')) return '브라우저가 굴림 (막대가 접힘)';
+        if (mid - from < 140 || end <= mid) return `손가락을 따라가지 않음: ${from} → ${mid} → ${end}`;
+        if (await run("document.documentElement.classList.contains('playing')")) return '굴리던 손가락이 카드를 눌렀음';
+        }
+        await run("document.getElementById('btheme').click()"); await wait(700);
+        const box = () => run("(() => { const q = document.getElementById('themedlg').getBoundingClientRect(); return [q.width, q.height].map(Math.round).join('×'); })()"), a = await box();
+        await high(TALL); await wait(300); const b2 = await box(); if (a !== b2) return `테마 창의 크기가 바뀜: ${a} → ${b2}`;
+        await high(LOW); await run("document.getElementById('themedlg').close(); location.hash = 'chess/hard/1'"); await ready(); await wait(700);
+        const size = () => run("Math.round(document.querySelector('#board > svg').getBoundingClientRect().width)"), c = await size();
+        await high(TALL); await wait(300); const d = await size(); if (c !== d) return `판의 크기가 바뀜: ${c} → ${d}`;
+        if (name !== 'c64') { // 움직이는 동안 innerHeight는 그대로고 visualViewport의 높이만 장면마다 바뀐다
+          await high(LOW); await wait(400); await run("Object.defineProperty(VisualViewport.prototype, 'height', { configurable: true, get: () => T.live }); 0");
+          const foot = (h) => run(`(async () => { T.live = ${h}; visualViewport.dispatchEvent(new Event('resize')); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return ${h} - document.getElementById('bcheck').getBoundingClientRect().bottom; })()`), gap = await foot(LOW);
+          for (let h = LOW; h <= TALL; h += 8) { const now = await foot(h); if (Math.abs(now - gap) > 1) return `막대가 ${h}px까지 움직였을 때 단추 줄이 ${Math.round(now - gap)}px 어긋남`; }
+          if (await run('T.wiped') > 0) return '막대를 따라가며 캔버스를 비움';
+        }
+      } finally { await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 823, deviceScaleFactor: 1.75, mobile: true }); await send('Emulation.setSmallViewportHeightDifferenceOverride', { difference: 0 }); }
+    }])),
     ...['glass', 'crayon', 'c64'].flatMap((name) => /** @type {[string, () => Promise<string | void>][]} */ ([
       ['오류가 남', "f.call(this, ...a); if (T.arm && document.documentElement.matches('.themed, .c64') && ++T.n > 3) { T.arm = false; throw new Error('일부러'); }"],
       ['그래픽 연결이 끊김', "f.call(this, ...a); if (T.arm && document.documentElement.matches('.themed, .c64') && ++T.n > 3) { T.arm = false; this.getExtension('WEBGL_lose_context').loseContext(); }"],

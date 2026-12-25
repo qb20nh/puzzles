@@ -79,6 +79,7 @@
 .crayon .cardtitle { color: color-mix(in srgb, var(--cr) 62%, var(--ink)); }
 .crayon .card { border: 7px solid var(--cr); border-radius: 26px 14px 30px 12px / 14px 26px 12px 24px; box-shadow: none; background: none; }
 .crayon .card:is(:hover, :focus-visible) { transform: none; background: var(--sel); }
+:root.crayon .board:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; } /* 획으로 긋는다 (crayon-draw.js) */
 .crayon .card:active { transform: none; }
 .crayon :is(.cardbadge, .cardresume) { border-radius: 8px; font-size: 17px; line-height: 26px; padding: 0 10px; color: var(--ink); } /* 작은 글이 결에 묻히지 않게 옅게 칠하고 먹색으로 크게 쓴다 */
 .crayon .cardmarks { top: -12px; }

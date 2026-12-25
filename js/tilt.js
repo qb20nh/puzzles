@@ -227,7 +227,7 @@
       },
       check: () => {
         const ev = evaluate(p, pos);
-        return { done: ev.done, errors: 0, empty: 0, note: `${steps.history.length}수 · 가장 적게는 ${p.min}수` };
+        return { done: ev.done, errors: 0, empty: 0, note: `${steps.history.length}수 · 적어도 ${p.min}수` };
       },
     };
   }

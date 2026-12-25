@@ -42,6 +42,11 @@ if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join
   size('판의 조각 파일', zip('js/theme/pieces.js'), +(/BITS = (\d+)/.exec(src) || [])[1]);
   const kinds = [...src.matchAll(/^  (\w+): \{ title: '([^']+)'.*kb: (\d+) \}/gm)];
   for (const [, name, title, kb] of kinds) size(title + ' 테마', fs.readdirSync(at('js/theme')).filter((f) => f.startsWith(name)).reduce((sum, f) => sum + (f.endsWith('.woff2') ? flat(f) : zip('js/theme/' + f)), 0), +kb);
+  // 미리 받는 목록(parts)에 빠진 파일이 있으면 그 파일만 뒤늦게 받느라 켜기가 늦어진다. 일꾼의 파일은 미리 받을 수 없어 뺀다
+  for (const [line, name, title] of kinds) {
+    const said = [...(/parts: \[([^\]]*)\]/.exec(line)?.[1] || '').matchAll(/'([^']+)'/g)].map((m) => m[1]).sort().join(), real = fs.readdirSync(at('js/theme')).filter((f) => f.startsWith(name) && ![name + '.js', name + '.css', 'crayon-paper.js'].includes(f)).sort().join();
+    if (said !== real) { console.log(`${title} 테마가 미리 받을 파일은 ${real || '없음'}인데 ${said || '없음'}이라고 적혀 있습니다 (js/app/theme.js의 parts)`); fail++; }
+  }
   if (!kinds.length) { console.log('js/app/theme.js에서 테마 목록을 읽지 못했습니다'); fail++; }
   // 엔진(theme.js의 pass)은 값을 이름으로만 셰이더에 넘긴다: 한 테마의 그림과 다른 곳의 숫자가 이름이 같으면 그림 자리에 숫자가 들어가 그 테마가 그려지지 않는다 (c64는 엔진을 쓰지 않는다)
   const pictures = new Map();
@@ -70,6 +75,15 @@ else for (const p of PZ.puzzles) for (const d of ['easy', 'normal', 'hard']) {
   let at = 'A';
   const seen = [...'BACBAB'].map((to) => { s.add(at); at = to; s.cancel(at); return s.history.length; }); // A→B 1, →A 0(취소), →C 1, →B 2, →A 3, →B 2(취소)
   if (seen.join() !== '1,0,1,2,3,2') { console.log('수 세기(PZ.steps)가 다릅니다: ' + seen); fail++; }
+}
+// 판이 그리는 요소의 클래스가 화면 요소(index.html)의 것과 같으면 그 모양이 판에도 입혀진다 (다 푼 관에 완료 창의 테두리가 둘러진 적이 있다)
+{
+  const ui = new Set([...fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8').matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(' ')));
+  for (const f of fs.readdirSync(path.join(__dirname, '../js')).filter((n) => n.endsWith('.js') && n !== 'boot.js')) for (const line of fs.readFileSync(path.join(__dirname, '../js', f), 'utf8').split('\n')) {
+    if (!/class: |cls = |'class'|classList/.test(line)) continue;
+    const same = [...line.matchAll(/'([^']*)'/g)].flatMap((m) => m[1].split(' ')).filter((w) => ui.has(w) && w !== 'visually-hidden');
+    if (same.length) { console.log(`js/${f}: 화면 요소와 이름이 같은 클래스 ${same.join(', ')}`); fail++; }
+  }
 }
 const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : null;
 // 없는 퍼즐 이름이면 아무것도 검사하지 않고 통과해 버리므로 멈춘다

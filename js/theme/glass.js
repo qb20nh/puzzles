@@ -30,9 +30,9 @@ vec3 field(vec2 p) {
 }`;
 const frag = (SCENE) => ({
   // 내용. 떠 있는 막대 쪽으로 갈수록 흐려진다 (edge: 위아래 막대의 높이, fade: 그 세기)
-  page: SCENE + `uniform sampler2D soft; uniform vec2 edge, fade;
+  page: SCENE + `uniform sampler2D soft; uniform vec2 edge, fade; uniform float sill;
     void main() {
-      float a = max(edge.x > 0. ? smoothstep(edge.x * 1.25, edge.x * .55, at.y) * fade.x : 0., edge.y > 0. ? smoothstep(edge.y * 1.25, edge.y * .4, view.y - at.y) * .7 * fade.y : 0.);
+      float a = max(edge.x > 0. ? smoothstep(edge.x * 1.25, edge.x * .55, at.y) * fade.x : 0., edge.y > 0. ? smoothstep(edge.y * 1.25, edge.y * .4, sill - at.y) * .7 * fade.y : 0.);
       vec3 c = scene(at); if (a > 0.) c = mix(c, mix(texture(soft, at / view).rgb, paper, .72), a);
       o = vec4(c, 1);
     }`,

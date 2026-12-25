@@ -89,13 +89,13 @@ const shared = (SCENE) => ({
   // 끝까지 굴렸을 때 내용이 늘어난다. pull: 늘어난 비율 (+는 위 끝, -는 아래 끝)
   bend: GLSL + 'in vec2 at; out vec4 o; uniform vec2 view; uniform sampler2D from; uniform float pull; void main() { float y = pull > 0. ? at.y / (1. + pull) : view.y - (view.y - at.y) / (1. - pull); o = vec4(texture(from, vec2(at.x / view.x, 1. - y / view.y)).rgb, 1); }',
   // 그림자와 받침. 크롬이 그리게 하면 처음에 0.2~0.7초 멈춘다 (theme.css의 '둥근 것'). 안쪽 네모(rect)는 비워 두고 모서리만 덮어 둥글게 보이게 한다. halo: 초점 테두리
-  drop: GLSL + SHAPE + `in vec2 at; out vec4 o; uniform vec2 view, edge, fade; uniform vec4 rect, near, far; uniform vec3 body, tone, focus; uniform float r, ring, px, on, halo;
+  drop: GLSL + SHAPE + `in vec2 at; out vec4 o; uniform vec2 view, edge, fade; uniform float sill; uniform vec4 rect, near, far; uniform vec3 body, tone, focus; uniform float r, ring, px, on, halo;
     float soft(vec4 s) { return s.w > 0. ? s.w * smoothstep(s.y, -s.y, box1(at - vec2(0, s.x), rect, r, 0.) - s.z) : 0.; }
     void main() {
       float d = box1(at, rect, r, 0.), band = ring > 0. ? clamp(.5 - d + ring, 0., 1.) : 0., a = 1. - (1. - soft(near)) * (1. - soft(far));
       vec4 c = vec4(tone * a, a) * (1. - band) + vec4(body * band, band);
       float line = halo * clamp(2. - abs(d - ring - 3.5 * px) / px, 0., 1.); c = c * (1. - line) + vec4(focus * line, line);
-      float up = edge.x > 0. ? smoothstep(edge.x * 1.25, edge.x * .55, at.y) * fade.x : 0., low = edge.y > 0. ? smoothstep(edge.y * 1.25, edge.y * .4, view.y - at.y) * .7 * fade.y : 0.;
+      float up = edge.x > 0. ? smoothstep(edge.x * 1.25, edge.x * .55, at.y) * fade.x : 0., low = edge.y > 0. ? smoothstep(edge.y * 1.25, edge.y * .4, sill - at.y) * .7 * fade.y : 0.;
       // 받침은 판의 가장자리에 1픽셀 겹친다: 맞대기만 하면 화면 배율에 따라 둘 사이로 바탕이 비친다
       o = c * clamp(d + (ring > 0. ? 1.5 : .5), 0., 1.) * (1. - max(up, low)) * on;
     }`,
@@ -166,14 +166,15 @@ export async function ready(skin, maps = Promise.resolve({})) {
     noise = new Uint8Array(await r.arrayBuffer());
   }
   // 그래픽 쪽의 대답을 기다려야 하는 것은 셰이더를 맡기기 전에 여기서 묻는다: 맡긴 뒤에 물으면 번역이 끝날 때까지 0.1초쯤 멈춘다
-  const fit = devicePixelRatio || 1, { canvas, gl } = paper([innerWidth, innerHeight].map((v) => Math.round(v * fit))); await breath(); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
+  const rule = ruler(); document.body.append(rule); const tallest = Math.max(innerHeight, rule.offsetHeight); rule.remove();
+  const fit = devicePixelRatio || 1, { canvas, gl } = paper([innerWidth, tallest].map((v) => Math.round(v * fit))); await breath(); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
   const deepColor = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); await breath(); // 색을 16비트로 섞을 수 있는지
   const linking = compile(gl, VERT, fragsOf(skin)); linking.catch(() => {}); // 잘못되면 아래의 await가 알린다
   // 판을 그리는 것은 나머지가 끝난 뒤에 번역한다. 목록에서 켤 때는 이것을 기다리지 않는다 (그사이 판을 열면 조각은 잠깐 브라우저가 그린 대로 보인다)
   const pieced = linking.then((prog) => (skin.board ? compile(gl, VERT, skin.board.frag(sceneOf(skin.field, skin.turn))).then((p) => { Object.assign(prog, p); }) : undefined)); pieced.catch(() => {});
   await breath();
   const [glass, lid] = ['themeglass', 'themelid'].map((name) => { const c = document.createElement('canvas'); c.className = name; c.setAttribute('aria-hidden', 'true'); c.width = canvas.width; c.height = canvas.height; return c; });
-  const show = /** @type {CanvasRenderingContext2D} */ (glass.getContext('2d', { alpha: false })), cover = /** @type {CanvasRenderingContext2D} */ (lid.getContext('2d')); show.drawImage(canvas, 0, 0);
+  const show = /** @type {CanvasRenderingContext2D} */ (glass.getContext('2d', { alpha: false })), cover = /** @type {CanvasRenderingContext2D} */ (lid.getContext('2d')); show.drawImage(canvas, 0, 0); show.globalAlpha = .01; show.beginPath(); show.roundRect(0, 0, 14, 80, 8); show.fill(); show.globalAlpha = 1; // 굴림 막대(drawBar)의 모양도 여기서 한 번 그려 준비해 둔다
   cover.beginPath(); cover.roundRect(0, 0, 40, 40, 8); cover.clip(); cover.drawImage(canvas, 0, 0); // 둥글게 오려 그리기도 처음에는 준비가 든다: 여기서 한 번 해 둔다
   await breath();
   const dot = /** @type {any} */ (new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })); dot.fillRect(0, 0, 1, 1); dot.getImageData(0, 0, 1, 1);
@@ -208,6 +209,51 @@ export const rounds = (s) => {
   return [a, b, c, d].map((v) => parseFloat(v) || 0);
 };
 
+/** 휴대폰과 태블릿: 손가락이 있고 마우스가 없는 기기 */
+export const PALM = '(hover: none) and (pointer: coarse)';
+/** 손가락으로 굴리기. 브라우저에 맡기면 주소창과 아래 막대가 접히고 펴지며 화면의 높이가 바뀌므로, 끌기와 미끄러짐을 직접 셈해 scrollTo로 옮긴다 (이렇게 옮기면 막대는 움직이지 않는다).
+ * 굴린 자리는 그대로 페이지의 것이라 앱, 굴림 막대, 화면 읽기 프로그램은 다른 때와 같다. CSS의 touch-action에서 pan-y를 뺀 곳에서만 쓴다
+ * @param {{ on: (to: any, type: string, f: (e: any) => void, more?: any) => void, free: (e: PointerEvent) => boolean, end: () => number, next: () => void }} how free: 이 손가락이 굴려도 되는지, end: 끝까지 굴린 자리, next: 다음 장면을 부른다 */
+export const fingers = ({ on, free, end, next }) => {
+  // 손을 뗀 뒤의 미끄러짐은 빠르기가 FADE마다 1/e로 준다. 지난 시간으로 자리를 바로 셈하므로 장면이 빠져도 같은 곳에 선다
+  const FADE = 400, SLOP = 8;
+  let coast = /** @type {null | { v: number, from: number, at: number, t: number }} */ (null), drag = /** @type {any} */ (null), caught = /** @type {null | number} */ (null);
+  const speedNow = (t) => (coast ? coast.v * Math.exp((coast.t - t) / FADE) : 0);
+  on(window, 'pointerdown', (e) => {
+    const speed = coast ? speedNow(performance.now()) : 0; coast = null; caught = Math.abs(speed) > .05 ? e.pointerId : null; // 미끄러지는 것을 짚어 세운 손가락은 단추를 누르지 않는다
+    drag = e.isPrimary && e.pointerType !== 'mouse' && e.target instanceof Element && end() > 0 && free(e) ? { id: e.pointerId, x: e.clientX, y: e.clientY, from: 0, going: false, speed, seen: [] } : null;
+  }, { capture: true, passive: true });
+  on(window, 'pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.going) {
+      const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y); if (Math.max(dx, dy) < SLOP) return;
+      if (dx > dy) { drag = null; return; }
+      drag.going = true; drag.y = e.clientY; drag.from = scrollY; // 여기서부터 따라가 처음에 튀지 않는다
+    }
+    const y = drag.from + drag.y - e.clientY, to = clamp(y, 0, end()); if (y !== to) { drag.from = to; drag.y = e.clientY; } // 끝을 지나친 만큼은 버려, 되돌리면 바로 따라온다
+    scrollTo(0, to); drag.seen.push([e.timeStamp, e.clientY]); while (e.timeStamp - drag.seen[0][0] > 100) drag.seen.shift();
+  }, { capture: true, passive: true });
+  on(window, 'pointerup', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { going: went, seen: path, speed } = drag, a = path[0], b = path[path.length - 1]; drag = null;
+    if (!went || path.length < 2 || e.timeStamp - b[0] > 60 || b[0] - a[0] < 8) return; // 멈추었다가 뗐으면 미끄러지지 않는다
+    let v = (a[1] - b[1]) / (b[0] - a[0]); if (v * speed > 0) v += speed; // 미끄러지는 중에 같은 쪽으로 또 튕기면 더 빨라진다
+    if (Math.abs(v) > .1) { coast = { v: clamp(v, -7, 7), from: scrollY, at: scrollY, t: performance.now() }; next(); }
+  }, { capture: true, passive: true });
+  on(window, 'pointercancel', () => { drag = null; }, { capture: true });
+  on(window, 'click', (e) => { if (caught !== null && e.pointerId === caught) { e.preventDefault(); e.stopImmediatePropagation(); } caught = null; }, { capture: true });
+  /** 장면마다 부른다. 아직 미끄러지는 중이면 참 */
+  return (t) => {
+    if (!coast) return false;
+    if (Math.abs(scrollY - coast.at) > 2) { coast = null; return false; } // 그사이 다른 까닭으로 자리가 바뀌었다 (화면 바꾸기, 초점, 바퀴)
+    const v = speedNow(t), y = coast.from + (coast.v - v) * FADE, to = clamp(y, 0, end()); scrollTo(0, to); coast.at = scrollY;
+    if (y !== to || Math.abs(v) < .015) coast = null;
+    return !!coast;
+  };
+};
+/** 휴대폰의 막대가 접히고 펴져도 바뀌지 않는 두 높이를 재는 자: 막대가 다 나왔을 때(폭에 100svh)와 다 접혔을 때(높이에 100lvh) */
+export const ruler = () => { const e = document.createElement('i'); e.style.cssText = 'position:fixed;top:0;left:0;width:100svh;height:100lvh;visibility:hidden;pointer-events:none;contain:strict'; return e; };
+
 /** 테마를 켜는 함수를 만든다. build는 바꿀 때마다 되돌리는 일을 undo에 넣는다. 끌 때는 그것을 거꾸로 한다. 켜는 도중 어디서 잘못돼도 그때까지 한 것이 모두 되돌려져 기본 화면이 그대로 남는다
  * @param {(tools: { stop: AbortController, undo: (() => void)[] }, ...how: any[]) => Promise<any>} build */
 export const undoable = (build) => async (/** @type {any[]} */ ...how) => {
@@ -220,7 +266,7 @@ export const undoable = (build) => async (/** @type {any[]} */ ...how) => {
 export const start = undoable(async ({ stop, undo }, skin, { made, options, lost, keep, from }) => {
   const doc = document, root = doc.documentElement, $ = (id) => /** @type {any} */ (doc.getElementById(id));
   const make = (tag, name) => { const e = doc.createElement(tag); e.className = name; return e; };
-  const { canvas, glass, show, lid, cover, gl, prog, pieced, deepColor, dot, veil0 } = made, world = make('div', 'themeworld'), tall = make('div', 'themetall'), foot = make('div', 'playfoot themefoot'), cbar = make('div', 'creditbar'), probe = make('i', ''), thumb = make('div', 'themebar');
+  const { canvas, glass, show, lid, cover, gl, prog, pieced, deepColor, dot, veil0 } = made, world = make('div', 'themeworld'), tall = make('div', 'themetall'), foot = make('div', 'playfoot themefoot'), cbar = make('div', 'creditbar'), probe = make('i', ''), thumb = make('div', 'themebar'), rule = ruler(), floor = make('div', 'themefloor');
   world.setAttribute('drawable', ''); probe.hidden = true; thumb.setAttribute('aria-hidden', 'true');
 
   // ---------- 요소 옮기기 ----------
@@ -232,7 +278,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   // 높이는 옮기기 전에 잰다: 옮긴 뒤에 재면 배치를 한 번 더 한다. 화면 가운데에서 가까운 것부터 펼친다
   const at0 = scrollY, wide0 = root.clientWidth, high0 = innerHeight, folds = /** @type {HTMLElement[]} */ ([...main.querySelectorAll('.cards > li, .cards ~ *, #pad'), foots]).filter((el) => el.checkVisibility() && !el.contains(doc.activeElement))
     .map((el) => { const q = el.getBoundingClientRect(); return { el, h: q.height, far: Math.abs(q.top + q.height / 2 - innerHeight / 2) }; }).sort((a, b) => a.far - b.far);
-  main.before(canvas); canvas.append(world); canvas.before(cbar); canvas.after(glass, foot, tall, probe, thumb, lid);
+  main.before(canvas); canvas.append(world); canvas.before(cbar); canvas.after(glass, floor, tall, probe, thumb, lid, rule); floor.append(foot);
   move(world, main); move(world, foots); move(doc.body, head, canvas); move(foot, acts); if (!skin.loose) move(cbar, cback);
   for (const { el, h } of folds) { el.style.containIntrinsicHeight = h + 'px'; el.style.contentVisibility = 'hidden'; }
   const unfold = (n) => { for (const { el } of folds.splice(0, n)) { el.style.contentVisibility = ''; el.style.containIntrinsicHeight = ''; } };
@@ -252,7 +298,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     const y = scrollY;
     unfold(99);
     for (const [el, mark] of homes) { move(mark.parentNode, el, mark); mark.remove(); }
-    for (const el of [canvas, glass, lid, foot, cbar, tall, probe, thumb]) el.remove();
+    for (const el of [canvas, glass, lid, floor, cbar, tall, probe, thumb, rule]) el.remove(); canvas.style.height = ''; for (const k of ['top', 'bottom']) $('toast').style[k] = '';
     $('pinfo').style.overflow = '';
     root.classList.remove('themebits', 'themed', 'themegrow', skin.name, 'themeopen'); for (const el of [world, head, foot, cbar]) for (const k of ['--theme-top', '--theme-bottom']) el.style.removeProperty(k); for (const k of ownVars) root.style.removeProperty(k);
     for (const el of main.querySelectorAll('.hued')) clearCard(el);
@@ -285,7 +331,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   const pass = (name, to, box, values, [points, copies] = [4, 1]) => {
     const { p, at } = prog[name]; let unit = 0;
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H);
-    for (const [k, v] of Object.entries({ ...colors, ...made.tiles, box, up: to && to !== whole && to !== bent ? -1 : 1, view: [W, H], px: dpr, page: face.t, prev: prev.t, dust: grain, beat0: draws, roll: scrolled * dpr, go, sink, soft: small[0].t, softer: small[2].t, aspect: wall.h ? wall.w / wall.h : 1, wall: skin.live ? lively.t : wall.t, ...skin.air?.values(), ...values })) {
+    for (const [k, v] of Object.entries({ ...colors, ...made.tiles, box, up: to && to !== whole && to !== bent ? -1 : 1, view: [W, H], sill: high * dpr, px: dpr, page: face.t, prev: prev.t, dust: grain, beat0: draws, roll: scrolled * dpr, go, sink, soft: small[0].t, softer: small[2].t, aspect: wall.h ? wall.w / wall.h : 1, wall: skin.live ? lively.t : wall.t, ...skin.air?.values(), ...values })) {
       const u = at[k]; if (!u) continue;
       if (u[1] === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(u[0], unit++); } else gl[SET[u[1]]](u[0], [].concat(v));
     }
@@ -308,7 +354,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
 
   // ---------- 색 ----------
   const media = (q) => matchMedia(q), dark = media('(prefers-color-scheme: dark)'), calm = media('(prefers-reduced-motion: reduce)');
-  const solid = media('(prefers-reduced-transparency: reduce)'), sharp = media('(prefers-contrast: more)');
+  const palm = media(PALM), solid = media('(prefers-reduced-transparency: reduce)'), sharp = media('(prefers-contrast: more)');
   /** CSS 색 → 0–1 셋. 한 번 읽은 색은 적어 둔다 @param {string} v @returns {number[]} */
   const rgb = (v) => {
     let c = cached.get(v); if (c) return c;
@@ -330,9 +376,20 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
 
   // ---------- 크기와 굴리기 ----------
   // wide, high는 처음부터 진짜 값이다: 켜지는 동안(여러 장면)에도 마우스와 굴리기가 이것으로 나눈다. 0이면 빛의 방향이 NaN이 되어 아이콘이 검게 남는다. W가 0이면 아직 그릴 자리를 만들기 전이다
-  let W = 0, H = 0, dpr = 1, wide = wide0, high = high0, scrolled = -1, stale = true, filled = false, top = 0, bottom = 0;
+  // high는 지금 보이는 높이, full은 휴대폰의 막대가 다 접혔을 때의 높이다. 캔버스는 늘 full만큼 그린다: 막대가 접히고 펴질 때마다 캔버스의 크기를 다시 적으면 그때마다 비워져 화면이 깜박인다
+  // 막대가 움직이는 동안 innerHeight는 그대로다가 다 움직인 뒤에야 한 번에 바뀐다. 장면마다의 높이는 visualViewport가 알려 준다: 아래에 붙은 것(단추 줄, 알림)과 가운데에 놓이는 판은 이것(sill1)을 따라간다.
+  // 브라우저의 bottom에 맡기면 글자만 먼저 옮겨져 캔버스가 그린 바탕과 어긋나므로, 단추 줄은 높이가 high인 상자(floor)의 바닥에 둔다. 굴리는 동안에는 어차피 장면마다 그리므로 더 드는 일이 거의 없다
+  let W = 0, H = 0, dpr = 1, wide = wide0, high = high0, full = high0, sill1 = high0, glide = false, scrolled = -1, stale = true, filled = false, top = 0, bottom = 0;
   const insets = [world, head, foot, cbar]; // 막대가 가린 높이를 쓰는 요소들 (theme.css의 --theme-top, --theme-bottom)
-  const fitTall = () => { tall.style.height = world.offsetHeight + 'px'; };
+  const fitTall = () => { const h = world.offsetHeight; tall.style.height = (h <= Math.ceil(high) ? Math.min(h, innerHeight) : h) + 'px'; }; // 화면에 꼭 맞춘 것이면 막대가 움직이는 동안 굴릴 자리가 생기지 않게
+  /** 지금 보이는 높이 */
+  const seenNow = () => { const v = visualViewport; return v && palm.matches ? Math.round(clamp(v.height * v.scale, Math.min(innerHeight, rule.offsetWidth), full) * dpr) / dpr : innerHeight; };
+  /** 막대를 따라간다. 브라우저가 움직임을 알려 주지 않고 한 번에 바꾸었으면 스르르 옮긴다. 아직 옮기는 중이면 참 */
+  const follow = (dt) => {
+    if (high === sill1) return glide = false;
+    glide = !calm.matches && (glide || Math.abs(sill1 - high) > 24); const to = glide ? high + (sill1 - high) * Math.min(1, dt / 60) : sill1;
+    high = Math.abs(sill1 - to) < .5 ? sill1 : to; snap = remeasure = stale = true; floor.style.height = high + 'px'; return high !== sill1;
+  };
   const place = () => { // 누르는 자리와 잰 자리(getBoundingClientRect)가 그림과 늘 같게
     const y = Math.round(scrollY * dpr) / dpr;
     if (y === scrolled) return;
@@ -340,22 +397,25 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     scrolled = y; stale = true; canvas.updateElementGeometry(world, { canvasTransform: new DOMMatrix([1, 0, 0, 1, 0, -y]) });
   };
   const size = () => {
-    const d = devicePixelRatio || 1, w = root.clientWidth, h = innerHeight;
-    if (!W || d !== dpr || w !== wide || h !== high) {
-      dpr = d; wide = w; high = h; W = Math.round(w * d); H = Math.round(h * d); if (canvas.width !== W) canvas.width = W; if (canvas.height !== H) canvas.height = H; for (const c of [glass, lid]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } // 같은 크기라도 다시 적으면 그래픽 쪽의 대답을 기다린다
+    const d = devicePixelRatio || 1, w = root.clientWidth, h = innerHeight, tallest = Math.max(h, rule.offsetHeight);
+    if (!W || d !== dpr || w !== wide || tallest !== full) {
+      dpr = d; wide = w; full = tallest; W = Math.round(w * d); H = Math.round(full * d); for (const c of [canvas, glass, lid]) c.style.height = H / d + 'px'; high = sill1 = seenNow(); glide = false; floor.style.height = high + 'px'; if (canvas.width !== W) canvas.width = W; if (canvas.height !== H) canvas.height = H; for (const c of [glass, lid]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } // 같은 크기라도 다시 적으면 그래픽 쪽의 대답을 기다린다
      
-      room(page, W, H); room(whole, W, H, true); trans = null; small.forEach((s, i) => room(s, Math.ceil(w / (i < 2 ? 4 : 8)), Math.ceil(h / (i < 2 ? 4 : 8)), true));
+      room(page, W, H); room(whole, W, H, true); trans = null; small.forEach((s, i) => room(s, Math.ceil(w / (i < 2 ? 4 : 8)), Math.ceil(full / (i < 2 ? 4 : 8)), true));
       scrolled = -1; stale = true; filled = false; trans = null; go = [0, 0, 1, 0]; snap = true; version++; // 폭에 따라 모서리와 색이 달라질 수 있다: 다시 읽는다
     }
-    fitTall(); place(); wake(0);
+    sill1 = seenNow(); fitTall(); place(); wake(0);
   };
   // 굴림 막대: 맥과 아이폰처럼 자리를 차지하지 않고 굴릴 때만 떴다가 사라진다. 자리를 차지하면 내용이 긴 화면과 짧은 화면을 오갈 때 모든 것이 옆으로 밀린다
+  // 보이는 막대는 캔버스가 그리고(bar) 요소(thumb)는 누르는 자리만 맡는다: 캔버스 위에 반투명 요소가 처음 나타나면 크롬이 0.2초 멈춘다
+  const bar = { on: 0, wide: 7, y: 0, h: 0 };
   let thumbTimer = 0, held = null, quiet = 0; // quiet: 화면을 바꾸며 우리가 굴린 것에는 띄우지 않는다
   const showThumb = () => {
     const all = Math.max(root.scrollHeight, 1), track = high - 8, len = Math.max(36, track * high / all), room1 = all - high;
     if (room1 < 1) return;
-    thumb.style.height = len + 'px'; thumb.style.translate = '0 ' + (4 + (track - len) * clamp(scrollY / room1)) + 'px';
-    thumb.classList.add('show'); clearTimeout(thumbTimer); thumbTimer = setTimeout(() => { if (!held && !thumb.matches(':hover')) thumb.classList.remove('show'); else showThumb(); }, 900);
+    bar.h = len; bar.y = 4 + (track - len) * clamp(scrollY / room1);
+    thumb.style.height = len + 'px'; thumb.style.translate = '0 ' + bar.y + 'px';
+    if (!thumb.classList.contains('show')) { thumb.classList.add('show'); next(); } clearTimeout(thumbTimer); thumbTimer = setTimeout(() => { if (!held && !thumb.matches(':hover')) { thumb.classList.remove('show'); next(); } else showThumb(); }, 900);
   };
 
   // ---------- 바뀜: 앞 모습에서 이어지게 ----------
@@ -409,7 +469,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     for (const el of /** @type {NodeListOf<HTMLElement>} */ (world.querySelectorAll(insides))) {
       if (folds.length && folds.some((f) => f.el.contains(el))) continue; // 접힌 것을 재면 브라우저가 그 안을 배치해 접은 보람이 없다
       const q = el.getBoundingClientRect();
-      if (!q.width || !q.height || q.bottom < -60 || q.top > high + 60) continue;
+      if (!q.width || !q.height || q.bottom < -60 || q.top > full + 60) continue;
       let p = keys.get(el);
       if (!p) { p = pane({ icon: el.classList.contains('cardicon') }, [el]); p.r = corner(el, q.height); p.drop = drops.find(([css]) => el.matches(css))?.[1]; if (p.icon || p.drop || trans) p.on = 1; keys.set(el, p); }
       p.box = [q.left, q.top, q.width, q.height]; p.want = 1; seen.add(el);
@@ -420,6 +480,10 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     for (const [el, p] of keys) if (!seen.has(el)) { if (p.icon || p.drop) keys.delete(el); else p.want = 0; }
   };
   const measure = () => {
+    if (palm.matches) { // 화면의 높이를 따르는 것들: 판은 보이는 화면의 가운데에, 알림은 단추 줄 위에
+      css(world, 'minHeight', viewOf() === 'list' ? '' : high + 'px'); if (world.offsetHeight + 'px' !== tall.style.height) fitTall();
+      const t = $('toast'), up = t.matches(':popover-open'); css(t, 'bottom', up ? 'auto' : ''); css(t, 'top', up ? high - (was === 'play' && parseFloat(t.style.getPropertyValue('--toast-above')) || 24) - t.offsetHeight + 'px' : '');
+    }
     root.classList.toggle('themeopen', !!doc.querySelector('dialog[open]'));
     if (riding) for (const b of [head, foot]) css(b, 'transform', ''); // 제자리를 잰다. 이어서 dress가 다시 건다
     if (viewOf() === 'play') topOff = getComputedStyle(bars[0]).getPropertyValue('--off') === '1';
@@ -476,7 +540,9 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     frame = 0; if (stop.signal.aborted) return;
     const now = performance.now(), dt = now - last < 100 ? Math.min(34, now - last) : 16; last = now;
     let moving = now < until; const go1 = (v) => { moving = v || moving; };
-    place();
+    go1(follow(dt)); place();
+    const barUp = thumb.classList.contains('show') ? 1 : 0, barWide = held || thumb.matches(':hover') ? 10 : 7;
+    bar.on = near(bar.on, barUp, dt / (barUp ? 100 : 350)); bar.wide = near(bar.wide, barWide, dt / 50); go1(bar.on !== barUp || (bar.on > 0 && bar.wide !== barWide));
     if (remeasure || moving) { remeasure = false; measure(); }
     if (trans) {
       if (trans.ms) { trans.t = Math.min(1, trans.t + dt / trans.ms); if (trans.t >= 1) trans = null; } else if (!trans.s.step(dt, ...skin.springs.view)) trans = null;
@@ -514,7 +580,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
       trans.card = q.bottom > 0 && q.top < high ? [q.left, q.top, q.width, q.height] : [wide * .06, high * .06, wide * .88, high * .88];
     }
     if (pull.x || pull.to) { pull.to = 0; go1(pull.step(dt, 300, 30)); }
-    if (skin.air && skin.air.step(dt, { wide, high, dpr, scrolled, view: viewOf(), mouse, idle: now - touched, calm: calm.matches, cheer: !!doc.querySelector('#done[open]') })) moving = blurry = windy = true;
+    if (skin.air && skin.air.step(dt, { wide, high: full, dpr, scrolled, view: viewOf(), mouse, idle: now - touched, calm: calm.matches, cheer: !!doc.querySelector('#done[open]') })) moving = blurry = windy = true;
     if (bits && bits.step(dt)) moving = stale = true;
     dress();
     canvas.requestPaint();
@@ -546,7 +612,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   const rides = (p) => !!trans && trans.kind > 2 && inBar.has(p);
   /** 지금 상자: 자리, 안의 화면의 배율, 안이 드러난 정도, 바깥이 어두워진 정도 */
   const boxNow = () => {
-    const into = trans.kind === 3, k = into ? clamp(trans.s.x) : 1 - clamp(trans.s.x), full = [0, 0, wide, high], b = trans.card.map((v, i) => lerp(v, full[i], k));
+    const into = trans.kind === 3, k = into ? clamp(trans.s.x) : 1 - clamp(trans.s.x), all = [0, 0, wide, full], b = trans.card.map((v, i) => lerp(v, all[i], k));
     return { into, k, b, zoom: b[2] / wide, r: lerp(trans.r, 0, smooth(.5, 1, k)), see: into ? smooth(.06, .45, k) : smooth(.25, .7, k), dim: .3 * smooth(0, .4, k) * (1 - smooth(.85, 1, k)) };
   };
   const RIDE = ['transform', 'transformOrigin', 'clipPath', 'opacity', 'visibility', 'transition', 'pointerEvents'];
@@ -620,6 +686,11 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   if (skin.hand) await breath();
   hand = skin.hand?.({ gl, made, world, others, wake: () => wake(0) }) || null; undo.push(() => hand?.off());
   let drawn = () => {}; const first = new Promise((r) => { drawn = () => r(0); });
+  const drawBar = () => {
+    if (bar.on <= 0) return;
+    show.globalAlpha = .42 * bar.on; show.fillStyle = 'rgb(' + colors.ink.map((v) => Math.round(v * 255)).join() + ')';
+    show.beginPath(); show.roundRect((wide - 3 - bar.wide) * dpr, bar.y * dpr, bar.wide * dpr, bar.h * dpr, 4 * dpr); show.fill(); show.globalAlpha = 1;
+  };
   /** 창의 바탕을 막대 글자 위로 옮겨 그린다. 캔버스는 막대의 글자보다 아래에 있으므로, 여기에 옮기지 않으면 글자가 창 위로 비친다 */
   const lower = () => {
     const open = sheets.filter((p) => p.on > 0); css(lid, 'display', open.length ? 'block' : '');
@@ -711,7 +782,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     if (dim > 0) pass('dark', whole, [0, 0, W, H], { dim: dim * skin.dim(dark.matches) });
     for (const p of sheets) {
       if (p.on <= 0) continue;
-      const bx0 = boxed(p) ? boxNow() : null, seen1 = bx0 ? bx0.see : 1, low1 = bx0 ? bx0.b[1] + bx0.b[3] : high;
+      const bx0 = boxed(p) ? boxNow() : null, seen1 = bx0 ? bx0.see : 1, low1 = bx0 ? bx0.b[1] + bx0.b[3] : full;
       if (bx0) { gl.enable(gl.SCISSOR_TEST); gl.scissor(bx0.b[0] * dpr, H - low1 * dpr, bx0.b[2] * dpr, bx0.b[3] * dpr); } lay(p, { on: seen1 });
       const q = shape(p), s = p.put ? p.put.s : 1, [bx, by] = p.put ? [p.put.x, p.put.y] : [0, 0], [tx, ty] = p.put ? [p.put.x + p.put.dx, p.put.y + p.put.dy] : [0, 0], text = p.src && !calm.matches ? reveal(p) : 1;
       gl.enable(gl.SCISSOR_TEST); { const e = Math.min(low1, q.box[1] + q.box[3]); gl.scissor(q.box[0] * dpr, H - e * dpr, q.box[2] * dpr, Math.max(0, e - q.box[1]) * dpr); } if (hand) hand.over(p.els[0], { W, H, dpr, box: q.box, on: smooth(0, 1, p.on) * seen1 }); // 창 안에서 굴러 나간 단추는 창 밖에 그리지 않는다
@@ -721,7 +792,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     for (const p of panes) if (p.deep && p.deep !== 1) { lay(p); if (hand && p.on > 0) hand.over(p.els[0], { W, H, dpr, box: shape(p).box, on: smooth(0, 1, p.on) }); }
     if (hand) { hand.again = hand.busy(); if (hand.again) wake(0); }
     for (const name of ['last', 'last2']) if (prog[name]) { room(bent, W, H, true); gl.disable(gl.BLEND); pass(name, bent, [0, 0, W, H], { from: whole.t, dim: dim * skin.dim(dark.matches), edge: hold.map((v) => v * dpr), fade }); [whole, bent] = [bent, whole]; }
-    gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); show.drawImage(canvas, 0, 0); lower(); if (folds.length) { unfold(3); wake(0); } else drawn(); // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다
+    gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); show.drawImage(canvas, 0, 0); drawBar(); lower(); if (folds.length) { unfold(3); wake(0); } else drawn(); // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다
     draws++;
   };
   let near1 = 0;
@@ -772,7 +843,8 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     on(window, 'touchstart', (e) => { touch = e.touches[0].clientY; }, { passive: true });
     on(window, 'touchmove', (e) => { const y = e.touches[0].clientY; stretch((touch - y) * 3); touch = y; }, { passive: true });
   }
-  on(window, 'resize', size);
+  on(window, 'resize', size); on(palm, 'change', size);
+  if (window.visualViewport) on(visualViewport, 'resize', () => { const y = seenNow(); if (y !== sill1) { sill1 = y; next(); } });
   // 화면을 바꾼 바로 뒤 (js/app/main.js): 아직 새 화면을 그리기 전이라 앞 화면의 그림이 남아 있다
   on(doc, 'pz-view', () => {
     const now = viewOf(), hash = location.hash.slice(1), [id, , n] = hash.split('/'), [id0, , n0] = wasHash.split('/'), far = wide >= 700;
@@ -838,12 +910,14 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   const aim = (x, y) => { if (Math.hypot(x - light.tx, y - light.ty) > .06) { light.tx = x; light.ty = y; next(); } };
   // 휴대폰을 기울이면 빛도 돈다. 손떨림으로는 그리지 않게 몇 도 넘게 기울 때만
   on(window, 'deviceorientation', (e) => { if (!skin.still && e.gamma !== null && !calm.matches) aim(-.5 + clamp(e.gamma / 35, -1, 1) * 1.1, -.86 + clamp((e.beta - 45) / 90, -.6, .6)); });
+  for (const type of ['pointerenter', 'pointerleave']) on(thumb, type, () => next());
   on(thumb, 'pointerdown', (e) => { held = { y: scrollY, at: e.clientY, k: (root.scrollHeight - high) / Math.max(1, high - 8 - thumb.offsetHeight) }; e.preventDefault(); });
   on(window, 'pointermove', (e) => { if (e.pointerType === 'mouse' && e.clientX > wide - 14 && !e.buttons) showThumb(); }, { passive: true }); // 오른쪽 끝에 마우스를 대면 굴림 막대가 나온다
   // 캔버스 안의 요소로 초점이 가도 브라우저가 화면을 굴려 주지 않는다: 막대에 가리지 않는 자리까지 직접 굴린다
-  on(world, 'focusout', () => wake(0));
+  const ringed = (e) => { if (bits && e.target.matches('.board')) stale = true; wake(0); }; // 판의 초점 테두리는 판의 그림(rich)에 들어 있다: 초점만 오가면 브라우저가 다시 그리지 않으므로 여기서 다시 만들게 한다
+  on(world, 'focusout', ringed);
   on(world, 'focusin', (e) => {
-    wake(0);
+    ringed(e);
     if (!e.target.matches(':focus-visible')) return;
     const r = e.target.getBoundingClientRect(), t = top + 12, b = high - bottom - 12;
     if (r.top < t || r.height > b - t) scrollBy(0, r.top - t); else if (r.bottom > b) scrollBy(0, r.bottom - b);

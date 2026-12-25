@@ -18,7 +18,7 @@
 /* ---- 화면 ---- */
 :root.c64 .c64low { position: fixed; top: 0; left: 0; width: 0; height: 100svh; visibility: hidden; } /* 주소창이 있을 때의 높이를 재는 자 */
 :root.c64 .themepage { image-rendering: pixelated; position: fixed; inset: 0 0 auto; width: 100%; height: 100lvh; display: block; touch-action: pan-y pinch-zoom; }
-:root.c64.c64steady .themepage { touch-action: pinch-zoom; } /* 손가락으로 굴리는 것은 c64.js가 맡는다: 브라우저의 막대가 접히지 않는다 */
+:root.c64.c64steady .themepage { touch-action: pinch-zoom; } /* 손가락으로 굴리는 것은 theme.js의 fingers가 맡는다: 브라우저의 막대가 접히지 않는다 */
 :root.c64.playing body { display: block; }
 :root.c64 .c64tv { position: absolute; left: 0; top: 0; width: var(--cols); height: var(--rows); overflow: clip; contain: layout paint; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 20px; word-break: keep-all; overflow-wrap: anywhere; }
 :root.c64 .c64tv::after { content: ""; position: absolute; inset: 0; z-index: 40; border: var(--edge) solid var(--rim); pointer-events: none; }
@@ -162,7 +162,7 @@
 /* ---- 창과 알림 ---- 뒤는 한 점 걸러 검게 (8×8 바둑무늬 그림. 그러데이션으로 만들면 처음 그릴 때 그래픽 쪽이 0.7초 멈춘다) */
 :root.c64 .shade { position: absolute; inset: 0; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEUAAAAAAAClZ7nPAAAAAnRSTlMA/1uRIrUAAAANSURBVHjaY1jFEIqMASFEA/0G3QW9AAAAAElFTkSuQmCC) 0 0 / 8px 8px; image-rendering: pixelated; }
 :root.c64 dialog { position: absolute; inset: 0; margin: auto; }
-:root.c64 :is(.sheet, .done), :root.c64 .stagesheet { width: calc(100% - 40px); max-width: 320px; max-height: calc(100% - 32px); padding: 10px 12px 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); outline: 2px solid #000; box-shadow: none; transform: none; opacity: 1; scrollbar-width: none; }
+:root.c64 :is(.sheet, .done), :root.c64 .stagesheet { width: calc(100% - 40px); max-width: 320px; max-height: calc(100% - 32px); padding: 10px 12px 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); outline: 2px solid #000; outline-offset: 0; filter: none; transform: none; opacity: 1; scrollbar-width: none; }
 :root.c64 dialog:not([open]) { display: none; }
 :root.c64 .sheet.early { margin: auto; }
 :root.c64 .sheettitle { min-height: 20px; margin: 0 0 4px; color: var(--hi); }
@@ -218,12 +218,12 @@
 :root.c64 .pipe { stroke: #999061; }
 :root.c64 .pjoint { fill: #999061; stroke: #999061; }
 :root.c64 .ptile.lit { --c: #bce7e4; }
-:root.c64 .ptile.done { --c: #a9ff9f; }
+:root.c64 .ptile.pdone { --c: #a9ff9f; }
 :root.c64 .ptile.lit .pipe { stroke: var(--c); }
-:root.c64 .ptile.done .pipe { stroke: var(--c); }
+:root.c64 .ptile.pdone .pipe { stroke: var(--c); }
 :root.c64 .ptile.lit .pjoint { fill: var(--c); stroke: var(--c); }
-:root.c64 .ptile.done .pjoint { fill: var(--c); stroke: var(--c); }
-:root.c64 :is(.ptile.lit .pjoint.end, .ptile.done .pjoint.end) { fill: var(--card); }
+:root.c64 .ptile.pdone .pjoint { fill: var(--c); stroke: var(--c); }
+:root.c64 :is(.ptile.lit .pjoint.end, .ptile.pdone .pjoint.end) { fill: var(--card); }
 :root.c64 .gline { stroke: #b2b2b2; }
 :root.c64 .qx { stroke: var(--ink); stroke-width: .9; }
 :root.c64 .qx.auto { stroke: var(--ink); stroke-width: .4; }

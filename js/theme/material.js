@@ -43,9 +43,9 @@ const field = 'vec3 field(vec2 p) { return paper; }';
 const frag = (SCENE) => ({
   page: SCENE + 'void main() { o = vec4(scene(at), 1); }',
   // 제자리에 있는 위아래 바탕. 굴리면 위 막대가 바탕보다 한 단계 짙은 색으로 떠오르고, 아래 단추 쪽은 바탕색으로 옅어진다. 내용이 늘어나도 이것은 늘어나지 않는다
-  over: SCENE + `uniform vec2 edge, fade; uniform vec3 band;
+  over: SCENE + `uniform vec2 edge, fade; uniform float sill; uniform vec3 band;
     void main() {
-      float low = edge.y > 0. ? smoothstep(edge.y * 1.25, edge.y * .75, view.y - at.y) * fade.y : 0., up = edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0.;
+      float low = edge.y > 0. ? smoothstep(edge.y * 1.25, edge.y * .75, sill - at.y) * fade.y : 0., up = edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0.;
       o = vec4(paper * low * (1. - up) + band * up, 1. - (1. - low) * (1. - up));
     }`,
   // 모서리마다 둥글기가 다른 판 한 장. 위에 얇은 색(state)과 물결(wave: 자리, 반지름, 세기)을 얹고, 캔버스 안의 단추면 글자를 다시 얹는다

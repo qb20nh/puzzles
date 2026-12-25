@@ -24,10 +24,10 @@ vec3 field(vec2 p) { vec2 q = p / view; float a = smoothstep(1.1, 0., distance(q
 const frag = (SCENE) => ({
   page: SCENE + 'void main() { o = vec4(scene(at), 1); }',
   // 제목 표시줄과 아래 명령 모음: 내용은 그 밑으로 비치지 않고 잘린다. 굴렸을 때만 가는 선이 생긴다
-  over: SCENE + `uniform vec2 edge, fade; uniform vec4 rule;
+  over: SCENE + `uniform vec2 edge, fade; uniform float sill; uniform vec4 rule;
     void main() {
-      float up = edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0., low = edge.y > 0. ? clamp(at.y - view.y + edge.y + .5, 0., 1.) * fade.y : 0., a = max(up, low); if (a <= 0.) discard;
-      float line = max(up * step(edge.x - px, at.y), low * step(at.y, view.y - edge.y + px));
+      float up = edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0., low = edge.y > 0. ? clamp(at.y - sill + edge.y + .5, 0., 1.) * fade.y : 0., a = max(up, low); if (a <= 0.) discard;
+      float line = max(up * step(edge.x - px, at.y), low * step(at.y, sill - edge.y + px));
       o = vec4(mix(ground(at), rule.rgb, rule.a * line), 1) * a;
     }`,
   // 단추, 카드, 창, 비치는 판 한 장. rim: 테두리(색, 옅은 쪽 세기, 짙은 쪽 세기), lit: 짙은 쪽이 아래(1)인지 위(0)인지, foot: 창의 아래 단추 줄이 시작하는 높이, glass: 아크릴 [색 세기, 명도 세기]

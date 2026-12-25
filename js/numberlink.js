@@ -315,7 +315,7 @@
       key: board.key,
       check: () => {
         const ev = evaluate(p, paths);
-        return { done: ev.done, errors: 0, empty: ev.empty, note: `이은 쌍 ${ev.connected}/${K}` };
+        return { done: ev.done, errors: 0, empty: ev.empty, note: `쌍 ${ev.connected}/${K}` };
       },
     };
   }

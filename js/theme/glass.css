@@ -31,6 +31,8 @@
 .glass :is(.playhead, .themefoot) .btn.primary { color: var(--on-ink); }
 .glass .stagenav { gap: 0; border-radius: 24px; }
 .glass .statusinfo:not(:empty) { flex: 0 1 auto; padding: 0 16px; border-radius: 24px; min-height: 44px; justify-content: center; line-height: 1.25; font-size: var(--fs-s); color: var(--ink); }
+@media (max-width: 399px) { .glass .playhead .status { gap: 6px; } .glass .statusinfo:not(:empty) { padding: 0 10px; } .glass .stagenow { min-width: 6.4em; } } /* 상태 글이 가장 긴 배관 돌리기도 360px에서 잘리지 않게 */
+@media (max-width: 22rem) and (max-width: 599px) { .glass .statusinfo:not(:empty) { flex: 1 0 100%; min-height: 34px; align-items: center; justify-content: space-between; } } /* 글자가 큰 화면 (style.css): 상태 글이 제 줄을 쓴다 */
 
 /* 창과 알림. 유리 위에 유리를 놓지 않으므로 안의 단추는 옅게 칠한다 */
 .glass :is(.sheet, .done), .glass .sheet.early { background: none; border: 0; --round: 30px; }

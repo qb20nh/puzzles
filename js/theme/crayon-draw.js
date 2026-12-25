@@ -201,6 +201,13 @@ export const sketcher = ({ letters, rgb }) => {
       for (let j = 0; j < all.length; j++) pad.stroke(all[j].map(([u, v], i) => { const a = (x + u * em - cx) * big + (rnd(id + i, j) - .5) * em * .022, b = (y + v * em - cy) * big + (rnd(id + i, j + 9) - .5) * em * .022; return [cx + a - b * turn, cy + b + a * turn]; }), w * mix(.94, 1.12, rnd(id, j)), load * mix(1.5, 1, Math.min(1, w / 5)), etch ? raw.slice(0, 3) : ink.body, etch ? 2 : 1);
     }
   };
+  /** 목록의 점: 브라우저가 붙이는 것이라 글 마디가 없다. 첫 줄 앞에 작게 한 번 돌려 칠한다 */
+  const bullet = (pad, el, s, fade) => {
+    if (s.display !== 'list-item' || s.listStyleType !== 'disc') return;
+    const q = el.getBoundingClientRect(), em = parseFloat(s.fontSize) * this_.k, [left, top] = put(q.left, q.top), x = left - em * .7, y = top + (parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.5) * this_.k / 2, r = em * .09, ink = wax(rgb(s.color), fade);
+    pad.item(el, 'm', s.color + fade + em.toFixed(1), [x - em * .2, y - em * .2, x + em * .2, y + em * .2], s.color);
+    pad.stroke([0, 1.6, 3.2, 4.8, 6.4].map((a) => [x + Math.cos(a) * r, y + Math.sin(a) * r]), em * .2, Math.max(ink.load, .8) * 1.4, ink.body);
+  };
   const this_ = { x: 0, y: 0, k: 1 }, put = (x, y) => [(x - this_.x) * this_.k, (y - this_.y) * this_.k], missing = new Set(); let edges = new Map();
   /** 이웃한 네모들이 함께 쓰는 변은 하나로 이어 긴 선 하나로 긋는다: 사람은 칸을 하나씩 그리지 않는다 */
   const edge = (across, at, a, b, w, css) => { const key = `${across} ${Math.round(at * 2)} ${w.toFixed(1)} ${css}`; let e = edges.get(key); if (!e) edges.set(key, e = { across, at, w, css, runs: [] }); e.runs.push([a, b]); drawn?.push([across, at, a, b, w, css]); };
@@ -290,7 +297,7 @@ export const sketcher = ({ letters, rgb }) => {
         if (start) kept.set(el, { ...pad.keep(start), edges: drawn, rule: cut, shift: from }); drawn = null; if (start) left -= performance.now() - begun; return;
       }
       if (s.position === 'absolute' && s.clipPath !== 'none') return; // 화면 읽기 프로그램만 읽는 글
-      if (seen) { if (el.tagName === 'IMG') { unit(el, () => { icon?.(pad, el); rule(pad); }); return; } /* 이은 선(rule)까지 함께 기억한다 */ unit(el, () => box(pad, el, s, fade)); if (alone) { for (const c of el.childNodes) if (c.nodeType === 3) unit(c, () => write(pad, c, el, s, fade)); return; } }
+      if (seen) { if (el.tagName === 'IMG') { unit(el, () => { icon?.(pad, el); rule(pad); }); return; } /* 이은 선(rule)까지 함께 기억한다 */ unit(el, () => { box(pad, el, s, fade); bullet(pad, el, s, fade); }); if (alone) { for (const c of el.childNodes) if (c.nodeType === 3) unit(c, () => write(pad, c, el, s, fade)); return; } }
       for (const c of el.childNodes) if (c.nodeType === 1) { go(c, fade); rule(pad); } else if (c.nodeType === 3 && seen) unit(c, () => write(pad, c, el, s, fade));
     };
     go(root, 1); rule(pad); pad.close(); return left > 0;

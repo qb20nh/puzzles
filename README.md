@@ -87,6 +87,7 @@ CI는 `check`만 돌립니다. 화면 쪽(`js/app/`, `js/common.js`, `js/theme/`
 | `js/seeds/<퍼즐>.js` | 스테이지 1~999의 씨앗 |
 | `js/common.js`, `js/entry.js` | 퍼즐들이 함께 쓰는 도구 |
 | `js/worker.js` | 화면이 멈추지 않게 문제를 따로 만드는 일꾼 |
+| `js/warm.js` | 테마를 켤 때 멈추지 않게 그래픽 장치를 먼저 깨우는 일꾼 |
 | `js/boot.js` | 퍼즐 주소로 열 때 빈 판을 먼저 보이는 스크립트. `index.html`에 들어갑니다 |
 | `js/app/` | 화면: 목록, 푸는 판, 스테이지 고르기, 저장 |
 | `js/theme/` | 테마. `theme.js`가 공통 엔진이고 레트로(`c64.js`)만 따로 그립니다 |

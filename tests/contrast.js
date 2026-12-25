@@ -391,7 +391,7 @@ function pairs(C, at, chromeOnly = false) {
   add('겹친 숫자: 지운 칸 / 칸', css('.hcell.off', 'fill'), css('.hcell', 'fill'), 'solid');
   // 진주 고리
   add('진주 고리: 선 / 칸', css('.mline', 'stroke'), W, 'fine');
-  add('진주 고리: 완성된 선 / 칸', css('.mline.done', 'stroke'), W, 'fine');
+  add('진주 고리: 완성된 선 / 칸', css('.mline.mdone', 'stroke'), W, 'fine');
   add('진주 고리: 흰 진주 테두리 / 칸', css('.pearl', 'stroke'), W, 'fine');
   // 흰 진주와 검은 진주는 서로 밝기로 구분되고, 둘 다 테두리로 칸과 구분된다
   add('진주 고리: 흰 진주 / 검은 진주', css('.pearl.white', 'fill'), css('.pearl.black', 'fill'), 'solid');
@@ -426,7 +426,7 @@ function pairs(C, at, chromeOnly = false) {
   add('배관: 물 닿은 관 / 칸', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), pcell, 'solid');
   // 물 닿은 관과 안 닿은 관은 굵기가 같아 색·밝기로만 구분된다 (두 관이 칸 경계에서 맞닿기도 한다)
   add('배관: 물 닿은 관 / 물 안 닿은 관', css('.ptile.lit .pipe', 'stroke', null, { '--c': raw('.ptile.lit', '--c') }), css('.pipe', 'stroke'), 'solid');
-  add('배관: 다 이은 관 / 칸', css('.ptile.done .pipe', 'stroke', null, { '--c': raw('.ptile.done', '--c') }), pcell, 'solid');
+  add('배관: 다 이은 관 / 칸', css('.ptile.pdone .pipe', 'stroke', null, { '--c': raw('.ptile.pdone', '--c') }), pcell, 'solid');
   add('배관: 수도꼭지 / 칸', css('.psrc', 'fill'), pcell, 'solid');
   add('배관: 물 안 닿은 집 / 칸', css('.phouse', 'fill'), pcell, 'solid');
   add('배관: 물 닿은 집 / 칸', css('.phouse.lit', 'fill'), pcell, 'solid');

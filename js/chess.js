@@ -393,8 +393,8 @@
       key: board.key,
       check: () => {
         const ev = evaluate(p, placed);
-        const note = !ev.left ? undefined : ev.dark ? `놓을 말 ${ev.left}개` : `어두운 칸은 없지만 놓을 말 ${ev.left}개가 남았습니다`;
-        return { done: ev.done, errors: 0, empty: ev.dark, unit: '어두운 칸', note };
+        const note = !ev.left ? undefined : ev.dark ? `말 ${ev.left}개` : `어두운 칸은 없지만 놓을 말 ${ev.left}개가 남았습니다`;
+        return { done: ev.done, errors: 0, empty: ev.dark, unit: '칸', note };
       },
     };
   }

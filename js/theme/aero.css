@@ -50,6 +50,7 @@
 .aero .btn:disabled, .aero :is(.playhead, .themefoot) :is(.stagestep, .btn):disabled { --fill: var(--ctl-off); opacity: 1; color: color-mix(in srgb, var(--ink) 46%, var(--ctl-off)); }
 .aero :is(.playhead, .creditbar) :is(.back, .rulesbtn, .stagestep, .stagenow) { min-height: 38px; }
 .aero .stagenav { gap: 5px; }
+@media (max-width: 399px) { .aero .playhead .status { gap: 6px; } .aero .stagenav { gap: 3px; } } /* 상태 글이 가장 긴 배관 돌리기도 360px에서 잘리지 않게 */
 .aero .themefoot .actions { gap: 8px; }
 .aero .themefoot #bcheck { margin-right: 0; }
 .aero .statusinfo { color: var(--ink); }

@@ -4,17 +4,17 @@ import { $, HOME, scriptURL, useSpare, openTop } from './dom.js';
 import { themeOf, setTheme, themesGot, addTheme, glassClear, setGlassClear, tone, setTone } from './store.js';
 import { toast } from './toast.js';
 
-/** 테마 목록. kb: 이 테마만의 크기. font: 윈도우가 아닌 기기에서 함께 받는 글꼴(유리 테마의 것). 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 @type {Record<string, { title: string, note: string, font?: number, bits?: boolean, kb: number }>} */
+/** 테마 목록. kb: 이 테마만의 크기. font: 윈도우가 아닌 기기에서 함께 받는 글꼴(유리 테마의 것). 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 parts: 이 테마의 파일이 뒤늦게 부르는 파일들 (ahead). @type {Record<string, { title: string, note: string, font?: number, bits?: boolean, kb: number, parts: string[] }>} */
 const THEMES = {
-  glass: { title: '투명', note: '뒤가 비치고 휘어 보이는 단추', bits: true, kb: 93 },
-  material: { title: '추상', note: '둥글고 말랑한 도형과 부드러운 색', bits: true, kb: 96 },
-  winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, bits: true, kb: 11 },
-  c64: { title: '레트로', note: '파란 화면과 브라운관의 줄무늬', kb: 31 },
-  crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', kb: 60 },
-  aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, kb: 27 },
+  glass: { title: '투명', note: '뒤가 비치고 휘어 보이는 단추', bits: true, parts: ['glass.woff2'], kb: 93 },
+  material: { title: '추상', note: '둥글고 말랑한 도형과 부드러운 색', bits: true, parts: ['material.woff2', 'material-latin.woff2'], kb: 96 },
+  winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, bits: true, parts: [], kb: 11 },
+  c64: { title: '레트로', note: '파란 화면과 브라운관의 줄무늬', parts: ['c64.woff2', 'c64-small.woff2'], kb: 31 },
+  crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', parts: ['crayon-draw.js', 'crayon.bin', 'crayon.woff2'], kb: 60 },
+  aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, parts: [], kb: 27 },
 };
 const BITS = 10; // 판의 조각을 그리는 파일(js/theme/pieces.js)의 크기(KB). bits가 있는 테마들이 함께 쓴다
-const SHARED = 50; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
+const SHARED = 53; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
 /** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */
 const TONES = { 파랑: 258, 청록: 200, 초록: 150, 노랑: 95, 주황: 55, 빨강: 25, 분홍: 350, 보라: 300, '퍼즐마다 다르게': -1 };
 
@@ -75,8 +75,34 @@ const styles = (name) => new Promise((resolve, reject) => {
   link.href = HOME + 'js/theme/' + name + '.css';
   link.onload = () => resolve(link);
   link.onerror = () => { link.remove(); reject(new Error(name + '.css')); };
-  document.head.append(link);
+  if (name === 'theme') document.head.insertBefore(link, document.querySelector('link[rel=stylesheet][href*="js/theme/"]')); else document.head.append(link); // 공통 규칙은 늘 테마의 것보다 앞에
 });
+/** 테마의 파일이 차례로 부를 파일들을 처음부터 함께 받는다. 앞의 것을 읽은 다음에야 부르면 먼 서버에서는 오가는 시간(0.3초쯤)이 세 번 든다 @param {string} name */
+const ahead = (name) => {
+  const t = THEMES[name], list = [...t.parts];
+  if (name !== 'c64') list.push('noise.bin');
+  list.push('theme.js');
+  if (t.bits) list.push('pieces.js');
+  if (t.font && !windows) list.push('glass.woff2');
+  for (const file of list) {
+    const link = document.createElement('link'), js = file.endsWith('.js');
+    link.rel = js ? 'modulepreload' : 'preload'; link.href = HOME + 'js/theme/' + file; link.crossOrigin = 'anonymous';
+    if (!js) link.as = file.endsWith('.woff2') ? 'font' : 'fetch';
+    link.onload = link.onerror = () => link.remove(); // 못 받았으면 쓰는 쪽이 다시 받는다
+    document.head.append(link);
+  }
+};
+let warm = /** @type {{ awake: Promise<any>, rest: () => void } | null} */ (null);
+/** 그래픽 장치를 뒤에서 깨운다 (까닭은 js/warm.js에). 테마 창을 열 때 시작해, 고를 때는 끝나 있게 한다. 깨우지 못해도 화면에서 여는 것이 느릴 뿐이므로 알리지 않는다 */
+const wakeGL = () => {
+  if (warm) return warm;
+  let w = /** @type {Worker | null} */ (null);
+  const awake = new Promise((resolve) => {
+    setTimeout(resolve, 4000);
+    try { w = new Worker(scriptURL('js/warm.js')); w.onmessage = w.onerror = resolve; } catch (e) { resolve(0); }
+  });
+  return (warm = { awake, rest: () => { w?.terminate(); warm = null; } });
+};
 /** @type {Record<string, Promise<any>>} */
 const files = {};
 /** 아직 오지 않은 파일들 */
@@ -87,7 +113,7 @@ const once = (key, get) => {
   return files[key];
 };
 const load = async (name) => {
-  const [m] = await Promise.all([once(name, () => import(HOME + 'js/theme/' + name + '.js')), once('theme.css', () => styles('theme')).then(() => once(name + '.css', () => styles(name)))]);
+  const [m] = await Promise.all([once(name, () => import(HOME + 'js/theme/' + name + '.js')), once('theme.css', () => styles('theme')), once(name + '.css', () => styles(name))]);
   return m;
 };
 const PATIENCE = 40000; // 받기와 준비가 이만큼(ms) 걸리면 매달린 것으로 본다
@@ -96,8 +122,10 @@ const letGL = (made) => made?.gl.getExtension('WEBGL_lose_context')?.loseContext
 const fetchTheme = (name) => new Promise((resolve, reject) => {
   let late = false;
   const timer = setTimeout(() => { late = true; useSpare(); for (const key of coming) delete files[key]; coming.clear(); reject(new Error('오래 걸림')); }, PATIENCE);
-  load(name).then(async (m) => { const made = await m.ready((file) => new Worker(scriptURL('js/theme/' + file))); if (late) letGL(made); else resolve({ m, made }); })
-    .catch(reject).finally(() => clearTimeout(timer));
+  if (!files[name]) ahead(name);
+  const awake = live ? null : wakeGL().awake; // 켜 둔 테마가 있으면 이미 깨어 있다
+  load(name).then(async (m) => { await awake; const made = await m.ready((file) => new Worker(scriptURL('js/theme/' + file))); if (late) letGL(made); else resolve({ m, made }); })
+    .catch(reject).finally(() => { clearTimeout(timer); warm?.rest(); });
 });
 
 // ---------- 켜고 끄기 ----------
@@ -176,7 +204,8 @@ export const themeOn = () => !!live || !!busy;
 export function startTheme() {
   if (!supported()) return;
   const allow = () => { button.hidden = forced.matches; if (forced.matches) { sheet.close(); turnOff(); } }; // 색을 직접 정한 화면(고대비)에서는 쓰지 않는다
-  button.addEventListener('click', () => { if (!redo.length) build(); show(); openTop(sheet); });
+  button.addEventListener('click', () => { if (!redo.length) build(); show(); openTop(sheet); if (!live && !busy) wakeGL(); });
+  sheet.addEventListener('close', () => { if (!busy) warm?.rest(); });
   forced.addEventListener('change', allow);
   solid.addEventListener('change', show);
   allow();

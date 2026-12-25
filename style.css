@@ -56,7 +56,7 @@
   background: var(--paper);
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100dvh; -webkit-tap-highlight-color: transparent; word-break: keep-all; overflow-wrap: break-word; } /* 한글은 낱말 사이에서만 줄을 바꾼다 */
+body { margin: 0; min-height: 100svh; -webkit-tap-highlight-color: transparent; word-break: keep-all; overflow-wrap: break-word; } /* 한글은 낱말 사이에서만 줄을 바꾼다 */
 [hidden] { display: none !important; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; font: inherit; } /* 글꼴도 둘레와 같게: 안 보이는 글자 때문에 다른 크기의 글꼴을 준비하지 않게 */
 a { color: inherit; }
@@ -158,10 +158,13 @@ html { scroll-padding-top: 72px; }
 dialog { position: fixed; inset: 0; z-index: 21; margin: auto; height: fit-content; }
 .shade { display: none; position: fixed; inset: 0; z-index: 20; background: rgba(29, 29, 27, .35); overflow: hidden; overscroll-behavior: contain; touch-action: none; }
 dialog[open] + .shade { display: block; }
+/* 창의 모양. 둥근 요소의 box-shadow, 둥근 테두리, 둥글게 오려 내는 스크롤 상자는 크롬이 처음 그릴 때 그래픽 준비로 1초 넘게 멈춘다. 같은 모양을 이렇게 그린다:
+   위아래의 투명한 테두리가 둥글기만큼 두꺼워 안쪽을 네모로 오리고, 보이는 줄은 outline이, 그림자는 filter가 그린다 */
+.sheet, .done { border: solid transparent; border-width: var(--r-l) 2px; border-radius: var(--r-l); outline: 2px solid var(--ink); outline-offset: -2px; filter: drop-shadow(6px 6px 0 var(--ink)); }
 /* 규칙 창 */
 .sheet {
-  width: min(520px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overflow: auto; color: var(--ink); background: var(--paper);
-  border: 2px solid var(--ink); border-radius: var(--r-l); padding: 22px 24px 20px; box-shadow: 6px 6px 0 var(--ink); overscroll-behavior: contain;
+  width: min(520px, calc(100% - 32px)); max-height: calc(100svh - 48px); overflow: auto; color: var(--ink); background: var(--paper);
+  padding: 10px 24px 8px; overscroll-behavior: contain;
 }
 .sheettitle { min-height: 1lh; margin: 0 0 6px; font-size: var(--fs-h3); letter-spacing: -0.02em; }
 .goal { margin: 0 0 16px; font-size: var(--fs-h2); font-weight: 700; line-height: 1.6; } /* 가장 먼저 읽을 한 문장. 규칙 글보다 먼저 뜨므로 창에서 가장 크게 */
@@ -180,7 +183,7 @@ dialog[open] + .shade { display: block; }
 .stagegrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .stageb { position: relative; min-height: 48px; padding: 0; font-size: var(--fs-ml); }
 .stageb.cleared:not(.now) { background: color-mix(in srgb, var(--good) var(--mix-soft), var(--card)); }
-.stageb:disabled { color: var(--muted); background: none; border: 1.5px dashed var(--line); font-weight: 400; cursor: default; }
+.stageb:disabled { color: var(--muted); background: none; border: 1px solid var(--line); font-weight: 400; cursor: default; } /* 둥근 점선은 크롬이 처음 그릴 때 0.2초 멈춘다 */
 /* 테마 고르기 (js/app/theme.js) */
 .themes { display: grid; gap: 8px; }
 .themeopt { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 16px; font: inherit; text-align: left; color: var(--ink); background: var(--card); border: 1.5px solid var(--ink); border-radius: var(--r-m); cursor: pointer; }
@@ -199,17 +202,17 @@ dialog[open] + .shade { display: block; }
 :is(.tones, .themeclear)[hidden] { display: none; }
 .tick { position: absolute; top: 2px; right: 5px; font-size: var(--fs-s); line-height: 1.2; color: inherit; }
 @media (max-width: 520px) and (min-height: 561px) { /* 휴대폰: 엄지가 닿는 아래에서 올라온다 */
-  .stagesheet { width: 100%; max-width: none; margin-bottom: 0; border-width: 2px 0 0; border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: none; padding: 18px 16px max(16px, env(safe-area-inset-bottom)); }
+  .stagesheet { width: 100%; max-width: none; margin-bottom: 0; border-width: var(--r-l) 0 0; border-radius: var(--r-l) var(--r-l) 0 0; outline-offset: 0; filter: none; padding: 4px 16px max(16px, env(safe-area-inset-bottom)); } /* 줄은 바깥에 그어 위쪽만 보인다 */
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sheet[open] { transition: transform .2s ease-out, opacity .2s ease-out; }
-  @starting-style { .sheet[open] { transform: translateY(12px); opacity: 0; } }
+  .sheet[open] { transition: transform .2s ease-out; } /* 옅어지게 하지 않는다: 단추가 많은 창을 통째로 비치게 그리느라 처음에 0.1초 넘게 멈춘다 */
+  @starting-style { .sheet[open] { transform: translateY(12px); } }
   .early .rlist > li { animation: appear .2s; }
 }
 @keyframes appear { from { opacity: 0; } }
 /* 퍼즐 주소로 처음 열었을 때: 규칙 창이 첫 화면부터 떠 있다 (js/boot.js). 위쪽을 붙박아 규칙 글이 채워져도 제목과 목표가 움직이지 않는다 */
-.sheet.early { margin-top: max(24px, 9dvh); max-height: calc(91dvh - 24px); transition: none; }
-.sheet.wait { overflow: visible; box-shadow: none; } /* 둥근 모서리 바깥만 남기는 그림자는 크롬이 그래픽 준비를 하느라 첫 화면을 0.4초 늦춘다. 글이 채워지면 켠다 */
+.sheet.early { margin-top: max(24px, 9svh); max-height: calc(91svh - 24px); transition: none; }
+.sheet.wait { overflow: visible; filter: none; } /* 첫 화면은 그림자 없이 그려 빨리 띄운다. 글이 채워지면 켠다 */
 .wait > :is(h3, .rlist, .keyhelp) { display: none; }
 .rwait { display: grid; min-height: 260px; }
 .rwait > .loading { position: static; }
@@ -237,12 +240,14 @@ dialog[open] + .shade { display: block; }
 .statusinfo { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.5; }
 .status.failed { flex-wrap: wrap; }
 .status.failed .statusinfo { flex: 1 0 100%; align-items: flex-start; }
-/* 상태 글은 한 줄로 (길어지면 말줄임): 줄이 늘면 판이 아래로 밀린다. 긴 안내는 확인을 누르면 아래 알림에 다 나온다 */
+/* 상태 글은 한 줄로 (길어지면 말줄임): 푸는 도중에 줄이 늘면 판이 아래로 밀린다. 늘 보이는 글은 360px 휴대폰에서 다 들어가게 짧게 적고, 글자를 키운 화면에서는 아래의 '글자가 큰 화면'이 자리를 넓힌다 */
 #pinfo { max-width: 100%; min-height: 1lh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 걸린 시간이 곧 숨기기 단추다 (KWCAG 6.2.2: 매초 바뀌는 글자를 멈출 수 있게) */
 .status.failed #pinfo { white-space: normal; }
 .timebtn { font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; padding: 0; cursor: pointer; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; } /* 너비는 시간 글자 그대로 (상태 줄이 두 줄로 넘어가지 않게) */
+.timebtn { position: relative; }
+.timebtn::after { content: ""; position: absolute; inset: -6px -8px; } /* 글자가 작은 테마에서도 누르는 곳은 높이 24px이 넘게 */
 .timebtn .timeoff, .status.notime .timebtn .timeon { display: none; }
 .status.notime .timebtn .timeoff { display: inline; }
 .retry { font: inherit; font-weight: 700; color: var(--ink); background: var(--card); border: 1.5px solid var(--ink); border-radius: var(--r-m); padding: 4px 10px; margin-left: 4px; cursor: pointer; }
@@ -283,7 +288,7 @@ dialog[open] + .shade { display: block; }
 @media (pointer: coarse) { .playing { overscroll-behavior-x: none; } }
 /* 한 손가락은 판이 받고, 두 손가락으로 벌리면 화면을 확대한다 (작은 글자를 키워 볼 수 있게) */
 /* contain: 판은 끄는 동안 자주 통째로 다시 그리므로, 그 배치·그리기 계산이 판 밖으로 번지지 않게 가둔다 (느린 기기) */
-.board { contain: layout style paint; width: min(100%, 560px, 68dvh); height: auto; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; display: block; }
+.board { contain: layout style paint; width: min(100%, 560px, 68svh); height: auto; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; display: block; }
 /* 키보드: 판에 초점이 오면 테두리, 화살표로 움직이는 칸 커서 (마우스·손가락으로 누르면 숨긴다) */
 .board:focus { outline: none; }
 .board:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -377,8 +382,8 @@ dialog[open] + .shade { display: block; }
 
 /* 완료 */
 .done {
-  max-width: calc(100% - 40px); color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r-l);
-  padding: 26px 30px; text-align: center; box-shadow: 6px 6px 0 var(--ink);
+  max-width: calc(100% - 40px); color: var(--ink); background: var(--paper);
+  padding: 14px 30px; text-align: center;
   overscroll-behavior: contain; /* 창 안이나 바깥에서 굴려도 뒤 페이지가 움직이지 않게 */
 }
 .done .actions { margin-bottom: 0; }
@@ -436,7 +441,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .keypad { width: 100%; }
   /* 제목 줄: 위에 목록·규칙 단추, 아래에 제목 한 줄 (제목 길이와 상관없이 높이가 같게) */
   .titlebar { flex-wrap: wrap; row-gap: 8px; margin: 0 0 12px; }
-  .titlebar h1 { order: 3; flex: 1 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .titlebar h1 { order: 3; flex: 1 0 100%; } /* 글자를 크게 해 둔 화면에서만 두 줄이 된다 */
   .rulesbtn { order: 2; }
   /* 상태 줄: 남은 칸, 그 아래 걸린 시간 (좁은 칸에서 둘이 엉켜 줄바꿈되지 않게) */
   .status { margin: 0; flex-direction: column; align-items: stretch; gap: 8px; }
@@ -446,11 +451,11 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 
 }
 @media (min-width: 960px) and (min-height: 600px) {
-  :root { --board-h: min(calc(100dvh - 100px), 720px); --side: clamp(230px, 22vw, 280px); --gap: 24px; }
+  :root { --board-h: min(calc(100svh - 100px), 720px); --side: clamp(230px, 22vw, 280px); --gap: 24px; }
 }
 /* 가로로 눕힌 휴대폰: 위 사이트 이름 줄이 없으므로 화면 높이 거의 전부, 양쪽은 촘촘하게 */
 @media (max-height: 560px) and (min-width: 600px) {
-  :root { --board-h: calc(100dvh - 20px); --side: 200px; --gap: 12px; }
+  :root { --board-h: calc(100svh - 20px); --side: 200px; --gap: 12px; }
   .play { padding: 8px 8px 10px; }
   .titlebar { gap: 6px; }
   .titlebar h1 { font-size: var(--fs-lg); }
@@ -485,6 +490,15 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .key { min-height: 46px; }
   .padph { --key: 46px; --between: 6px; }
 }
+/* 글자가 큰 화면: 폭에 견주어 글자가 크면(기기에서 글자를 키웠거나 아주 좁은 휴대폰) 상태 글을 제 줄로 내려 잘리지 않게 한다. 미디어 조건의 rem은 기기의 글자 크기를 따른다 */
+@media (max-width: 22rem) and (max-width: 599px) {
+  .status { flex-wrap: wrap; row-gap: 6px; }
+  .stagenav { flex: 1 0 100%; }
+  .stagenow { flex: 1; }
+  .statusinfo { flex: 1 0 100%; flex-direction: row; justify-content: space-between; gap: 10px; }
+  #pinfo { white-space: normal; }
+}
+@media (max-width: 18rem) and (max-width: 599px) { .playfoot .actions { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } } /* 단추 넷을 두 줄에: 한 줄이면 '처음부터'가 낱말 가운데서 끊긴다 */
 /* 세로로 쌓는 화면(옆 칸 배치가 아닐 때): 위에는 제목 줄, 판은 남은 자리 한가운데, 단추·숫자판은 엄지가 닿는 아래 */
 @media not (((min-width: 960px) and (min-height: 600px)) or ((max-height: 560px) and (min-width: 600px))) {
   .playing body { display: flex; flex-direction: column; }
@@ -532,8 +546,8 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .samering { fill: none; stroke: var(--accent); stroke-width: .55; pointer-events: none; } /* 고른 칸과 같은 수 */
 
 /* 네모 로직 */
-.board.wide { width: min(100%, 640px, 76dvh); }
-.board.tall { width: min(100%, 440px, 52dvh); margin: 0 auto; }
+.board.wide { width: min(100%, 640px, 76svh); }
+.board.tall { width: min(100%, 440px, 52svh); margin: 0 auto; }
 .ncell { fill: var(--card); }
 .ncell.on { fill: var(--wall); }
 .gline.on { stroke: color-mix(in srgb, var(--wall) 60%, var(--card)); } /* 칠한 칸 사이 칸 선 */
@@ -563,7 +577,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 .mline { fill: none; stroke-linejoin: round; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
 .mhalo { fill: none; stroke: var(--card); stroke-width: 2.6; stroke-linecap: butt; stroke-linejoin: round; pointer-events: none; } /* 선 둘레 받침 */
 .mendhalo { fill: var(--card); pointer-events: none; }
-.mline.done { stroke: oklch(var(--pal-l) var(--pal-c) 135); }
+.mline.mdone { stroke: oklch(var(--pal-l) var(--pal-c) 135); }
 .pearl { stroke: var(--ink); stroke-width: .7; pointer-events: none; }
 .pearl.white { fill: var(--card); }
 .pearl.black { fill: var(--ink); }
@@ -604,13 +618,13 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 /* 관이 꺾이는 가운데를 메우는 마디: 반지름 .3 원에 테를 둘러, 지름이 언제나 관 굵기와 같다 (마디가 관보다 불룩해 보이지 않게) */
 .pjoint { fill: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke-width: 1.1; } /* 반지름 .3 + 테 절반 = 관 굵기 절반: 꺾이는 곳을 관 굵기로 메운다 */
 .ptile.lit { --c: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); }
-.ptile.done { --c: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 135); }
+.ptile.pdone { --c: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 135); }
 .pjoint.end { fill: var(--pbed); stroke-width: .8; } /* 집이 없는 관 끝: 빈 동그라미 */
 .ptile.lit .pipe { stroke: var(--c); }
 .ptile.lit .pjoint { fill: var(--c); stroke: var(--c); }
-.ptile.done .pipe { stroke: var(--c); }
-.ptile.done .pjoint { fill: var(--c); stroke: var(--c); }
-.ptile.lit .pjoint.end, .ptile.done .pjoint.end { fill: color-mix(in srgb, var(--c) var(--mix-soft), var(--card)); }
+.ptile.pdone .pipe { stroke: var(--c); }
+.ptile.pdone .pjoint { fill: var(--c); stroke: var(--c); }
+.ptile.lit .pjoint.end, .ptile.pdone .pjoint.end { fill: color-mix(in srgb, var(--c) var(--mix-soft), var(--card)); }
 .phouse { fill: oklch(var(--pal-l) var(--pal-c) 45); stroke: var(--pbed); stroke-width: .3; pointer-events: none; } /* 얇은 바닥색 테: 관과 맞닿는 자리를 또렷이 */
 .phouse.lit { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); }
 .psrc { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); pointer-events: none; }
@@ -685,6 +699,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 @media (forced-colors: active) {
   .chip.on, .stageb.now, .stagetab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .stagenow::after { border-inline-color: Canvas; border-top-color: CanvasText; }
+  .sheet, .done { border-color: Canvas; filter: none; } /* 창의 투명한 테두리도 여기서는 색이 칠해진다 */
 }
 
 /* ---------- 어두운 화면 ----------

@@ -76,6 +76,32 @@ else for (const p of PZ.puzzles) for (const d of ['easy', 'normal', 'hard']) {
   const seen = [...'BACBAB'].map((to) => { s.add(at); at = to; s.cancel(at); return s.history.length; }); // A→B 1, →A 0(취소), →C 1, →B 2, →A 3, →B 2(취소)
   if (seen.join() !== '1,0,1,2,3,2') { console.log('수 세기(PZ.steps)가 다릅니다: ' + seen); fail++; }
 }
+// CSS는 모두 레이어 안에 있고(style.css 첫머리), 판의 규칙은 .board 안에만, 창의 규칙은 dialog에만 걸린다
+{
+  const { blocks, split } = require('./critical.js'), names = new Set(), bad = (/** @type {string} */ m) => { console.log(m); fail++; };
+  /** 규칙마다 부른다 @param {string} css @param {(layer: string, sel: string) => void} fn @param {string} file */
+  const each = (css, fn, file, layer = '') => {
+    for (const { head, body } of blocks(css)) {
+      if (body === null || /^@(keyframes|font-face|property)/.test(head)) continue;
+      if (/^@layer/.test(head)) each(body, fn, file, head.slice(7));
+      else if (!layer) bad(`${file}: 레이어 밖의 규칙 ${head}`);
+      else if (head[0] === '@') each(body, fn, file, layer);
+      else for (const sel of split(head, ',')) fn(layer, sel);
+    }
+  };
+  const read = (/** @type {string} */ f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const inBoard = /^(:where\(\.board\)|\.board\b)[^,]* /, files = ['style.css', ...fs.readdirSync(path.join(__dirname, '../js/theme')).filter((n) => n.endsWith('.css')).map((n) => 'js/theme/' + n)];
+  each(read('style.css'), (layer, sel) => {
+    if (layer !== 'board') return;
+    if (!inBoard.test(sel)) bad(`style.css: 판 밖까지 걸리는 판의 규칙 ${sel}`);
+    for (const m of sel.replace(/^\S+ /, '').matchAll(/(?:^| )\.([\w-]+)/g)) names.add(m[1]);
+  }, 'style.css');
+  for (const f of files) each(read(f), (layer, sel) => {
+    if (f !== 'style.css' && layer !== 'theme') bad(`${f}: theme 레이어가 아닌 규칙 ${sel}`);
+    if (/\.(sheet|done)(?![\w-]|:where\(dialog\))/.test(sel.replace(/dialog\.\w+/g, ''))) bad(`${f}: 창이 아닌 것에도 걸리는 창의 규칙 ${sel}`);
+    if (layer !== 'board' && !/\.board\b|#board\b/.test(sel)) for (const m of sel.matchAll(/(?:^|[ (])\.([\w-]+)/g)) if (names.has(m[1])) bad(`${f}: 판 밖까지 걸리는 판의 규칙 ${sel}`);
+  }, f);
+}
 // 판이 그리는 요소의 클래스가 화면 요소(index.html)의 것과 같으면 그 모양이 판에도 입혀진다 (다 푼 관에 완료 창의 테두리가 둘러진 적이 있다)
 {
   const ui = new Set([...fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8').matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(' ')));

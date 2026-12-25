@@ -1,5 +1,6 @@
 /* 크레용 테마의 색·글꼴·모양 (crayon.js). 화면 짜임은 theme.css가 맡는다. 여기에 적은 상자와 색은 화면에 그대로 나오지 않고, crayon-draw.js가 읽어 크레용 획으로 긋는다.
    --fill: 단추 바탕, --rim: 테두리, --hatch: 마우스를 올렸을 때 칠하는 빗금의 색 */
+@layer theme {
 @font-face { font-family: "Simsim Hand"; src: url(crayon.woff2) format("woff2"); font-weight: 400 900; font-display: swap; size-adjust: 124%; }
 :is(:root, .themeread).crayon { font-family: "Simsim Hand", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-synthesis: none; }
 
@@ -89,9 +90,9 @@
 .crayon .foot { border-top: 4px solid var(--line); }
 
 /* ---- 창과 알림 ---- 종이테이프로 붙인 도화지. 알림은 노란 쪽지 */
-.crayon :is(.sheet, .done), .crayon .sheet.early { --fill: var(--card); --rim: var(--ink); --round: 10px; background: none; border: 0; padding: 30px 24px 22px; }
+.crayon :is(.sheet:where(dialog), .done:where(dialog)), .crayon .sheet:where(dialog).early { --fill: var(--card); --rim: var(--ink); --round: 10px; background: none; border: 0; padding: 30px 24px 22px; }
 .crayon .stagesheet { width: min(calc(100% - 24px), 520px); margin: auto; }
-.crayon .done { padding-top: 36px; }
+.crayon .done:where(dialog) { padding-top: 36px; }
 .crayon .donebig { font-size: 2.25rem; color: var(--good); }
 .crayon .toast { --fill: var(--note); --rim: var(--ink); background: none; color: var(--ink); border: 0; border-radius: 10px; }
 .crayon .toastx { color: var(--ink); }
@@ -100,17 +101,18 @@
 /* ---- 판 ---- */
 .crayon .board { background: var(--card); --round: 1px; }
 .crayon .loading { border-width: 4px; border-radius: 12px; }
-.crayon .crown:not(.err) { fill: var(--sun); stroke: var(--ink); stroke-width: .55; stroke-linejoin: round; } /* 속만 칠하면 결에 묻혀 덩어리로 보인다: 노랗게 칠하고 테두리를 긋는다 */
-.crayon .qx:not(.auto) { stroke-width: .8; }
-.crayon :is(.kpiece > rect:not(.ksel), .tblock > rect) { stroke: color-mix(in srgb, var(--c) 25%, var(--ink)); stroke-width: .9; } /* 블록의 테두리 */
-.crayon :is(.phouse, .psrc) { stroke: var(--ink); stroke-width: .7; stroke-linejoin: round; } /* 집과 수도꼭지는 테두리를 그어 관과 가른다 */
+.crayon :where(.board) .crown:not(.err) { fill: var(--sun); stroke: var(--ink); stroke-width: .55; stroke-linejoin: round; } /* 속만 칠하면 결에 묻혀 덩어리로 보인다: 노랗게 칠하고 테두리를 긋는다 */
+.crayon :where(.board) .qx:not(.auto) { stroke-width: .8; }
+.crayon :where(.board) :is(.kpiece > rect:not(.ksel), .tblock > rect) { stroke: color-mix(in srgb, var(--c) 25%, var(--ink)); stroke-width: .9; } /* 블록의 테두리 */
+.crayon :where(.board) :is(.phouse, .psrc) { stroke: var(--ink); stroke-width: .7; stroke-linejoin: round; } /* 집과 수도꼭지는 테두리를 그어 관과 가른다 */
 .crayon :is(.chip.on, .tkey[aria-pressed="true"], .stagetab[aria-selected="true"], .stageb.now, .stargets li.on) { background: var(--sel); color: var(--ink); --fill: var(--sel); --hatch: var(--sel); } /* 고른 단추: 검게 칠하면 결 사이로 글이 흩어져, 노랗게 칠하고 검게 쓴다 */
-.crayon .pin { r: 1.5px; } /* 주어진 칸의 점: 결 사이에 묻히지 않게 크게 */
+.crayon :where(.board) .pin { r: 1.5px; } /* 주어진 칸의 점: 결 사이에 묻히지 않게 크게 */
 :root.crayon .credits { padding-top: 16px; } /* 목록 단추는 막대로 옮기지 않고 글과 함께 굴러간다 (skin.loose) */
-.crayon :is(.seennum, .tnum) { font-size: 6.8px; } /* 짙은 칠 위의 흰 수 */
-.crayon .tpclue.small { font-size: 4.6px; }
+.crayon :where(.board) :is(.seennum, .tnum) { font-size: 6.8px; } /* 짙은 칠 위의 흰 수 */
+.crayon :where(.board) .tpclue.small { font-size: 4.6px; }
 .crayon .key.wide { font-size: 1.125rem; letter-spacing: -.04em; padding-inline: 2px; white-space: nowrap; }
 @media (max-width: 699px) { /* 긴 안내가 화면 밖으로 잘리지 않게 두 줄로: 단추 줄의 높이 안에 세 줄까지 들어간다 */
   .crayon .statusinfo { line-height: 1.2; }
   .crayon #pinfo { white-space: normal; overflow: visible; text-align: right; text-wrap: balance; }
+}
 }

@@ -1,25 +1,29 @@
 // 코모도어 64 테마. 사용자가 받겠다고 할 때만 받는다 (js/app/theme.js).
 // 다른 테마처럼 막대와 단추를 캔버스 위에 띄우지 않는다. 화면 전체(막대, 판, 창, 알림)를 이 컴퓨터의 진짜 화면 크기인
 // 384×272 한 장에 배치하고(세로로 긴 화면은 모니터를 세운 것처럼 폭이 272~416), 열여섯 색으로 줄인 다음, 그 신호를 브라운관에 비춘다:
-//   요소 → src → quant(16색) → scan(화면 바꾸기) → signal(가로 번짐) → blur(유리 속에 번지는 빛) → glow(전자빔이 형광체에 그린 빛과 그 잔상) → tube(휜 유리, 케이스)
+//   요소 → src → quant(16색) → scan(화면 바꾸기) → signal(가로 번짐) → blur(유리 속에 번지는 빛) → glow(전자빔이 형광체에 그린 빛과 그 잔상) → tube(휜 유리와 안쪽 턱)
+// 유리 밖은 크기나 방의 불이 바뀔 때만 그려 둔다: office(벽과 책상) → props(물건) → relief(케이스의 높낮이) → hull(케이스의 빛). 밝은 화면은 해가 드는 낮, 어두운 화면은 불 꺼진 방이고 화면의 빛만 비친다
 // 진짜 요소는 그대로 있고 누르는 자리만 그림에 맞춘다(updateElementGeometry). 그래서 키보드와 화면 읽기 프로그램은 기본 화면과 같다.
 // 가만히 있으면 전원 간섭 띠(hum)만 1초에 다섯 번, 마지막 단계만 다시 그린다. 화면 전체가 깜박이는 것은 없다: 빛에 민감한 사람에게도 안전하다.
 // 움직임을 줄이는 설정에서는 띠, 잔상, 떨림, 화면 바꾸기가 모두 없고, 대비를 높이는 설정에서는 휨과 번짐 없이 또렷한 점만 그린다
 import { PALM, breath, clamp, compile, fingers, lerp, paper, rehearse, smooth, undoable } from './theme.js';
 
-/** 이 컴퓨터의 열여섯 색 */
-const PALETTE = ['000000', 'ffffff', '813338', '75cec8', '8e3c97', '56ac4d', '2e2c9b', 'edf171', '8e5029', '553800', 'c46c71', '4a4a4a', '7b7b7b', 'a9ff9f', '706deb', 'b2b2b2'].map((h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
+/** 열여섯 색 두 벌. 어두운 화면은 이 컴퓨터의 것 그대로고, 밝은 화면은 흰 바탕에서 읽히고 구역의 옅은 칠이 서로 구별되게 다시 고른 것이다 (까만색, 흰색, 틀, 바탕의 자리는 같다) */
+const hexes = (list) => list.split(' ').map((h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
+const NIGHT = hexes('000000 ffffff 813338 75cec8 8e3c97 56ac4d 2e2c9b edf171 8e5029 553800 c46c71 4a4a4a 7b7b7b a9ff9f 706deb b2b2b2');
+const DAY = hexes('000000 ffffff 6a0818 5bbccb 7d2189 0a4a1c 14115a fbf08a cc6e18 1d3f9c f28fa6 7e7f95 a8aac2 277a1c 5a55d6 eceefc');
 /** 밝기가 비슷한 두 색은 한 점씩 엇갈려 놓으면 텔레비전에서 섞여 새 색으로 보인다 (그 시절 화가들이 쓰던 방법) */
-const PAIRS = [[6, 9], [11, 2], [8, 4], [12, 14], [5, 10], [3, 15], [7, 13], [10, 15], [14, 15], [14, 3], [10, 7], [3, 1]];
+const NIGHT_PAIRS = [[6, 9], [11, 2], [8, 4], [12, 14], [5, 10], [3, 15], [7, 13], [10, 15], [14, 15], [14, 3], [10, 7], [3, 1]], DAY_PAIRS = [[3, 1], [8, 1], [13, 1], [10, 1], [14, 1], [12, 1], [12, 11], [7, 8], [7, 13], [3, 13], [14, 10], [7, 1]];
 const lab = (c) => {
   const [r, g, b] = c.map((v) => v ** 2.2), l = Math.cbrt(.4122 * r + .5363 * g + .0514 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
   return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s];
 };
-const SHOWN = [...PALETTE, ...PAIRS.map(([a, b]) => PALETTE[a].map((v, i) => ((v ** 2.2 + PALETTE[b][i] ** 2.2) / 2) ** (1 / 2.2)))], LABS = SHOWN.map(lab);
-/** 이 색이 화면에서 무슨 색이 되는지. 셰이더의 quant와 같다 (tests/contrast.js가 쓴다) @param {number[]} rgb 0~255 */
-export const shown = (rgb) => {
-  const c = lab(rgb.slice(0, 3).map((v) => v / 255)), far = LABS.map((l, i) => (l[0] - c[0]) ** 2 + 1.69 * ((l[1] - c[1]) ** 2 + (l[2] - c[2]) ** 2) + (i > 15 ? .0008 : 0));
-  return SHOWN[far.indexOf(Math.min(...far))].map((v) => v * 255);
+const kit = (palette, pairs) => { const all = [...palette, ...pairs.map(([a, b]) => palette[a].map((v, i) => ((v ** 2.2 + palette[b][i] ** 2.2) / 2) ** (1 / 2.2)))]; return { all, labs: all.map(lab), colors: palette.flat(), pairs: pairs.flat() }; };
+const KITS = [kit(DAY, DAY_PAIRS), kit(NIGHT, NIGHT_PAIRS)]; // 밝은 화면, 어두운 화면
+/** 이 색이 화면에서 무슨 색이 되는지. 셰이더의 quant와 같다 (tests/contrast.js가 쓴다) @param {number[]} rgb 0~255 @param {boolean} dark 어두운 화면인지 */
+export const shown = (rgb, dark) => {
+  const { all, labs } = KITS[+dark], c = lab(rgb.slice(0, 3).map((v) => v / 255)), far = labs.map((l, i) => (l[0] - c[0]) ** 2 + 1.69 * ((l[1] - c[1]) ** 2 + (l[2] - c[2]) ** 2) + (i > 15 ? .0008 : 0));
+  return all[far.indexOf(Math.min(...far))].map((v) => v * 255);
 };
 
 /** 마우스 커서: 그 컴퓨터의 여러 색 스프라이트처럼 가로가 두 배인 굵은 점과 세 가지 색으로 그린다. #은 검은 테, o는 속, s는 그늘. 한 줄은 여섯 칸까지다 (넘으면 그 줄이 왼쪽으로 밀려 꼬리가 꺾인다) */
@@ -46,7 +50,159 @@ const BENT = `uniform sampler2D far, load; uniform vec4 scr; uniform vec3 power;
       return (min(power.x, power.y) < .985 ? 1. : step(abs(at1.x - .5), .5) * step(abs(at1.y - .5), .5)) * power.z * (1. + .08 * band - .02 * step(0., hum));
     }
 `;
+// 모니터의 겉모양. edge: 유리에서 케이스 앞면까지 비탈져 나오는 안쪽 면의 폭 (케이스와 같은 베이지색), skin: 그 바깥 플라스틱의 폭 [옆, 위, 아래] (아래에는 조작부가 있어 가장 넓다)
+const CASE = `uniform float wide, night; uniform vec3 skin; // night: 방의 불이 꺼진 정도
+    float box(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+    float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    float edge() { return min(scr.w * .055, wide); }
+`;
+// 그려 두는 방과 케이스가 함께 쓰는 것. many: 되풀이하는 횟수 [넷, 다섯, 둘]. 상수로 적으면 번역기가 모두 펼쳐 켜기가 늦어진다. S: 화면의 폭, m: 케이스의 네모
+const STILL = 'uniform vec4 scr; uniform vec2 view; uniform vec3 many;' + CASE + `
+    const float e = .0014; float S; vec4 m; vec3 sky, sun;
+    float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
+    float soft(float d, float w) { return smoothstep(w, -w, d); }
+    vec2 spin(vec2 a, float t) { return vec2(a.x * cos(t) + a.y * sin(t), a.y * cos(t) - a.x * sin(t)); }
+    vec3 col = vec3(0); float back1 = 0.;
+    void put(vec3 dye, vec3 light, float reply, float a) { col = mix(col, dye * light, a); back1 = mix(back1, dot(dye, vec3(.33)) * reply, a); }
+    void shade(float k) { col *= 1. - k * (1. - .7 * night); back1 *= 1. - k * .4; } // 그림자. 불이 꺼지면 닿은 자리의 어둠만 남는다
+    vec2 place() { S = scr.z; float b = edge(); m = vec4(scr.xy - b - skin.xy, scr.xy + scr.zw + b + vec2(skin.x, skin.z)); sun = vec3(1.05, .9, .68) * .55 * (1. - night); sky = mix(vec3(.47, .49, .5), vec3(.5, .62, 1.) * .0035, night); return u * view; }
+    float shellAt(vec2 at) { return box(at - (m.xy + m.zw) * .5, (m.zw - m.xy) * .5, S * .02) / S; }
+    vec3 beige(float old) { return mix(vec3(.75, .69, .565), vec3(.7, .6, .43), .75 * old); }
+    vec4 kept(vec3 col, float back1, vec2 at) { col = sqrt(clamp(col, 0., 1.)); return vec4(col + (hash(at + 3.) + hash(at + 19.) - 1.) / 255., sqrt(clamp(back1, 0., 1.)) + (hash(at + 57.) + hash(at + 83.) - 1.) / 255.); }
+    vec2 key(vec2 b) { return b - vec2(.09 + clamp(floor((b.x - .09) / .06 + .5), 0., 3.) * .06, 0); } // 가장 가까운 둥근 단추에서 잰 자리
+    float holes(vec2 b) { vec2 k = b - vec2(-.4, 0), one = clamp(floor(k / .0088 + .5), vec2(-7, -3), vec2(7, 3)) * .0088; return length(k - one); }
+`;
+/** 방과 케이스. 화면이 켜진 다음에 번역하고, 다 되면 어둠에서 밝아진다: 켤 때 기다리지 않는다 */
+const stills = {
+  // 사무실과 케이스. 움직이지 않으므로 크기나 방의 불이 바뀔 때만 그려 둔다. 색에는 방의 빛을 받은 모습을, 투명도 자리에는 화면의 빛을 얼마나 되비추는지를 적는다: 화면의 빛은 tube가 그때그때 더한다
+  office: HEAD + STILL + `
+    void main() {
+      vec2 at = place();
+      float desk = m.w - S * .125; vec2 q = (at - vec2(m.x, desk)) / S; // 케이스 왼쪽 끝과 책상 뒤 끝이 원점
+      float shell = shellAt(at);
+      // 낮: 왼쪽 창의 블라인드 사이로 해가 든다. 밤: 해도 달도 없다. 그림자를 만들 빛이 없으므로 줄무늬도 모니터의 그림자도 없다
+      vec2 b = vec2(q.x + q.y * .32, q.y + q.x * .2); float slat = fract(b.y / .052), blur1 = .1 + .1 * smoothstep(-.5, 1.6, b.x), beam = smoothstep(.2 - blur1, .2 + blur1, slat) * smoothstep(.88 + blur1, .88 - blur1, slat);
+      float open = smoothstep(-.6, -.42, b.x) * smoothstep(2.05, 1.7, b.x) * smoothstep(-1.12, -.98, b.y) * smoothstep(0., -.16, b.y) * (1. - .75 * smoothstep(.014, .004, abs(b.x - .62)));
+      float dim1 = 1. - .4 * smoothstep(0., 1.9, q.x + .5), cast1 = smoothstep(-.05, .1, box(at - (m.xy + m.zw) * .5 - vec2(.06, .04) * S, (m.zw - m.xy) * .5, S * .03) / S);
+      vec3 lamp = sky * dim1 * mix(.7 + .3 * cast1, 1., night) + sun * beam * open * cast1;
+      // 벽: 롤러로 칠한 페인트
+      vec2 g = at / S * 210.; float bump = vn(g) + .5 * vn(g * 2.1) - vn(g + .7) - .5 * vn(g * 2.1 + .7), away = exp(-max(shell, 0.) / .5);
+      put(vec3(.64, .61, .53) * (1. + bump * .045) * (.95 + .1 * vn(at / S * 4.)), lamp, .1 + .1 * away, 1.);
+      shade(.42 * exp(-max(-q.y, 0.) / .03) * step(q.y, 0.)); // 책상과 만나는 구석
+      for (int i = 0; i < int(many.z); i++) { // 벽에 붙인 메모
+        vec2 a = spin(q - (i == 0 ? vec2(-.16, -.6) : vec2(-.235, -.47)), i == 0 ? .05 : -.07); shade(.3 * soft(box(a - vec2(.005, .008), vec2(.04), .003), .012));
+        float ink = soft(abs(fract((a.y + .03) / .017) - .5) * .017 - .0012, .001) * step(abs(a.x), .028) * step(-.026, a.y) * step(a.y, .02) * step(.25, vn(vec2(a.x * 150., floor((a.y + .03) / .017) * 7.)));
+        put((i == 0 ? vec3(.86, .72, .24) : vec3(.84, .48, .44)) * mix(1., .35, ink * .8) * (.88 + 2. * (a.y + .04)), lamp, .15, soft(box(a, vec2(.04), .002), e));
+      }
+      if (q.y > 0.) { // 책상: 나뭇결 무늬 합판
+        float deep = .16 / (q.y + .16), grain = vn(vec2(q.x * deep * 5., deep * 150.)) * .6 + vn(vec2(q.x * deep * 14., deep * 420.)) * .4;
+        put(mix(vec3(.28, .17, .095), vec3(.42, .28, .165), grain), sky * dim1 * 1.05 + sun * .34 * smoothstep(1.5, -.3, q.x), .12 + 1.5 * smoothstep(.06, .19, q.y) * exp(-abs(at.x - scr.x - scr.z * .5) / S * 1.6), 1.);
+        col += (sky * .08 + sun * .08 * beam * open) * smoothstep(.12, 0., q.y); shade(.4 * smoothstep(.012, 0., q.y));
+        shade(.78 * smoothstep(.05, -.012, box(at - vec2((m.x + m.z) * .5 + S * .012, m.w - S * .03), vec2((m.z - m.x) * .5 - S * .012, S * .035), S * .03) / S)); // 모니터 밑
+      }
+      o = kept(col * (1. - .44 * dot(u - .5, u - .5)), back1, at);
+    }`,  // 책상 위의 물건들. 셰이더 하나가 크면 번역이 길어져 따로 둔다
+  props: HEAD + STILL + `uniform sampler2D room1;
+    void main() {
+      vec2 at = place(); float desk = m.w - S * .125; vec2 q = (at - vec2(m.x, desk)) / S; vec4 far1 = texelFetch(room1, ivec2(at), 0); o = far1;
+      if (q.y < -.4 || at.x > m.x && at.x < m.z + S * .02 || at.x < m.x - S * .3) return; // 물건이 없는 곳
+      col = far1.rgb * far1.rgb; back1 = far1.a * far1.a; float dim1 = 1. - .4 * smoothstep(0., 1.9, q.x + .5);
+      { // 왼쪽: 연필꽂이
+        vec2 a = q - vec2(-.15, .055); float d = box(a - vec2(0, -.06), vec2(.037, .06), .006), n = clamp(a.x / .037, -1., 1.), turn = .32 + .85 * max(dot(vec2(n, sqrt(1. - n * n)), normalize(vec2(-.75, .65))), 0.);
+        shade(.6 * soft(length((a - vec2(.026, 0)) * vec2(1, 3.4)) - .044, .022));
+        for (int i = 0; i < int(many.x); i++) {
+          float k = float(i), len = .105 + .022 * hash(vec2(k, 4)); vec2 z = spin(a - vec2((k - 1.5) * .012, -.11), (k - 1.5) * .13 + .03);
+          float up = -z.y / len, thin = .0052 * (1. - smoothstep(.84, 1., up)), p1 = max(abs(z.x) - thin, abs(z.y + len * .5) - len * .5); vec3 paint = i == 1 ? vec3(.5, .06, .05) : i == 2 ? vec3(.05, .13, .34) : vec3(.72, .47, .07);
+          paint = mix(paint, vec3(.68, .5, .32), step(.84, up)); paint = mix(paint, vec3(.04), step(.955, up)); put(paint * (.55 + .5 * smoothstep(.004, -.004, z.x)), sky * 1.1 + sun * .7, .14, soft(p1, e));
+        }
+        put(vec3(.085, .14, .16), sky * 1.3 * mix(turn, .8, night) + sun * 1.1 * turn, .1 + .25 * smoothstep(.2, 1., n), soft(d, e)); col += (sky + sun) * .07 * smoothstep(.16, 0., abs(n + .52)) * soft(d, e);
+        put(vec3(.02), sky + sun, .1, soft(length((a - vec2(0, -.1175)) * vec2(1, 6.5)) - .034, .003) * step(-.1235, a.y) * .8);
+      }
+      { // 오른쪽: 세워 둔 서류철
+        vec2 a = (at - vec2(m.z, desk)) / S - vec2(.075, .035); float all = box(a - vec2(.135, -.16), vec2(.135, .16), .004); shade(.5 * soft(box(a - vec2(.16, -.15), vec2(.135, .16), .01), .05) * step(a.y, .02));
+        if (all < .02) for (int i = 0; i < int(many.y); i++) {
+          float k = float(i), tall = .3 + .022 * hash(vec2(k, 9)) - (i == 3 ? .06 : 0.), x0 = k * .054, n = (a.x - x0 - .027) / .0262; float d = box(a - vec2(x0 + .027, -tall * .5), vec2(.0262, tall * .5), .004);
+          vec3 dye = i == 0 ? vec3(.05, .085, .18) : i == 1 ? vec3(.055, .09, .19) : i == 2 ? vec3(.24, .05, .05) : i == 3 ? vec3(.3, .29, .26) : vec3(.05, .13, .095);
+          float tag = soft(box(a - vec2(x0 + .027, -tall * .68), vec2(.0165, .042), .002), e), line = soft(abs(fract((a.y + tall * .68) / .016) - .5) * .016 - .001, .001) * step(abs(n), .42) * step(abs(a.y + tall * .68), .03); dye = mix(dye, vec3(.68, .65, .57) * (1. - .55 * line), tag);
+          vec2 hole = a - vec2(x0 + .027, -.05); dye = mix(dye, vec3(.01), soft(length(hole) - .009, e)); dye = mix(dye, vec3(.5), soft(abs(length(hole) - .0098) - .0016, e * .7));
+          put(dye * (.96 + .08 * vn(a * 700.)), (sky * .95 + sun * .16) * (.62 + .45 * sqrt(max(1. - n * n * .9, 0.)) - .16 * n * (1. - night)) * (.72 + .28 * smoothstep(0., .1, -a.y)), .13 + .12 * smoothstep(-.2, -1., n), soft(d, e));
+        }
+      }
+      o = kept(col, back1, at);
+    }`,
+  // 케이스의 높낮이를 두 바이트에 나눠 적는다. frame이 옆 점과 견줘 면의 기울기를 셈한다
+  relief: HEAD + STILL + `
+    // 케이스 앞면의 높낮이. a: 화면 한가운데가 원점, 화면의 폭이 1
+    float relief(vec2 a, vec2 half1, float panel, float mid) {
+      vec2 at = a * S + scr.xy + scr.zw * .5; float d = shellAt(at), t = box(a, half1, .026), x = clamp(-d / .014, 0., 1.);
+      float z = .014 * sqrt(1. - (1. - x) * (1. - x)) - .01 * smoothstep(.007, 0., t); // 둥근 모서리, 안쪽 면으로 꺾이는 자리
+      vec2 b = a - vec2(0, mid); if (skin.z > S * .1 && abs(b.y) < .05) {
+        float l = length(key(b)); z += -.006 * smoothstep(.0172, .0155, l) + .01 * smoothstep(.0146, .0095, l); // 둥근 단추
+        float w = length(b - vec2(.44, 0)) - .0215; z += -.006 * smoothstep(.0032, .0015, w) + .01 * smoothstep(.0005, -.005, w); // 전원 단추
+        z -= .004 * smoothstep(.0028, .0018, holes(b)); // 소리가 나오는 구멍
+      }
+      return z;
+    }
+    void main() {
+      vec2 at = place(), half1 = (scr.zw * .5 + edge()) / S; float panel = half1.y + .026, z = 0.;
+      if (shellAt(at) < .008) z = relief((at - scr.xy - scr.zw * .5) / S, half1, panel, panel + (skin.z / S - .026) * .5 - .016);
+      z = clamp(z * 14. + .5, 0., 1.) * 255.; vec2 a = (at - scr.xy - scr.zw * .5) / S; float smear = vn(spin(a, .7) * 11. + 3.) * .5 + vn(spin(a, 1.9) * 23.) * .3 + vn(spin(a, .3) * 51.) * .2;
+      o = vec4(floor(z) / 255., fract(z), smear, vn(a * 2.3 + 7.)); // 손때와 누렇게 바랜 정도도 함께
+    }`,
+  // 방은 초점이 나가 흐리다: 가까운 모니터에 눈을 맞췄다. 책상은 앞으로 올수록 또렷하다. 가로와 세로로 한 번씩 한다. lens: [한쪽으로 읽는 수, 가로, 세로]
+  haze: HEAD + STILL + `uniform sampler2D room1; uniform vec3 lens;
+    void main() {
+      vec2 at = place(), way = lens.yz * S * .021 / lens.x; float desk = m.w - S * .125, near1 = smoothstep(desk, m.w, at.y); way *= 1. - .6 * near1; vec4 sum = vec4(0); float all = 0.; ivec2 last = ivec2(view) - 1;
+      for (float i = -lens.x; i <= lens.x; i++) { float k = exp(-i * i * 3. / (lens.x * lens.x)); vec4 c = texelFetch(room1, clamp(ivec2(at + way * i), ivec2(0), last), 0); sum += c * c * k; all += k; }
+      sum = sqrt(sum / all) * mix(1., .885, night); // 밤에는 케이스가 방에서 떠 보이게 방만 더 어둡다 (두 번 지나므로 빛으로는 0.61배)
+      o = sum + (hash(at + lens.yz * 9.) + hash(at + 19. + lens.yz * 9.) - 1.) / 255.;
+    }`,
+  // 볼록한 유리에 비친 방: 왼쪽 위의 창, 밝은 천장, 어두운 바닥, 앞에 앉은 사람. 불이 꺼지면 비칠 것이 거의 없다
+  glare: HEAD + STILL + `uniform sampler2D room1;
+    void main() {
+      vec2 at = place(), p = (at - scr.xy - scr.zw * .5) / (scr.zw * .5); o = texelFetch(room1, ivec2(at), 0); if (box(at - scr.xy - scr.zw * .5, scr.zw * .5 + 1., S * .02) > 0.) return; // 유리 밖의 케이스는 그대로 둔다
+      vec2 q = p * (1. + .3 * dot(p, p)); float up = smoothstep(.9, -1.3, q.y);
+      vec3 room = vec3(.0045, .0052, .005) * (.4 + 1.5 * up); // 벽과 천장
+      // 초점이 맞지 않아 번진 등불: 왼쪽 위의 창, 오른쪽 위의 긴 형광등, 그 둘레의 옅은 빛무리
+      vec2 w = q - vec2(-.52, -.56); w.x -= w.y * .18; float pane = soft(box(w, vec2(.2, .17), .15) - .02, .2), tube1 = soft(box(q - vec2(.5, -.7) - vec2(0, q.x * .05), vec2(.26, .025), .025) - .02, .12);
+      room += vec3(.35, .4, .38) * pane * pane + vec3(.32, .36, .34) * tube1 * tube1 + vec3(.04, .046, .043) * exp(-dot(w, w) * 1.6);
+      float me = min(length((q - vec2(.2, .35)) * vec2(1., .8)) - .24, box(q - vec2(.2, 1.15), vec2(.62, .5), .4)); room *= 1. - .6 * soft(me, .16); // 앞에 앉은 사람의 그림자
+      room *= 1. - .5 * soft(1.35 - q.y, .3);
+      vec2 rim2 = abs(p); float bend = smoothstep(.945, .965, max(rim2.x, rim2.y)) * smoothstep(1.005, .985, max(rim2.x, rim2.y)); // 유리가 가장 많이 휘는 테두리에는 등과 창이 눌려 밝게 맺힌다. 글자가 없는 자리라 밝아도 된다
+      room += vec3(.3, .33, .32) * bend * (step(rim2.x, rim2.y) * step(p.y, 0.) * (soft(abs(p.x - .5) - .24, .03) + .55 * soft(abs(p.x + .55) - .2, .05)) + step(rim2.y, rim2.x) * step(p.x, 0.) * soft(abs(p.y + .42) - .3, .05) * .7);
+      o = kept(room * mix(1., .012, night), 0., at);
+    }`,
+  // 케이스에 빛을 주어 방 위에 얹는다
+  hull: HEAD + STILL + `uniform sampler2D room1, high;
+    float lift(vec2 at) { vec2 v = texelFetch(high, ivec2(at), 0).rg; return (v.x + v.y / 255. - .5) / 14.; }
+    void main() {
+      vec2 at = place(); float b0 = edge(), shell = shellAt(at); vec4 far1 = texelFetch(room1, ivec2(at), 0); if (shell > .004) { o = far1; return; }
+      col = far1.rgb * far1.rgb; back1 = far1.a * far1.a; float cover = soft(shell, 1. / S);
+      { // 케이스: 두꺼운 사출 플라스틱. 높낮이에서 면의 기울기를 셈해 빛을 준다
+        vec2 a = (at - scr.xy - scr.zw * .5) / S, half1 = (scr.zw * .5 + b0) / S; float panel = half1.y + .026, mid = panel + (skin.z / S - .026) * .5 - .016; float s = 1. / S;
+        vec2 worn = texelFetch(high, ivec2(at), 0).ba; float z = lift(at), zx = lift(at + vec2(1, 0)), zy = lift(at + vec2(0, 1)), t = box(a, half1, .026); vec2 b1 = a - vec2(0, mid); bool full = skin.z > S * .1;
+        float grit = vn(at * .55) - .5; vec3 N = normalize(vec3((z - zx) / s + grit * .035, (z - zy) / s + (vn(at * .55 + 40.) - .5) * .035, 1)), room = normalize(vec3(-.42, -.62, .66));
+        vec3 dye = beige(worn.y) * (.97 + .06 * grit); // 오래되어 누렇게 바랜 베이지색
+        dye *= 1. - .22 * smoothstep(.42, .8, worn.x) * (.35 + .65 * smoothstep(-.05, 0., shell)); // 손때는 자주 쥐는 가장자리에 옅게 앉는다
+        float ao = 1.;
+        if (full) {
+          vec2 k = key(b1); float l = length(k), w = length(b1 - vec2(.44, 0)) - .0215; ao *= (1. - .7 * smoothstep(.0016, .0002, abs(l - .0154))) * (1. - .75 * smoothstep(.002, .0003, abs(w - .0014))) * (1. - .9 * smoothstep(.0028, .0016, holes(b1)));
+          k = b1 - vec2(.44, 0); dye *= 1. - .6 * soft(min(max(abs(length(k) - .0068) - .0008, -k.y - .0035), box(k + vec2(0, .0055), vec2(.0008, .0042), .0006)), .0006); // 단추에 새긴 표시
+        }
+        float fall = max(dot(N, room), 0.), gloss = pow(max(dot(N, normalize(room + vec3(-a * .4, 1))), 0.), 30.); vec2 out1 = normalize(max(abs(a) - half1 + .05, 1e-3)) * sign(a);
+        vec3 lit1 = (sky * mix(vec3(1.22, 1.12, 1.02), vec3(1.05), night) + sun * .1) * (.42 + .85 * fall) * (1.06 - .3 * (a.x + .5) * .6) * mix(1., 1. / (.42 + .85 * fall) * (.75 + .25 * fall), night);
+        col = mix(col, dye * ao * lit1, cover); back1 = mix(back1, dot(dye * ao, vec3(.33)) * (.16 + .34 * exp(-max(t, 0.) / .045) + .8 * max(dot(N.xy, -out1), 0.) * exp(-max(t, 0.) / .12)), cover); col += (sky + sun * .3) * gloss * .07 * ao * soft(shell, 1. / S);
+        if (full) { // 전원 표시등
+          vec2 k = b1 - vec2(.385, 0); float l = length(k), w = box(k, vec2(.0042, .0042), .0015); col = mix(col, vec3(.02), soft(w - .0012, .0006)); col = mix(col, vec3(.16, .85, .24) * (1. - 50. * l), soft(w, .0006)); back1 *= soft(-w + .001, .001);
+          col += vec3(.006, .06, .012) * (exp(-l / .01) + night * .5 * exp(-l / .035)) * step(0., w);
+        }
+      }
+      o = kept(col, back1, at);
+    }`,};
 const frags = {
+
+
+
   // 한 점마다 열여섯 색(과 섞어 만드는 열두 색) 가운데 가장 가까운 것으로. src는 가로세로 4배다: 한 점에 든 열여섯 조각에서 가장 많은 색 하나만 골라, 글자와 선의 가장자리에 중간색(안티앨리어싱)이 끼지 않게 한다
   quant: HEAD + `uniform sampler2D src; uniform vec3 colors[16], labs[28]; uniform vec2 pairs[12];
     void main() {
@@ -61,7 +217,7 @@ const frags = {
       o = vec4(colors[k], 1);
     }`,
   // 화면 바꾸기: 주사선이 한 줄씩 새 화면을 그려 가고, 그 자리에 색 띠(래스터 바)가 함께 지나간다. area: 바뀌는 줄의 처음과 끝, band: 띠의 굵기(줄), way: 1 아래로, -1 위로
-  scan: HEAD + `uniform sampler2D now, was; uniform vec3 colors[16]; uniform vec2 area, mouse, ink; uniform float t, band, way, shape[48];
+  scan: HEAD + `uniform sampler2D now, was; uniform vec3 colors[16]; uniform vec2 area; uniform float t, band, way;
     void main() {
       ivec2 q = ivec2(u * dots); float y = float(q.y), all = area.y - area.x + band, d = way > 0. ? area.x + floor(t * all) - y : y - (area.y - 1. - floor(t * all)); // d: 빔이 지나간 줄 수
       vec3 c = d > 0. || y < area.x || y >= area.y ? texelFetch(now, q, 0).rgb : texelFetch(was, q, 0).rgb;
@@ -69,7 +225,12 @@ const frags = {
         const int ramp[8] = int[8](6, 4, 14, 3, 1, 3, 14, 6); const int thin[4] = int[4](14, 3, 1, 14);
         c = colors[band > 8. ? ramp[int((d - 1.) / band * 8.)] : thin[int((d - 1.) / band * 4.)]];
       }
-      ivec2 m = q - ivec2(mouse); // 마우스 커서는 스프라이트처럼 맨 위에 얹는다. 빔이 함께 그리므로 주사선과 잔상도 걸린다
+      o = vec4(c, 1);
+    }`,
+  // 마우스 커서는 스프라이트처럼 맨 위에 얹는다. 빔이 함께 그리므로 주사선과 잔상도 걸린다. scan의 그림은 화면을 바꿀 때 앞 화면으로 떠 두므로, 거기에 바로 그리지 않는다 (그리면 옛 자리의 커서가 앞 화면에 남아 둘로 보인다)
+  sprite: HEAD + `uniform sampler2D src; uniform vec3 colors[16]; uniform vec2 mouse, ink; uniform float shape[48];
+    void main() {
+      ivec2 q = ivec2(u * dots), m = q - ivec2(mouse); vec3 c = texelFetch(src, q, 0).rgb;
       if (m.x >= 0 && m.y >= 0 && m.x < 12 && m.y < 16) { int bit = 5 - m.x / 2; if (((int(shape[m.y]) >> bit) & 1) == 1) c = colors[0]; else if (((int(shape[m.y + 16]) >> bit) & 1) == 1) c = colors[int(ink.x)]; else if (((int(shape[m.y + 32]) >> bit) & 1) == 1) c = colors[int(ink.y)]; }
       o = vec4(c, 1);
     }`,
@@ -142,9 +303,7 @@ const frags = {
       if (stay > 0.) { vec3 was = texelFetch(old, ivec2(gl_FragCoord.xy), 0).rgb * 2.; was *= was; float bright = clamp(dot(max(was, s), vec3(.3, .59, .11)), 0., 1.); s = mix(s, was, pow(mix(vec3(.16, .13, .12), vec3(.56, .52, .49), sqrt(bright)), vec3(stay * (1. - .8 * off)))); } // 전원을 끄면 잔광이 오래 남는다
       o = vec4(sqrt(s) * .5, 1);
     }`,
-  tube: HEAD + BENT + `uniform sampler2D sig, lamp, near; uniform vec2 view, org; uniform float fx, wide;
-    float box(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
-    float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  tube: HEAD + BENT + CASE + `uniform sampler2D sig, lamp, near, back; uniform vec2 view, org; uniform float fx, seen; // back: 그려 둔 방과 케이스(stills), seen: 그것이 드러난 정도
     // 화면의 이 자리가 내는 빛. 전원을 켜고 끌 때 그림이 펴지고 접히는 것까지 따른다
     vec3 shine(sampler2D from, vec2 q) {
       vec2 k = max(power.yx, vec2(.004)), out1 = max(abs(q - .5) - k * .5, 0.); q = clamp(.5 + (q - .5) / k, 0., 1.);
@@ -157,52 +316,49 @@ const frags = {
       if (lit > 0.) {
         vec3 s;
         if (fx > .5) {
-          s = texelFetch(lamp, ivec2(floor(at) - org), 0).rgb * 2.; s = s * s * .93 + (shine(near, uv) * .1 + shine(far, uv) * .06) * gain / max(power.z, .001);
-          s = s * (1. - .3 * pow(dot(p * p, p * p) * .5, 1.3)) + vec3(.003, .0033, .004) + smoothstep(.62, .05, length((g - vec2(-.42, -.36)) * vec2(1, 1.5))) * .014 * vec3(.85, .92, 1); // 가장자리는 조금 어둡다. 꺼진 유리의 빛깔과, 왼쪽 위에 비친 창밖
-          vec3 inner1 = shine(near, .5 + (uv - .5) * .982); s += inner1 * inner1 * .035; // 두꺼운 유리의 안팎 면 사이에서 한 번 더 비친 빛
+          s = texelFetch(lamp, ivec2(floor(at) - org), 0).rgb * 2.; s = s * s * mix(.7, .93, night) + (shine(near, uv) * .1 + shine(far, uv) * .06) * mix(.1, 1., night) * gain / max(power.z, .001);
+          s = s * (1. - .3 * pow(dot(p * p, p * p) * .5, 1.3)) + mix(vec3(.0115, .0137, .0124), vec3(.0011, .0013, .0015), night); vec3 pane = texelFetch(back, ivec2(at), 0).rgb; if (seen > 0.) s += pane * pane * seen * mix(1., mix(.26, 1., max(smoothstep(.12, .6, dot(s, vec3(.21, .72, .07))), smoothstep(.94, .96, max(abs(p.x), abs(p.y))))), clamp(power.z, 0., 1.)); // 가장자리는 조금 어둡다. 꺼진 유리는 초록빛이 도는 진회색이고, 그 위에 방이 비친다 (glare). 켜져 있을 때 글자처럼 어두운 점에는 덜 얹는다: 그래야 반사가 눈에 띄면서도 글자가 읽힌다
+          vec3 inner1 = shine(near, .5 + (uv - .5) * .982); s += inner1 * inner1 * mix(.012, .035, night); // 두꺼운 유리의 안팎 면 사이에서 한 번 더 비친 빛
           s *= 1. - .035 * smoothstep(.0035, .001, abs(max(abs(at1.x - .5), abs(at1.y - .5)) - .4785)); // 오래 켜 둔 테두리가 눌어붙은 자국
           vec2 cell = floor(at / 9.), speck1 = vec2(hash(cell), hash(cell + 51.)); float dust = step(.985, hash(cell + 17.)) * smoothstep(1.3, .3, length(at - (cell + .2 + speck1 * .6) * 9.)); // 유리에 앉은 먼지: 화면의 빛을 받아 보인다
-          s = mix(s, texture(far, at1).rgb * .7 + .006, dust * .45);
+          s = mix(s, texture(far, at1).rgb * .7 + .006 * (1. - night), dust * .45);
           s *= mix(1., smoothstep(0., -r * .3, d), .7);
         } else s = texture(sig, (floor(at1 * dots) + .5) / dots).rgb * min(gain, 1.);
         col = s * lit;
       }
-      if (lit < 1.) { // 케이스: 유리로 비탈져 내려가는 검은 틀, 둥근 턱, 베이지색 몸통. z가 보는 사람 쪽이다
-        float bw = min(scr.w * .06, wide), k = clamp(d / bw, 0., 1.5), grain = hash(floor(at / 1.5)); vec2 e = abs(q * h) - h + r, n = sign(q) * normalize(max(e, 1e-3)), side = vec2(-n.y, n.x); // n: 화면에서 바깥으로
-        float slope = 1.35 * (1. - smoothstep(.62, .98, k)) - .9 * smoothstep(.98, 1.08, k) * (1. - smoothstep(1.12, 1.3, k)), z = bw * (.22 + 1.35 * min(k, .8)); vec3 N = normalize(vec3(-n * slope + (grain - .5) * .05, 1)), eye = normalize(vec3(-g * .5, 1));
-        // 방의 빛: 왼쪽 위에서 온다. 위쪽 틀은 그늘지고 아래쪽 틀은 빛을 받는다
-        vec3 room = normalize(vec3(-.4, -.72, .55)); float fall = max(dot(N, room), 0.), gloss = pow(max(dot(N, normalize(room + eye)), 0.), 26.);
+      float bw = edge(), t = box(at - c, h + bw, scr.z * .026); vec3 rim1 = vec3(0); if (lit < 1. && t < 1.5) { // 안쪽 면: 케이스와 같은 플라스틱이 유리까지 비탈져 내려간다. 위아래와 양옆의 네 면이 모서리에서 비스듬히 맞물린다. z가 보는 사람 쪽이다
+        float k = clamp(d / max(d - t, 1.), 0., 1.), grain = hash(floor(at / 1.5)), z = bw * (.15 + .9 * k); vec2 e = abs(at - c) - h, s0 = sign(at - c), n = normalize(mix(vec2(0, s0.y), vec2(s0.x, 0), smoothstep(-.5, .5, (e.x - e.y) / bw))), side = vec2(-n.y, n.x); // n: 화면에서 바깥으로
+        vec3 N = normalize(vec3(-n * .95 + (grain - .5) * .03, 1)), eye = normalize(vec3(-g * .5, 1)), room = normalize(vec3(-.42, -.62, .66)), dye = vec3(.735, .66, .52) * (.98 + .04 * hash(floor(at)));
+        float fall = max(dot(N, room), 0.), gloss = pow(max(dot(N, normalize(room + eye)), 0.), 26.);
         // 화면의 빛: 가까운 화면 열두 곳을 하나하나 빛으로 보고 거리와 면의 각도대로 더한다
         vec3 light = vec3(0); vec2 foot = clamp(uv, .004, .996);
         for (int a = 0; a < 4; a++) for (int b = -1; b <= 1; b++) {
           float s1 = scr.w * vec4(.012, .04, .1, .21)[a], t1 = float(b) * s1 * .9; vec3 way = vec3(-n * (d + s1) + side * t1, -z); float far2 = dot(way, way); way /= sqrt(far2);
           light += shine(far, foot + (-n * s1 + side * t1) / scr.zw) * max(dot(N, way), 0.) * (.25 - way.z) * s1 * s1 / far2;
         }
-        vec3 mirror = shine(near, foot - n * d * 1.15 / scr.zw) * pow(max(1. - k, 0.), 2.) * .16; // 매끈한 플라스틱에 비친 화면
-        float gap = smoothstep(0., bw * .1, d); // 유리와 틀 사이의 틈
-        vec3 inner = (vec3(.03, .029, .028) * (.25 + 1.1 * fall) * (.92 + .16 * grain) + vec3(.05) * gloss + fx * (light * .27 + mirror)) * mix(.25, 1., gap);
-        vec3 body = vec3(.33, .3, .25) * (.3 + .95 * fall) * (.8 + .35 * (1. - u.y)) * (.975 + .05 * hash(floor(at))) + vec3(.16) * gloss + fx * light * .05;
-        vec2 lamp = c + vec2(h.x - scr.w * .02, h.y + bw * .62); float l = length(at - lamp) / (scr.w * .0045); // 전원 표시등
-        inner = mix(inner, vec3(.8, .04, .02) * (1.1 - .3 * l), smoothstep(1.2, .8, l)) + vec3(.09, .003, .002) * exp(-l * .8);
-        col += mix(inner, max(body, 0.), smoothstep(.96, .99, k)) * (1. - lit);
+        vec3 mirror = shine(near, foot - n * d * 1.15 / scr.zw) * pow(max(1. - k, 0.), 2.) * .05; // 매끈한 플라스틱에 비친 화면
+        vec3 air = mix(vec3(.63, .6, .555), vec3(.0018, .0023, .0037), night) * seen; float gap = smoothstep(bw * .035, bw * .085, d); // 유리 둘레의 가는 틈은 검다
+        rim1 = (dye * air * (.42 + .85 * fall) * mix(.6, 1., smoothstep(0., .5, k)) + air * gloss * .07 + fx * (light * dye * mix(.3, .95, night) + mirror)) * mix(.03, 1., gap);
       }
+      if (lit < 1. && t > -1.5) { vec4 b = seen > 0. ? texelFetch(back, ivec2(at), 0) : vec4(0); b *= b * seen; vec2 foot = clamp(uv, .03, .97); rim1 = mix(rim1, b.rgb + fx * mix(.35, 1., night) * b.a * (shine(far, foot) * .3 + shine(far, .5 + (foot - .5) * .5) * .3), clamp(t + .5, 0., 1.)); } // 케이스와 방: 가까운 화면과 화면 전체의 빛이 함께 닿는다
+      col += rim1 * (1. - lit);
       o = vec4(pow(max(col, 0.), vec3(1. / 2.2)) + (hash(at + 7.) + hash(at + 31.) - 1.) / 255., 1);
     }`,
 };
 
 /** 켜기 전에 뒤에서 다 마쳐 둘 것 (js/app/theme.js가 부른다) */
 export async function ready() {
-  const read = rehearse('c64'), { canvas, gl } = paper(), linking = compile(gl, VERT, frags); linking.catch(() => {});
+  const read = rehearse('c64'), { canvas, gl } = paper(), linking = compile(gl, VERT, frags); linking.catch(() => {}); const stage = linking.then((prog) => compile(gl, VERT, stills).then((p) => { Object.assign(prog, p); })); stage.catch(() => {});
   const deep = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); // 빛을 16비트로 더할 수 있는지
   const prog = await linking; await read;
-  return { canvas, gl, prog, deep };
+  return { canvas, gl, prog, deep, stage };
 }
 
 const FINE = 4; // 화면의 점 하나를 가로세로 몇 조각으로 받는지 (quant의 4와 같게)
 const BORDER = 8, TOP = 24; // 테두리와 맨 위 줄 (c64.css의 --edge, --bar)
 
 /** @param {{ made: any, options: any, lost: () => void, keep?: () => void }} how */
-export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog, deep }, lost, keep }) => {
+export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog, deep, stage }, lost, keep }) => {
   const doc = document, root = doc.documentElement, $ = (id) => /** @type {any} */ (doc.getElementById(id)), PZ = /** @type {any} */ (window).PZ;
   const make = (cls) => { const e = doc.createElement('div'); e.className = cls; return e; };
   const at0 = scrollY, toast = $('toast');
@@ -255,13 +411,15 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
     }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
-  const src = target(true), near1 = [target(), target()], far1 = [target(), target()];
-  let now = target(true), was = target(true), frame = target(true), lamp = target(true), old = target(true); const sig = target(); let load = target(true), load0 = target(true); lamp.fine = old.fine = load.fine = load0.fine = deep; room(load, 1, 1); room(load0, 1, 1);
-  const colors = PALETTE.flat(), labs = LABS.flat(), pairs = PAIRS.flat();
+  let back = target(true), wall = target(true); // 그릴 때마다 맞바꾼다
+  const src = target(true), lump = target(true), near1 = [target(), target()], far1 = [target(), target()];
+  let now = target(true), was = target(true), frame = target(true), shown = target(true), lamp = target(true), old = target(true); const sig = target(); let load = target(true), load0 = target(true); lamp.fine = old.fine = load.fine = load0.fine = deep; room(load, 1, 1); room(load0, 1, 1);
+  const night = matchMedia('(prefers-color-scheme: dark)'); let dusk = +night.matches, colors = [], labs = [], pairs = []; // dusk: 방의 불이 얼마나 꺼졌는지
+  const dye = () => { const k = KITS[+night.matches]; colors = k.colors; labs = k.labs.flat(); pairs = k.pairs; }; dye();
 
   // ---------- 크기와 자리 ----------
   const media = (q) => matchMedia(q), calm = media('(prefers-reduced-motion: reduce)'), sharp = media('(prefers-contrast: more)'), palm = media(PALM); // palm: 휴대폰과 태블릿
-  let cols = 384, rows = 272, dpr = 1, wide = 0, high = 0, full = 0, z = 1, home = [0, 0], shift = [0, 0], curve = 0, frameWide = 0, rolled = 0, end = 0, steady = false, stale = true, filled = false;
+  let cols = 384, rows = 272, dpr = 1, wide = 0, high = 0, full = 0, z = 1, home = [0, 0], shift = [0, 0], curve = 0, frameWide = 0, bulk = [0, 0, 0], rolled = 0, end = 0, steady = false, stale = true, filled = false;
   /** 창의 자리가 비추는 화면의 점. 셰이더의 tube가 유리를 휜 것과 같은 식 */
   const pointAt = (x, y) => {
     const hx = cols * z / 2, hy = rows * z / 2, px = (x - home[0] - hx) / hx, py = (y - home[1] - hy) / hy;
@@ -292,17 +450,19 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
     if (d !== dpr || w !== wide || h !== high || W !== canvas.width || H !== canvas.height) {
       dpr = d; wide = w; high = h; full = tallest; const land = w > h * .78, short = Math.min(w, h) < 520;
       // 눕힌 화면은 진짜 크기 그대로, 세운 화면은 같은 크기의 점으로 아래까지 채운다. 가장 긴 퍼즐(목표 수가 다섯인 셈 길 찾기)이 굴리지 않고 들어가는 528점보다 낮아지면 옆으로 점을 늘린다. 둘레에는 케이스가 보일 만큼 남긴다
-      frameWide = land ? (short ? 8 : h * .075) : Math.max(7, w * .022);
+      frameWide = land ? (short ? 8 : h * .075) : Math.max(7, w * .022); const whole = land && !short; // whole: 모니터가 통째로 보인다
       if (land) { cols = 384; rows = 272; z = Math.min((w - 2 * frameWide) / cols, (h - 2 * frameWide) / rows); } else { cols = clamp(Math.ceil(528 * (w - 2 * frameWide) / (h - 2 * frameWide) / 8) * 8, 272, 416); z = (w - 2 * frameWide) / cols; rows = clamp(Math.floor((h - 2 * frameWide) / z / 8) * 8, 304, 640); z = Math.min(z, (h - 2 * frameWide) / rows); }
-      home = [(w - cols * z) / 2, (h - rows * z) / 2]; canvas.width = W; canvas.height = H;
+      if (whole) z = Math.min(h * 1.04, w / 1.29) / cols; const wide1 = cols * z, spare = h - wide1 * 1.01; // 케이스는 화면 폭의 1.28배 × 1.01배
+      home = [(w - wide1) / 2, whole ? spare * (spare > 0 ? .4 : .6) + wide1 * .119 : (h - rows * z) / 2]; bulk = whole ? [.1, .08, .144] : [.055, land ? .02 : .055, .085]; canvas.width = W; canvas.height = H;
       root.classList.toggle('c64wide', land); root.style.setProperty('--cols', cols + 'px'); root.style.setProperty('--rows', rows + 'px');
       room(src, cols * FINE, rows * FINE);
-      for (const s of [now, was, frame]) room(s, cols, rows);
+      for (const s of [now, was, frame, shown]) room(s, cols, rows);
       room(sig, cols * 4, rows);
       for (const s of [lamp, old]) room(s, Math.ceil(cols * z * d) + 1, Math.ceil(rows * z * d) + 1);
       for (const s of near1) room(s, cols >> 1, rows >> 1);
       for (const s of far1) room(s, cols >> 3, rows >> 3);
       trans = null; filled = false; stale = true; look(); aim(-1, -1, true);
+      painted = -1; due = 0; turn = true; canvas.requestPaint(); // 크기를 적으면 캔버스가 비워진다. 차례를 기다리지 않고 이 장면에 바로 그린다
     }
     steady = palm.matches && innerHeight <= h + 2 && (visualViewport?.scale || 1) < 1.01; root.classList.toggle('c64steady', steady);
     place(); wake();
@@ -310,7 +470,7 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   const look = () => { curve = sharp.matches ? 0 : cols > rows ? .03 : .014; };
 
   // ---------- 바뀜 ----------
-  let trans = /** @type {null | { t: number, ms: number, way: number, band: number, area: number[], begun: boolean }} */ (null), used = 0, gap = 1, seed = 1, raf = 0, clock = 0, draws = 0;
+  let trans = /** @type {null | { t: number, ms: number, way: number, band: number, area: number[], begun: boolean }} */ (null), used = 0, gap = 1, seed = 1, raf = 0, clock = 0, draws = 0, last = 0, due = 0, turn = false, painted = -1, roomed = false, dawn = 0; // roomed: 방과 케이스의 셰이더가 준비됐다, dawn: 그것이 드러난 정도
   // 전원. [높이, 폭, 빔의 세기]. 켤 때는 가운데 한 줄에 모인 빔이 위아래로 벌어지고, 끌 때는 줄로 모였다가 점이 되어 사그라든다. 밝기는 따로 정하지 않는다: 빔의 세기는 그대로인데 훑는 넓이가 달라져 밝아지고 어두워진다. 켜라고 할 때까지는 꺼진 화면이다
   let lit = 0, pull = /** @type {null | { t: number, ms: number, on: boolean, done: () => void }} */ (null);
   const powerNow = () => {
@@ -328,14 +488,24 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   };
   const wake = () => { stale = true; next(); };
   const next = () => { if (!raf && !stop.signal.aborted) raf = requestAnimationFrame(tick); };
-  const tick = () => {
+  // 진짜 화면처럼 1초에 예순 번쯤만 그린다. 주사율이 높은 화면에서는 늘 같은 수의 장면마다 한 번이라(240Hz면 네 장면, 144Hz면 두 장면) 간격이 고르다. 시간만 보고 그리면 화면과 박자가 어긋나 움직임이 떨려 보인다
+  const beats = [16.7];
+  const onBeat = (t) => { // t: 이 장면의 때. beats: 지난 장면들의 간격 (놓친 장면에 끌려가지 않게 짧은 쪽을 본다)
+    if (t - last < 40 && t > last) { beats.push(t - last); if (beats.length > 24) beats.shift(); } last = t;
+    const one = [...beats].sort((a, b) => a - b)[beats.length >> 2]; if (t < due - one / 2) return false;
+    due = t + one * Math.max(1, Math.floor(16.7 / one + .3)); return true;
+  };
+  const tick = (/** @type {number} */ t) => {
     raf = 0; if (stop.signal.aborted) return;
-    const t = performance.now(), since = t - clock, dt = Math.min(34, since); clock = t; gap = Math.min(250, since) / 16.7; clearTimeout(resting); sliding = slide(t); place();
+    if (!onBeat(t)) { next(); return; }
+    const since = Math.max(0, t - clock), dt = Math.min(34, since); clock = t; gap = Math.min(250, since) / 16.7; turn = true; clearTimeout(resting); sliding = slide(t); place();
     if (trans && trans.begun) { trans.t += dt / trans.ms; if (trans.t >= 1) trans = null; }
     if (pull) { pull.t += dt / pull.ms; if (pull.t >= 1) pull.done(); }
     settle = Math.max(0, settle - dt / 1150);
+    const goal = +night.matches; dusk = calm.matches ? goal : dusk < goal ? Math.min(goal, dusk + dt / 700) : Math.max(goal, dusk - dt / 700); if (roomed) dawn = calm.matches ? 1 : Math.min(1, dawn + dt / 900); // 방의 불이 켜지고 꺼진다
     if (alive()) { seed = seed % 97 + 1; moved = true; } // 잡음과 떨림은 그릴 때마다 바뀐다
-    canvas.requestPaint(); if (trans || pull || sliding || settle > 0) next(); else idle();
+    canvas.requestPaint();
+    if (trans || pull || sliding || settle > 0 || dusk !== goal || roomed && dawn < 1) next(); else idle();
   };
   /** 화면이 저절로 살아 움직여도 되는지 */
   const alive = () => !calm.matches && !sharp.matches && !doc.hidden;
@@ -344,7 +514,7 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
 
   // 멈춘 뒤에도 화면은 살아 있다: 잡음, 떨림, 전원 간섭 띠가 4초 동안은 그대로 움직이고, 그다음 2초에 걸쳐 1초에 다섯 번으로 느려진다 (PZ.calm과 같다)
   let resting = 0;
-  const idle = () => { clearTimeout(resting); if (!stop.signal.aborted && alive()) resting = window.setTimeout(next, lerp(10, 200, smooth(4000, 6000, performance.now() - used))); };
+  const idle = () => { clearTimeout(resting); const still = performance.now() - used; if (stop.signal.aborted || !alive()) return; if (still < 4000) next(); else resting = window.setTimeout(next, lerp(10, 200, smooth(4000, 6000, still))); }; // 조작하는 동안에는 타이머가 아니라 화면의 장면을 센다: 타이머는 화면과 박자가 어긋나 움직임이 떨려 보인다
   on(doc, 'visibilitychange', idle);
 
   // ---------- 그리기 ----------
@@ -353,6 +523,7 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   const draw = (e) => {
     if (!wide) return;
     const changed = !!(e.changedElements && e.changedElements.length), fx = sharp.matches ? 0 : 1;
+    if (!turn) { stale = stale || changed; next(); return; } turn = false; // 판이 스스로 움직여 불렸으면 다음 차례에 함께 그린다
     const full = changed || stale || !filled || trans || moved; moved = false;
     if (changed || stale || !filled) {
       stale = false; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -362,8 +533,9 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
     if (trans) trans.begun = true;
     if (full) {
     const ease = trans ? smooth(0, 1, trans.t) : 1;
-    pass('scan', frame, { now, was, colors, t: ease, band: trans ? trans.band : 0, way: trans ? trans.way : 1, area: trans ? trans.area : [0, rows], mouse, ink, shape: MOUSE });
-    pass('signal', sig, { src: frame, seed, fx });
+    pass('scan', frame, { now, was, colors, t: ease, band: trans ? trans.band : 0, way: trans ? trans.way : 1, area: trans ? trans.area : [0, rows] });
+    pass('sprite', shown, { src: frame, colors, mouse, ink, shape: MOUSE });
+    pass('signal', sig, { src: shown, seed, fx });
     if (fx) {
       const both = (s, from, k) => { pass('blur', s[1], { src: from, dir: [k / s[0].w, 0] }); pass('blur', s[0], { src: s[1], dir: [0, k / s[0].h] }); };
       both(near1, sig, .7); both(far1, near1[0], 1);
@@ -372,7 +544,14 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
     if (fx) { [load, load0] = [load0, load]; pass('weigh', load, { src: far1[0], old: load0, ease: calm.matches ? 1 : 1 - Math.exp(-gap * 16.7 / 110) }); }
     const scr = [...home, cols * z, rows * z].map((v) => v * dpr), glass = { sig, far: far1[0], load, scr, org: [Math.floor(scr[0]), Math.floor(scr[1])], curve, power: powerNow(), hum: fx && !calm.matches ? performance.now() / 16683 % 1 : -1, shake: [settle ** 2.2 * smooth(1, .8, settle), (1 - settle) * 52] };
     if (fx) { [lamp, old] = [old, lamp]; pass('glow', lamp, { ...glass, old, stay: alive() ? gap : 0, warm: smooth(0, 1, settle), off: +!!(pull && !pull.on) }); }
-    pass('tube', null, { ...glass, lamp, near: near1[0], view: [canvas.width, canvas.height], fx, wide: frameWide * dpr * (cols > rows ? .8 : 2) });
+    const land = cols > rows, shape = { night: smooth(0, 1, dusk), wide: bulk[0] > .06 ? 1e4 : frameWide * dpr * (land ? .58 : 2), skin: bulk.map((v) => v * scr[2]) };
+    if (roomed && painted !== dusk) {
+      painted = dusk; const still = { ...shape, scr, many: [4, 5, 2], view: [canvas.width, canvas.height] }; for (const one of [back, wall, lump]) room(one, canvas.width, canvas.height);
+      pass('office', back, still); pass('props', wall, { ...still, room1: back }); for (const [from, to, x, y] of [[wall, back, 1, 0], [back, wall, 0, 1]]) pass('haze', to, { ...still, room1: from, lens: [14, x, y] });
+      pass('relief', lump, still); pass('hull', back, { ...still, room1: wall, high: lump }); pass('glare', wall, { ...still, room1: back }); [back, wall] = [wall, back];
+      if (dusk === +night.matches) for (const one of [wall, lump]) room(one, 1, 1); // 다 그렸으면 놓아준다
+    }
+    pass('tube', null, { ...glass, lamp, near: near1[0], back, seen: smooth(0, 1, dawn), ...shape, view: [canvas.width, canvas.height], fx });
     draws++; if (folds.length) { unfold(4); wake(); } else drawn();
   };
 
@@ -413,6 +592,8 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   for (const type of ['pointerdown', 'pointermove']) on(window, type, (e) => { aim(e.clientX, e.clientY); point(e); }, { capture: true, passive: true });
   on(root, 'pointerleave', () => { aim(-1, -1); point(null); });
   on(palm, 'change', size);
+  stage.then(() => { if (!stop.signal.aborted) { roomed = true; wake(); } }, (e) => console.error(e)); // 번역하지 못하면 불 꺼진 채로 둔다
+  on(night, 'change', () => { begin(480, 1, 24); dye(); wake(); }); // 새 색도 주사선이 한 줄씩 그려 간다
   for (const m of [calm, sharp]) on(m, 'change', () => { look(); aim(-1, -1, true); wake(); });
   // 굴림 막대 끌기
   let held = /** @type {any} */ (null);

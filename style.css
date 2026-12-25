@@ -1,3 +1,13 @@
+/* 레이어: 뒤에 적은 것이 늘 이긴다. 선택자가 얼마나 구체적인지는 같은 레이어 안에서만 견준다.
+   base  색, 글자 크기, 모든 요소의 기본
+   page  화면, 단추, 창. 판은 그 상자(.board)까지만
+   board 판 안의 그림. 선택자를 모두 .board 안으로 한정한다 (:where라 세기는 그대로)
+   theme 테마 (js/theme/*.css)
+   mark  테마도 가리지 못하는 틀림 표시
+   레이어 밖에는 아무것도 두지 않는다. 창의 모양은 dialog에만 건다. tests/check.js가 모두 확인한다 */
+@layer base, page, board, theme, mark;
+
+@layer base {
 :root {
   --paper: #faf8f3;
   --ink: #1d1d1b;
@@ -75,6 +85,51 @@ html { scroll-padding-top: 72px; }
 .mark { flex: none; } /* 사이트 아이콘 (icon.svg) */
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: var(--fs-h3); font-weight: 800; text-decoration: none; letter-spacing: -0.02em; }
 
+/* ---------- 어두운 화면 ----------
+   기기가 어두운 화면이면 바탕·카드·단추·글자와 판을 모두 어둡게 한다. 판도 열 가지 색에서 섞어 만들므로
+   여기서는 그 색과 선 색의 밝기·채도, 섞는 비율만 바꾼다. 칠한 칸·벽은 먹색처럼 밝아진다 (그린 것 = 먹색).
+   tests/contrast.js가 이 덩어리를 붙여 한 번 더 잰다 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #18181a;
+    --ink: #ecebe6;
+    --muted: #d8d4ca;
+    --line: #716d64;
+    --accent: #b8d4f8;
+    --good: #a2e6b7;
+    --bad: #ffc2c2;
+    --sel: #4b3d0c;
+    --card: #242427;
+    --on-ink: #18181a;
+    --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); /* 칠한 칸·벽: 판을 넓게 덮으므로 흰색 대신 중간 회색 */
+    --bin-up: .08; --bin-down: .16; /* 판이 노랑·남색으로 다 차므로 노랑을 덜 밝게 (남색과 대비를 지키는 만큼만) */
+    --kwall: var(--paper); --kon: var(--ink); --kin: color-mix(in srgb, var(--ink) 20%, var(--card));
+    --pal-l: .76;
+    --pal-c: .12;
+    --mix-soft: 16%;
+    --mix-region: 24%;
+    --mix-shape: 100%;
+    --mix-quiet: 46%;
+    --mix-shade: 56%;
+    --lit-to: var(--ink);
+    --mix-lit: 42%;
+    --mix-unlit: 10%;
+    --mix-link: 40%;
+    --mix-qgrid: 34%;
+    --mix-kgrid: 30%;
+    --mix-piece: 44%;
+    --mix-tint: 46%;
+    --mix-pipe: 51%; --pipe-dl: -.1;
+    --cline: color-mix(in srgb, var(--card) 21%, var(--line));
+    --mix-bed: 18%;
+    --bad-on-grey: var(--bad-on-mid);
+    --bad-on-light: color-mix(in srgb, var(--bad) 40%, var(--on-ink));
+    --bad-on-mid: color-mix(in srgb, var(--bad) 12%, var(--ink));
+  }
+}
+}
+
+@layer page {
 /* 메뉴 */
 .menu { max-width: 900px; margin: 0 auto; padding: 20px; }
 .lead { font-size: var(--fs-lg); color: var(--muted); margin: 6px 0 20px; line-height: 1.6; }
@@ -160,15 +215,15 @@ dialog { position: fixed; inset: 0; z-index: 21; margin: auto; height: fit-conte
 dialog[open] + .shade { display: block; }
 /* 창의 모양. 둥근 요소의 box-shadow, 둥근 테두리, 둥글게 오려 내는 스크롤 상자는 크롬이 처음 그릴 때 그래픽 준비로 1초 넘게 멈춘다. 같은 모양을 이렇게 그린다:
    위아래의 투명한 테두리가 둥글기만큼 두꺼워 안쪽을 네모로 오리고, 보이는 줄은 outline이, 그림자는 filter가 그린다 */
-.sheet, .done { border: solid transparent; border-width: var(--r-l) 2px; border-radius: var(--r-l); outline: 2px solid var(--ink); outline-offset: -2px; filter: drop-shadow(6px 6px 0 var(--ink)); }
+.sheet:where(dialog), .done:where(dialog) { border: solid transparent; border-width: var(--r-l) 2px; border-radius: var(--r-l); outline: 2px solid var(--ink); outline-offset: -2px; filter: drop-shadow(6px 6px 0 var(--ink)); }
 /* 규칙 창 */
-.sheet {
+.sheet:where(dialog) {
   width: min(520px, calc(100% - 32px)); max-height: calc(100svh - 48px); overflow: auto; color: var(--ink); background: var(--paper);
   padding: 10px 24px 8px; overscroll-behavior: contain;
 }
 .sheettitle { min-height: 1lh; margin: 0 0 6px; font-size: var(--fs-h3); letter-spacing: -0.02em; }
 .goal { margin: 0 0 16px; font-size: var(--fs-h2); font-weight: 700; line-height: 1.6; } /* 가장 먼저 읽을 한 문장. 규칙 글보다 먼저 뜨므로 창에서 가장 크게 */
-.sheet h3 { margin: 14px 0 6px; font-size: var(--fs-m); }
+.sheet:where(dialog) h3 { margin: 14px 0 6px; font-size: var(--fs-m); }
 .rlist { margin: 0; padding-left: 1.2em; line-height: 1.6; font-size: var(--fs-m); }
 .rlist li + li { margin-top: 4px; }
 .keyhelp { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--fs-m); line-height: 1.6; }
@@ -205,14 +260,14 @@ dialog[open] + .shade { display: block; }
   .stagesheet { width: 100%; max-width: none; margin-bottom: 0; border-width: var(--r-l) 0 0; border-radius: var(--r-l) var(--r-l) 0 0; outline-offset: 0; filter: none; padding: 4px 16px max(16px, env(safe-area-inset-bottom)); } /* 줄은 바깥에 그어 위쪽만 보인다 */
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sheet[open] { transition: transform .2s ease-out; } /* 옅어지게 하지 않는다: 단추가 많은 창을 통째로 비치게 그리느라 처음에 0.1초 넘게 멈춘다 */
-  @starting-style { .sheet[open] { transform: translateY(12px); } }
+  .sheet:where(dialog)[open] { transition: transform .2s ease-out; } /* 옅어지게 하지 않는다: 단추가 많은 창을 통째로 비치게 그리느라 처음에 0.1초 넘게 멈춘다 */
+  @starting-style { .sheet:where(dialog)[open] { transform: translateY(12px); } }
   .early .rlist > li { animation: appear .2s; }
 }
 @keyframes appear { from { opacity: 0; } }
 /* 퍼즐 주소로 처음 열었을 때: 규칙 창이 첫 화면부터 떠 있다 (js/boot.js). 위쪽을 붙박아 규칙 글이 채워져도 제목과 목표가 움직이지 않는다 */
-.sheet.early { margin-top: max(24px, 9svh); max-height: calc(91svh - 24px); transition: none; }
-.sheet.wait { overflow: visible; filter: none; } /* 첫 화면은 그림자 없이 그려 빨리 띄운다. 글이 채워지면 켠다 */
+.sheet:where(dialog).early { margin-top: max(24px, 9svh); max-height: calc(91svh - 24px); transition: none; }
+.sheet:where(dialog).wait { overflow: visible; filter: none; } /* 첫 화면은 그림자 없이 그려 빨리 띄운다. 글이 채워지면 켠다 */
 .wait > :is(h3, .rlist, .keyhelp) { display: none; }
 .rwait { display: grid; min-height: 260px; }
 .rwait > .loading { position: static; }
@@ -289,12 +344,11 @@ dialog[open] + .shade { display: block; }
 /* 한 손가락은 판이 받고, 두 손가락으로 벌리면 화면을 확대한다 (작은 글자를 키워 볼 수 있게) */
 /* contain: 판은 끄는 동안 자주 통째로 다시 그리므로, 그 배치·그리기 계산이 판 밖으로 번지지 않게 가둔다 (느린 기기) */
 .board { contain: layout style paint; width: min(100%, 560px, 68svh); height: auto; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; display: block; }
-/* 키보드: 판에 초점이 오면 테두리, 화살표로 움직이는 칸 커서 (마우스·손가락으로 누르면 숨긴다) */
+.board.tall { width: min(100%, 440px, 52svh); margin: 0 auto; }
+.board.wide { width: min(100%, 640px, 76svh); }
+/* 키보드: 판에 초점이 오면 테두리 (마우스·손가락으로 누르면 숨긴다) */
 .board:focus { outline: none; }
 .board:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-.kcur { fill: none; stroke: color-mix(in srgb, var(--accent) 85%, var(--ink)); stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; visibility: hidden; filter: drop-shadow(0 0 .5px var(--card)) drop-shadow(0 0 .5px var(--card)); }
-.board.kbd:focus .kcur, .board.steps .kcur { visibility: visible; }
-.kcur.drag { stroke-dasharray: 1.6 .8; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
 /* 판 아래 단추 넷: 숫자판과 같은 폭에 같은 너비로 한 줄 */
@@ -335,63 +389,18 @@ dialog[open] + .shade { display: block; }
 .key.wide { font-size: var(--fs-ml); grid-column: span 2; }
 .key:active { background: var(--sel); }
 
-/* 판 그림 (SVG) */
-:where(.board) text { fill: var(--ink); } /* 색을 따로 정하지 않은 글자 (SVG 기본은 검정) */
-.board text { dominant-baseline: central; text-anchor: middle; font-family: inherit; pointer-events: none; }
-.cell { fill: var(--card); stroke: var(--line); stroke-width: .35; }
-.cell.boxed { stroke: var(--ink); stroke-width: .5; }
-.cell.bare { stroke: none; } /* 칸 선을 PZ.cellLines로 따로 그리는 판 */
-.cell.sel { fill: var(--sel); }
-.frame { fill: none; stroke: var(--ink); stroke-width: .9; pointer-events: none; }
-.corners { display: none; } /* 모서리가 둥근 테마에서만 (js/theme/glass.css) */
-.num { font-size: 6px; font-weight: 700; }
-.num.small { font-size: 4.6px; }
-.num.given { fill: var(--ink); font-weight: 800; }
-.num.user { fill: var(--accent); font-weight: 500; } /* 써넣은 수는 색과 함께 가는 글씨로: 주어진 수(굵게)와 색 없이도 구분 */
-.num.err, .clue.err { fill: var(--bad); }
-.clue { font-size: 5.4px; font-weight: 800; fill: var(--ink); }
-.op { fill: none; stroke: var(--ink); stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.op.err { stroke: var(--bad); stroke-width: 1; } /* 틀린 부등호는 빨갛고 조금 굵게 */
-.link { fill: none; stroke: color-mix(in srgb, var(--accent) var(--mix-link), transparent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-
-/* 같은 숫자 잇기 */
-.path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.end { fill: var(--card); stroke-width: 1; }
-.end.ok { stroke-width: 1.6; }
-.endnum { font-size: 4.6px; }
-.endnum.two { font-size: 3.9px; letter-spacing: -0.02em; }
-
-/* 칸 나누기 */
-.sblock { fill: var(--wall); stroke: var(--wall); stroke-width: .35; pointer-events: none; }
-.piece { fill: color-mix(in srgb, var(--accent) 8%, transparent); stroke: var(--ink); stroke-width: .9; }
-.piece.good { fill: color-mix(in srgb, var(--good) var(--mix-piece), transparent); stroke: var(--good); }
-.piece.bad { fill: color-mix(in srgb, var(--bad) var(--mix-piece), transparent); stroke: none; } /* 틀렸다는 표시는 안쪽 점 테두리(.errbox) */
-.piece.drag { fill: color-mix(in srgb, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-piece), transparent); stroke: var(--ink); stroke-dasharray: 1.4 .8; } /* 맞은 조각 위에서도 보이게 먹색 점선 */
-.dragsize { font-size: 4.7px; font-weight: 800; fill: var(--ink); stroke: var(--card); stroke-width: 1.2; paint-order: stroke; stroke-linejoin: round; } /* 받침(바탕색 테두리) 위에 놓여 어느 조각 위에서도 읽힌다 */
-
-/* 섬 잇기 */
-.dot { fill: color-mix(in srgb, var(--ink) var(--mix-quiet), var(--card)); }
-.bridge { stroke: var(--ink); stroke-width: .8; }
-.dragline { stroke: var(--accent); stroke-width: .7; stroke-dasharray: 1.2 .8; }
-.draghalo { stroke: var(--paper); stroke-width: 1.7; stroke-linecap: round; } /* 끄는 선 밑 받침: 다리(먹색) 위에서도 보이게 */
-.island { fill: var(--card); stroke: var(--ink); stroke-width: .7; cursor: pointer; }
-.island.sel { fill: var(--sel); stroke-width: 1.1; }
-.island.ok { fill: color-mix(in srgb, var(--good) var(--mix-soft), var(--card)); stroke: var(--good); }
-.island.err { fill: color-mix(in srgb, var(--bad) var(--mix-soft), var(--card)); stroke: var(--bad); }
-.islandnum { font-size: 4.8px; }
-
 /* 완료 */
-.done {
+.done:where(dialog) {
   max-width: calc(100% - 40px); color: var(--ink); background: var(--paper);
   padding: 14px 30px; text-align: center;
   overscroll-behavior: contain; /* 창 안이나 바깥에서 굴려도 뒤 페이지가 움직이지 않게 */
 }
-.done .actions { margin-bottom: 0; }
+.done:where(dialog) .actions { margin-bottom: 0; }
 .donebig { margin: 0; font-size: var(--fs-h1); font-weight: 900; letter-spacing: -0.03em; }
 .donetime { color: var(--muted); font-size: var(--fs-ml); margin: 6px 0 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .done[open] { transition: transform .25s ease-out, opacity .25s ease-out; }
-  @starting-style { .done[open] { transform: scale(.9); opacity: 0; } }
+  .done:where(dialog)[open] { transition: transform .25s ease-out, opacity .25s ease-out; }
+  @starting-style { .done:where(dialog)[open] { transform: scale(.9); opacity: 0; } }
 }
 
 /* 알림 (잠깐 떴다 사라지는 안내). 가운데에 두는 데 translate를 쓰지 않는다: 테마가 떠오르는 움직임에 쓴다 */
@@ -448,7 +457,6 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .stagenow { flex: 1; min-width: 0; }
   .statusinfo { align-items: flex-start; gap: 2px; margin: 0 2px; }
   #pinfo { white-space: normal; } /* 옆 칸에서는 아래에 밀릴 것이 없으므로 줄을 바꿔 다 보인다 */
-
 }
 @media (min-width: 960px) and (min-height: 600px) {
   :root { --board-h: min(calc(100svh - 100px), 720px); --side: clamp(230px, 22vw, 280px); --gap: 24px; }
@@ -509,180 +517,12 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .playing .toast { bottom: var(--toast-above, 24px); }
 }
 
-/* 두 색 채우기 */
-.bin, .seen { fill: var(--f); stroke: var(--f); stroke-width: .35; } /* 칠한 칸도 빈칸 테두리와 같은 굵기로 제 색 테를 둘러, 칠해도 칸 크기가 그대로 */
-.bin.v0, .seen.v0 { --f: var(--card); stroke: var(--line); } /* 빈칸: 흰 상자 (색칠한 칸과 밝기로 구분) */
-.bin.v1 { --f: oklch(calc(var(--pal-l) + var(--bin-up)) var(--pal-c) 80); } /* 노랑 */
-.bin.v2 { --f: oklch(calc(var(--pal-l) - var(--bin-down)) var(--pal-c) 262); } /* 남색 */
-/* 틀린 칸 표시: 칸 안쪽에 들여 그린 점 테두리. 칸 가장자리(틈·벽)에 닿지 않아 칸 색과만 대비되면 된다 */
-.errbox { fill: none; stroke-width: 1.1; stroke-dasharray: 0 1.6; stroke-linecap: round; pointer-events: none; }
-.errbox.on-card { stroke: var(--bad); }
-.errbox.on-light { stroke: var(--bad-on-light); }
-.errbox.on-mid { stroke: var(--bad-on-mid); }
-.errbox.on-paint { stroke: var(--bad-on-paint); }
-.errbox.on-shade { stroke: var(--bad-on-shade); }
-.errbox.on-grey { stroke: var(--bad-on-grey); }
-.pin { fill: rgb(0 0 0 / .65); pointer-events: none; }
-.pin.light { fill: rgb(255 255 255 / .85); }
-.pin.onwall { fill: color-mix(in srgb, var(--ink) 85%, transparent); } /* 보이는 칸 세기의 회색 벽 위 */
-
-/* 보이는 칸 세기 */
-.seen.v1 { --f: var(--accent); }
-.seen.v2 { --f: color-mix(in srgb, var(--ink) var(--mix-quiet), var(--card)); } /* 벽: 밝은 회색. 파랑(어두움)·빈칸(흰색)과 밝기로 구분 */
-.seennum { fill: var(--on-ink); font-size: 5px; }
-.seennum.err { fill: var(--bad-on-shade); } /* 틀린 칸 점 테두리와 같은 빨강 */
-
-/* 왕관 놓기 */
-.qcell { stroke: none; fill: color-mix(in srgb, var(--c) var(--mix-region), var(--card)); } /* --c: 구역마다 퍼즐 파일이 정하는 선 색 */
-.qgrid { fill: none; stroke: color-mix(in srgb, var(--ink) var(--mix-qgrid), transparent); stroke-width: .3; pointer-events: none; }
-.qwall { stroke: var(--ink); stroke-width: .8; stroke-linecap: square; pointer-events: none; }
-.qx { stroke: color-mix(in srgb, var(--ink) 80%, transparent); stroke-width: .6; stroke-linecap: round; pointer-events: none; }
-.qx.auto { stroke: color-mix(in srgb, var(--ink) 64%, transparent); stroke-width: .4; } /* 왕관 때문에 저절로 생긴 × (손으로 놓은 ×보다 옅고 가늘게) */
-.crown { fill: var(--ink); pointer-events: none; }
-.crown.err { fill: none; stroke: var(--bad); stroke-width: .7; stroke-linejoin: round; } /* 틀린 왕관은 속을 비워 색 없이도 모양으로 구별한다 */
-
-/* 조각 스도쿠 */
-.cell.jig { fill: color-mix(in srgb, var(--c) var(--mix-soft), var(--card)); }
-.samering { fill: none; stroke: var(--accent); stroke-width: .55; pointer-events: none; } /* 고른 칸과 같은 수 */
-
-/* 네모 로직 */
-.board.wide { width: min(100%, 640px, 76svh); }
-.board.tall { width: min(100%, 440px, 52svh); margin: 0 auto; }
-.ncell { fill: var(--card); }
-.ncell.on { fill: var(--wall); }
-.gline.on { stroke: color-mix(in srgb, var(--wall) 60%, var(--card)); } /* 칠한 칸 사이 칸 선 */
-.nfive { stroke: var(--ink); stroke-width: .6; pointer-events: none; }
-.nclue { font-size: var(--nf, 4.4px); font-weight: 700; fill: var(--ink); }
-.nclue.ok { fill: var(--muted); }
-.nclue.err { fill: color-mix(in srgb, var(--bad) 85%, var(--ink)); }
-
-/* 가쿠로 */
-/* 가쿠로: 합계 칸이 판의 절반 가까이라, 어두운 화면에서는 합계 칸을 어둡게(바탕색), 써넣는 칸을 조금 밝게 둔다 */
-.kblack { fill: var(--kwall); }
-.cell.kin:not(.sel) { fill: var(--kin); }
-.kdiag, .gline.kb { stroke: color-mix(in srgb, var(--kon) 62%, var(--kwall)); stroke-width: .35; pointer-events: none; }
-.gline.kw { stroke: var(--ink); stroke-width: .5; }
-.kclue { font-size: 4px; font-weight: 700; fill: var(--kon); }
-.kclue.err { fill: color-mix(in srgb, var(--bad) 10%, var(--kon)); }
-
-/* 겹친 숫자 지우기 */
-.hcell { fill: var(--card); }
-.hcell.off { fill: var(--wall); }
-.hring { fill: none; stroke: var(--accent); stroke-width: .7; pointer-events: none; }
-.hring.err { stroke: var(--bad); }
-.hnum { font-size: 5.6px; font-weight: 700; fill: var(--ink); }
-.hnum.off { fill: color-mix(in srgb, var(--on-ink) 85%, var(--wall)); }
-
-/* 진주 고리 */
-.mline { fill: none; stroke-linejoin: round; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
-.mhalo { fill: none; stroke: var(--card); stroke-width: 2.6; stroke-linecap: butt; stroke-linejoin: round; pointer-events: none; } /* 선 둘레 받침 */
-.mendhalo { fill: var(--card); pointer-events: none; }
-.mline.mdone { stroke: oklch(var(--pal-l) var(--pal-c) 135); }
-.pearl { stroke: var(--ink); stroke-width: .7; pointer-events: none; }
-.pearl.white { fill: var(--card); }
-.pearl.black { fill: var(--ink); }
-.pearl.err { stroke: var(--bad); stroke-width: 1.1; }
-.pearl.black.err { fill: var(--bad); }
-.perr { fill: none; stroke: var(--bad); stroke-width: 1.1; pointer-events: none; } /* 틀린 진주 테두리: 선 위에 한 번 더 */
-.mdot.err { fill: var(--bad); stroke: var(--card); stroke-width: 1; paint-order: stroke; pointer-events: none; } /* 선 위에 놓여 바탕색 받침으로 둘러 선과 떼어 놓는다 */
-.mend { fill: var(--card); stroke: var(--accent); stroke-width: .8; pointer-events: none; }
-
-/* 블록 밀기 */
-.kbed { fill: var(--pbed); }
-.kgrid { fill: none; stroke: color-mix(in srgb, var(--ink) var(--mix-kgrid), var(--pbed)); stroke-width: .3; }
-.kgoal { fill: none; stroke: var(--ink); stroke-width: .5; } /* 블록 색과 겹치지 않게 글자색. */ /* 점선은 klotski.js에서 모서리에 맞춰 정한다 */
-.kwall { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
-.kpiece { cursor: grab; }
-@media (prefers-reduced-motion: no-preference) { .kpiece { transition: transform .12s ease-out; } }
-.kpiece rect { fill: var(--c); } /* 블록 사이 틈으로 바닥이 보여 따로 테두리를 두지 않는다 */
-.kpiece .ksel { fill: none; stroke: var(--on-ink); stroke-width: .9; visibility: hidden; } /* 단추로 밀 블록: 블록 안쪽에 들여 그려 블록 색에만 닿는다 */
-.kpiece.sel .ksel { visibility: visible; }
-
-/* 블록 기울이기 */
-.tcell { fill: var(--pbed); }
-.twall { fill: color-mix(in srgb, var(--ink) var(--mix-shade), var(--card)); }
-.ttarget { fill: none; stroke: var(--c); stroke-width: .9; } /* 점선은 tilt.js에서 모서리에 맞춰 정한다 */
-.tblock { pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) { .tblock { transition: transform .16s ease-out; } }
-.tblock rect { fill: var(--c); }
-.tnum { font-size: 5.6px; font-weight: 800; pointer-events: none; }
-.ttnum { font-size: 4px; font-weight: 800; fill: var(--ink); pointer-events: none; }
-.tdot { fill: transparent; }
-.tblock.home .tdot { fill: var(--card); }
-
-/* 배관 돌리기 */
-.pcell { fill: var(--pbed); stroke: var(--line); stroke-width: .3; }
-.ptile { pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) { .ptile { transition: transform .15s ease-out; } }
-.pipe { stroke: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke-width: 1.7; stroke-linecap: butt; fill: none; } /* 물이 닿아도 굵기는 그대로: 색과 밝기로 구분한다 */
-/* 관이 꺾이는 가운데를 메우는 마디: 반지름 .3 원에 테를 둘러, 지름이 언제나 관 굵기와 같다 (마디가 관보다 불룩해 보이지 않게) */
-.pjoint { fill: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke-width: 1.1; } /* 반지름 .3 + 테 절반 = 관 굵기 절반: 꺾이는 곳을 관 굵기로 메운다 */
-.ptile.lit { --c: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); }
-.ptile.pdone { --c: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 135); }
-.pjoint.end { fill: var(--pbed); stroke-width: .8; } /* 집이 없는 관 끝: 빈 동그라미 */
-.ptile.lit .pipe { stroke: var(--c); }
-.ptile.lit .pjoint { fill: var(--c); stroke: var(--c); }
-.ptile.pdone .pipe { stroke: var(--c); }
-.ptile.pdone .pjoint { fill: var(--c); stroke: var(--c); }
-.ptile.lit .pjoint.end, .ptile.pdone .pjoint.end { fill: color-mix(in srgb, var(--c) var(--mix-soft), var(--card)); }
-.phouse { fill: oklch(var(--pal-l) var(--pal-c) 45); stroke: var(--pbed); stroke-width: .3; pointer-events: none; } /* 얇은 바닥색 테: 관과 맞닿는 자리를 또렷이 */
-.phouse.lit { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); }
-.psrc { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); pointer-events: none; }
-.pleaks { pointer-events: none; }
-.pleak { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); stroke: var(--card); stroke-width: .4; paint-order: stroke; } /* 새는 곳 물방울: 물 찬 관과 같은 물 색, 바탕색 테로 칸 선·판 테두리와 떼어 놓는다 */
-@media (prefers-reduced-motion: no-preference) {
-  .pleakset { animation: pleak .2s ease-out .12s backwards; } /* 새로 생긴 새는 곳만: 관이 다 돈 뒤에 나타난다 */
-  .pleak { animation: pdrip 1s ease-out var(--dl) infinite; } /* 물방울이 제자리에서 나타나 제 방향으로 흘러 나가며 흐려진다 */
-}
-@keyframes pleak { from { opacity: 0; } }
-@keyframes pdrip { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } } /* 물 나오는 곳: 물 찬 관과 같은 색이라 이어져 보인다 */
-
-/* 둘레 덩어리 세기 */
-.tpcell { fill: var(--card); }
-.tpcell.on { fill: var(--wall); }
-.tpdot { fill: color-mix(in srgb, var(--ink) 60%, var(--card)); pointer-events: none; }
-.tpclue { font-size: 5.4px; font-weight: 800; fill: var(--ink); }
-.tpclue.small { font-size: 4px; }
-.tpclue.err { fill: var(--bad); }
-
-/* 네 칸 조각 칠하기 */
-.lcell { fill: var(--card); }
-/* 칸 선 (PZ.cellLines): 칸 바탕과 따로 그려, 칠한 칸과 빈칸 사이 선이 양쪽에 고르게 걸친다 */
-.gline { fill: none; stroke: var(--line); stroke-width: .35; pointer-events: none; }
-.lcell.on { fill: color-mix(in srgb, var(--ink) var(--mix-shade), var(--card)); }
-.lcell.shape { fill: color-mix(in srgb, var(--c) var(--mix-shape), var(--card)); }
-.lletter { font-size: 6.2px; font-weight: 800; fill: rgb(0 0 0); } /* 모양 색은 어느 화면에서도 밝다 */
-
-/* 규칙 오류: 색만으로 알리지 않는다. 칸·모양은 굵은 점 테두리, 글자는 밑줄 (PZ.errUnderline) */
-.board :is(rect, circle, path).err:not(.mdot, .crown, .op) { stroke-dasharray: 0 1.6; stroke-linecap: round; stroke-width: 1.1; }
-.errline { stroke-width: .45; pointer-events: none; }
-
-/* 체스 말로 밝히기 */
-/* 어두운 칸은 회색, 밝힌 칸은 연한 노랑: 색이 아니라 밝기로도 구분된다 (APCA Lc 31) */
-.ccell { fill: color-mix(in srgb, var(--line) var(--mix-unlit), var(--card)); }
-.gline.c { stroke: var(--cline); stroke-width: .3; }
-.gline.thin { stroke-width: .3; } /* 배관 */
-.ccell.lit { fill: color-mix(in srgb, var(--lit-to) var(--mix-lit), var(--sel)); } /* 밝힌 칸: 고른 칸 색을 더 밝게 */
-.cwall { fill: var(--wall); }
-.cpiece { fill: var(--ink); fill-rule: evenodd; pointer-events: none; }
+/* 퍼즐마다 다른 단추 자리: 체스 말 고르기, 셈 길 찾기의 목표 수 */
 .ticon { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: currentColor; fill-rule: evenodd; } /* 단추 안 말 모양 (판의 말과 같은 그림) */
 .tray { display: flex; flex-wrap: wrap; gap: 8px; width: min(100%, 560px); }
 .tkey { flex: 1 1 96px; font-size: var(--fs-ml); padding: 0 10px; white-space: nowrap; }
 .tkey[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 .tkey:disabled { opacity: .45; cursor: default; }
-
-/* 셈 길 찾기 */
-.ssign { fill: var(--card); } /* 기호 칸은 기호로 구분한다 (옅은 칠은 칸 선과 빈칸 사이에 끼어 구분되지 않는다) */
-/* 숫자·기호는 흰 테두리를 둘러 길 선 위에서도 흰 바탕 위 글자처럼 읽힌다 */
-.snum, .ssym { paint-order: stroke; stroke: var(--card); stroke-width: 1.4px; stroke-linejoin: round; }
-.snum { font-size: 6px; }
-.ssym { font-size: 6.6px; font-weight: 700; fill: var(--ink); }
-.spath { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } /* 반투명이면 겹친 곳에서 비슷한 색이 여럿 생긴다 */
-/* 길의 끝점: 길 색 고리 (끝점은 길마다 달라야 해서 눈에 띄게) */
-.send { fill: none; stroke-width: .9; pointer-events: none; }
-.send.first { stroke-width: 1.4; } /* 고리 바깥이 칸 선·판 테두리에 닿지 않게 (반지름 3.6) */
-.sval { font-size: 3px; font-weight: 800; fill: var(--ink); }
-.sval.err { fill: var(--bad); }
 /* 목표 수는 판 바로 아래 한 줄을 다 쓰고, 화살표 단추는 그 아래로 */
 .pad[data-for="sumpath"] { flex-wrap: wrap; gap: 12px; }
 .stargets { order: -1; flex: 1 1 100%; justify-content: center; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; max-width: 560px; }
@@ -699,55 +539,238 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 @media (forced-colors: active) {
   .chip.on, .stageb.now, .stagetab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .stagenow::after { border-inline-color: Canvas; border-top-color: CanvasText; }
-  .sheet, .done { border-color: Canvas; filter: none; } /* 창의 투명한 테두리도 여기서는 색이 칠해진다 */
+  .sheet:where(dialog), .done:where(dialog) { border-color: Canvas; filter: none; } /* 창의 투명한 테두리도 여기서는 색이 칠해진다 */
 }
-
-/* ---------- 어두운 화면 ----------
-   기기가 어두운 화면이면 바탕·카드·단추·글자와 판을 모두 어둡게 한다. 판도 열 가지 색에서 섞어 만들므로
-   여기서는 그 색과 선 색의 밝기·채도, 섞는 비율만 바꾼다. 칠한 칸·벽은 먹색처럼 밝아진다 (그린 것 = 먹색).
-   tests/contrast.js가 이 덩어리를 붙여 한 번 더 잰다 */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #18181a;
-    --ink: #ecebe6;
-    --muted: #d8d4ca;
-    --line: #716d64;
-    --accent: #b8d4f8;
-    --good: #a2e6b7;
-    --bad: #ffc2c2;
-    --sel: #4b3d0c;
-    --card: #242427;
-    --on-ink: #18181a;
-    --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); /* 칠한 칸·벽: 판을 넓게 덮으므로 흰색 대신 중간 회색 */
-    --bin-up: .08; --bin-down: .16; /* 판이 노랑·남색으로 다 차므로 노랑을 덜 밝게 (남색과 대비를 지키는 만큼만) */
-    --kwall: var(--paper); --kon: var(--ink); --kin: color-mix(in srgb, var(--ink) 20%, var(--card));
-    --pal-l: .76;
-    --pal-c: .12;
-    --mix-soft: 16%;
-    --mix-region: 24%;
-    --mix-shape: 100%;
-    --mix-quiet: 46%;
-    --mix-shade: 56%;
-    --lit-to: var(--ink);
-    --mix-lit: 42%;
-    --mix-unlit: 10%;
-    --mix-link: 40%;
-    --mix-qgrid: 34%;
-    --mix-kgrid: 30%;
-    --mix-piece: 44%;
-    --mix-tint: 46%;
-    --mix-pipe: 51%; --pipe-dl: -.1;
-    --cline: color-mix(in srgb, var(--card) 21%, var(--line));
-    --mix-bed: 18%;
-    --bad-on-grey: var(--bad-on-mid);
-    --bad-on-light: color-mix(in srgb, var(--bad) 40%, var(--on-ink));
-    --bad-on-mid: color-mix(in srgb, var(--bad) 12%, var(--ink));
-  }
-  /* 진주는 이름대로: 흰 진주는 밝게, 검은 진주는 판보다 어둡게 (밝은 테두리로 판과 구분) */
-  .pearl.white { fill: var(--ink); }
-  .pearl.black { fill: var(--paper); }
-  .pearl.white.err { fill: var(--card); } /* 틀린 흰 진주는 속을 비워 빨간 테두리가 안팎 모두 어두운 바탕에 닿게 */
-  .shade { background: rgba(0, 0, 0, .6); }
-}
+@media (prefers-color-scheme: dark) { .shade { background: rgba(0, 0, 0, .6); } }
 /* 손가락으로만 쓰는 기기에서는 키보드 안내를 감춘다 (규칙 창을 짧게) */
 @media (hover: none) and (pointer: coarse) { .keyhelp { display: none; } }
+}
+
+@layer board {
+/* 화살표로 움직이는 칸 커서 */
+:where(.board) .kcur { fill: none; stroke: color-mix(in srgb, var(--accent) 85%, var(--ink)); stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; visibility: hidden; filter: drop-shadow(0 0 .5px var(--card)) drop-shadow(0 0 .5px var(--card)); }
+.board.kbd:focus .kcur, .board.steps .kcur { visibility: visible; }
+:where(.board) .kcur.drag { stroke-dasharray: 1.6 .8; }
+
+/* 판 그림 (SVG) */
+:where(.board) text { fill: var(--ink); } /* 색을 따로 정하지 않은 글자 (SVG 기본은 검정) */
+.board text { dominant-baseline: central; text-anchor: middle; font-family: inherit; pointer-events: none; }
+:where(.board) .cell { fill: var(--card); stroke: var(--line); stroke-width: .35; }
+:where(.board) .cell.boxed { stroke: var(--ink); stroke-width: .5; }
+:where(.board) .cell.bare { stroke: none; } /* 칸 선을 PZ.cellLines로 따로 그리는 판 */
+:where(.board) .cell.sel { fill: var(--sel); }
+:where(.board) .frame { fill: none; stroke: var(--ink); stroke-width: .9; pointer-events: none; }
+:where(.board) .corners { display: none; } /* 모서리가 둥근 테마에서만 (js/theme/glass.css) */
+:where(.board) .num { font-size: 6px; font-weight: 700; }
+:where(.board) .num.small { font-size: 4.6px; }
+:where(.board) .num.given { fill: var(--ink); font-weight: 800; }
+:where(.board) .num.user { fill: var(--accent); font-weight: 500; } /* 써넣은 수는 색과 함께 가는 글씨로: 주어진 수(굵게)와 색 없이도 구분 */
+:where(.board) .num.err, :where(.board) .clue.err { fill: var(--bad); }
+:where(.board) .clue { font-size: 5.4px; font-weight: 800; fill: var(--ink); }
+:where(.board) .op { fill: none; stroke: var(--ink); stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+:where(.board) .op.err { stroke: var(--bad); stroke-width: 1; } /* 틀린 부등호는 빨갛고 조금 굵게 */
+:where(.board) .link { fill: none; stroke: color-mix(in srgb, var(--accent) var(--mix-link), transparent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 같은 숫자 잇기 */
+:where(.board) .path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+:where(.board) .end { fill: var(--card); stroke-width: 1; }
+:where(.board) .end.ok { stroke-width: 1.6; }
+:where(.board) .endnum { font-size: 4.6px; }
+:where(.board) .endnum.two { font-size: 3.9px; letter-spacing: -0.02em; }
+
+/* 칸 나누기 */
+:where(.board) .sblock { fill: var(--wall); stroke: var(--wall); stroke-width: .35; pointer-events: none; }
+:where(.board) .piece { fill: color-mix(in srgb, var(--accent) 8%, transparent); stroke: var(--ink); stroke-width: .9; }
+:where(.board) .piece.good { fill: color-mix(in srgb, var(--good) var(--mix-piece), transparent); stroke: var(--good); }
+:where(.board) .piece.bad { fill: color-mix(in srgb, var(--bad) var(--mix-piece), transparent); stroke: none; } /* 틀렸다는 표시는 안쪽 점 테두리(.errbox) */
+:where(.board) .piece.drag { fill: color-mix(in srgb, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-piece), transparent); stroke: var(--ink); stroke-dasharray: 1.4 .8; } /* 맞은 조각 위에서도 보이게 먹색 점선 */
+:where(.board) .dragsize { font-size: 4.7px; font-weight: 800; fill: var(--ink); stroke: var(--card); stroke-width: 1.2; paint-order: stroke; stroke-linejoin: round; } /* 받침(바탕색 테두리) 위에 놓여 어느 조각 위에서도 읽힌다 */
+
+/* 섬 잇기 */
+:where(.board) .dot { fill: color-mix(in srgb, var(--ink) var(--mix-quiet), var(--card)); }
+:where(.board) .bridge { stroke: var(--ink); stroke-width: .8; }
+:where(.board) .dragline { stroke: var(--accent); stroke-width: .7; stroke-dasharray: 1.2 .8; }
+:where(.board) .draghalo { stroke: var(--paper); stroke-width: 1.7; stroke-linecap: round; } /* 끄는 선 밑 받침: 다리(먹색) 위에서도 보이게 */
+:where(.board) .island { fill: var(--card); stroke: var(--ink); stroke-width: .7; cursor: pointer; }
+:where(.board) .island.sel { fill: var(--sel); stroke-width: 1.1; }
+:where(.board) .island.ok { fill: color-mix(in srgb, var(--good) var(--mix-soft), var(--card)); stroke: var(--good); }
+:where(.board) .island.err { fill: color-mix(in srgb, var(--bad) var(--mix-soft), var(--card)); stroke: var(--bad); }
+:where(.board) .islandnum { font-size: 4.8px; }
+
+/* 두 색 채우기 */
+:where(.board) .bin, :where(.board) .seen { fill: var(--f); stroke: var(--f); stroke-width: .35; } /* 칠한 칸도 빈칸 테두리와 같은 굵기로 제 색 테를 둘러, 칠해도 칸 크기가 그대로 */
+:where(.board) .bin.v0, :where(.board) .seen.v0 { --f: var(--card); stroke: var(--line); } /* 빈칸: 흰 상자 (색칠한 칸과 밝기로 구분) */
+:where(.board) .bin.v1 { --f: oklch(calc(var(--pal-l) + var(--bin-up)) var(--pal-c) 80); } /* 노랑 */
+:where(.board) .bin.v2 { --f: oklch(calc(var(--pal-l) - var(--bin-down)) var(--pal-c) 262); } /* 남색 */
+/* 틀린 칸 표시: 칸 안쪽에 들여 그린 점 테두리. 칸 가장자리(틈·벽)에 닿지 않아 칸 색과만 대비되면 된다 */
+:where(.board) .errbox { fill: none; stroke-width: 1.1; stroke-dasharray: 0 1.6; stroke-linecap: round; pointer-events: none; }
+:where(.board) .errbox.on-card { stroke: var(--bad); }
+:where(.board) .errbox.on-light { stroke: var(--bad-on-light); }
+:where(.board) .errbox.on-mid { stroke: var(--bad-on-mid); }
+:where(.board) .errbox.on-paint { stroke: var(--bad-on-paint); }
+:where(.board) .errbox.on-shade { stroke: var(--bad-on-shade); }
+:where(.board) .errbox.on-grey { stroke: var(--bad-on-grey); }
+:where(.board) .pin { fill: rgb(0 0 0 / .65); pointer-events: none; }
+:where(.board) .pin.light { fill: rgb(255 255 255 / .85); }
+:where(.board) .pin.onwall { fill: color-mix(in srgb, var(--ink) 85%, transparent); } /* 보이는 칸 세기의 회색 벽 위 */
+
+/* 보이는 칸 세기 */
+:where(.board) .seen.v1 { --f: var(--accent); }
+:where(.board) .seen.v2 { --f: color-mix(in srgb, var(--ink) var(--mix-quiet), var(--card)); } /* 벽: 밝은 회색. 파랑(어두움)·빈칸(흰색)과 밝기로 구분 */
+:where(.board) .seennum { fill: var(--on-ink); font-size: 5px; }
+:where(.board) .seennum.err { fill: var(--bad-on-shade); } /* 틀린 칸 점 테두리와 같은 빨강 */
+
+/* 왕관 놓기 */
+:where(.board) .qcell { stroke: none; fill: color-mix(in srgb, var(--c) var(--mix-region), var(--card)); } /* --c: 구역마다 퍼즐 파일이 정하는 선 색 */
+:where(.board) .qgrid { fill: none; stroke: color-mix(in srgb, var(--ink) var(--mix-qgrid), transparent); stroke-width: .3; pointer-events: none; }
+:where(.board) .qwall { stroke: var(--ink); stroke-width: .8; stroke-linecap: square; pointer-events: none; }
+:where(.board) .qx { stroke: color-mix(in srgb, var(--ink) 80%, transparent); stroke-width: .6; stroke-linecap: round; pointer-events: none; }
+:where(.board) .qx.auto { stroke: color-mix(in srgb, var(--ink) 64%, transparent); stroke-width: .4; } /* 왕관 때문에 저절로 생긴 × (손으로 놓은 ×보다 옅고 가늘게) */
+:where(.board) .crown { fill: var(--ink); pointer-events: none; }
+:where(.board) .crown.err { fill: none; stroke: var(--bad); stroke-width: .7; stroke-linejoin: round; } /* 틀린 왕관은 속을 비워 색 없이도 모양으로 구별한다 */
+
+/* 조각 스도쿠 */
+:where(.board) .cell.jig { fill: color-mix(in srgb, var(--c) var(--mix-soft), var(--card)); }
+:where(.board) .samering { fill: none; stroke: var(--accent); stroke-width: .55; pointer-events: none; } /* 고른 칸과 같은 수 */
+
+/* 네모 로직 */
+:where(.board) .ncell { fill: var(--card); }
+:where(.board) .ncell.on { fill: var(--wall); }
+:where(.board) .gline.on { stroke: color-mix(in srgb, var(--wall) 60%, var(--card)); } /* 칠한 칸 사이 칸 선 */
+:where(.board) .nfive { stroke: var(--ink); stroke-width: .6; pointer-events: none; }
+:where(.board) .nclue { font-size: var(--nf, 4.4px); font-weight: 700; fill: var(--ink); }
+:where(.board) .nclue.ok { fill: var(--muted); }
+:where(.board) .nclue.err { fill: color-mix(in srgb, var(--bad) 85%, var(--ink)); }
+
+/* 가쿠로 */
+/* 가쿠로: 합계 칸이 판의 절반 가까이라, 어두운 화면에서는 합계 칸을 어둡게(바탕색), 써넣는 칸을 조금 밝게 둔다 */
+:where(.board) .kblack { fill: var(--kwall); }
+:where(.board) .cell.kin:not(.sel) { fill: var(--kin); }
+:where(.board) .kdiag, :where(.board) .gline.kb { stroke: color-mix(in srgb, var(--kon) 62%, var(--kwall)); stroke-width: .35; pointer-events: none; }
+:where(.board) .gline.kw { stroke: var(--ink); stroke-width: .5; }
+:where(.board) .kclue { font-size: 4px; font-weight: 700; fill: var(--kon); }
+:where(.board) .kclue.err { fill: color-mix(in srgb, var(--bad) 10%, var(--kon)); }
+
+/* 겹친 숫자 지우기 */
+:where(.board) .hcell { fill: var(--card); }
+:where(.board) .hcell.off { fill: var(--wall); }
+:where(.board) .hring { fill: none; stroke: var(--accent); stroke-width: .7; pointer-events: none; }
+:where(.board) .hring.err { stroke: var(--bad); }
+:where(.board) .hnum { font-size: 5.6px; font-weight: 700; fill: var(--ink); }
+:where(.board) .hnum.off { fill: color-mix(in srgb, var(--on-ink) 85%, var(--wall)); }
+
+/* 진주 고리 */
+:where(.board) .mline { fill: none; stroke-linejoin: round; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
+:where(.board) .mhalo { fill: none; stroke: var(--card); stroke-width: 2.6; stroke-linecap: butt; stroke-linejoin: round; pointer-events: none; } /* 선 둘레 받침 */
+:where(.board) .mendhalo { fill: var(--card); pointer-events: none; }
+:where(.board) .mline.mdone { stroke: oklch(var(--pal-l) var(--pal-c) 135); }
+:where(.board) .pearl { stroke: var(--ink); stroke-width: .7; pointer-events: none; }
+:where(.board) .pearl.white { fill: var(--card); }
+:where(.board) .pearl.black { fill: var(--ink); }
+:where(.board) .pearl.err { stroke: var(--bad); stroke-width: 1.1; }
+:where(.board) .pearl.black.err { fill: var(--bad); }
+:where(.board) .perr { fill: none; stroke: var(--bad); stroke-width: 1.1; pointer-events: none; } /* 틀린 진주 테두리: 선 위에 한 번 더 */
+:where(.board) .mdot.err { fill: var(--bad); stroke: var(--card); stroke-width: 1; paint-order: stroke; pointer-events: none; } /* 선 위에 놓여 바탕색 받침으로 둘러 선과 떼어 놓는다 */
+:where(.board) .mend { fill: var(--card); stroke: var(--accent); stroke-width: .8; pointer-events: none; }
+
+/* 블록 밀기 */
+:where(.board) .kbed { fill: var(--pbed); }
+:where(.board) .kgrid { fill: none; stroke: color-mix(in srgb, var(--ink) var(--mix-kgrid), var(--pbed)); stroke-width: .3; }
+:where(.board) .kgoal { fill: none; stroke: var(--ink); stroke-width: .5; } /* 블록 색과 겹치지 않게 글자색. */ /* 점선은 klotski.js에서 모서리에 맞춰 정한다 */
+:where(.board) .kwall { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
+:where(.board) .kpiece { cursor: grab; }
+@media (prefers-reduced-motion: no-preference) { :where(.board) .kpiece { transition: transform .12s ease-out; } }
+:where(.board) .kpiece rect { fill: var(--c); } /* 블록 사이 틈으로 바닥이 보여 따로 테두리를 두지 않는다 */
+:where(.board) .kpiece .ksel { fill: none; stroke: var(--on-ink); stroke-width: .9; visibility: hidden; } /* 단추로 밀 블록: 블록 안쪽에 들여 그려 블록 색에만 닿는다 */
+:where(.board) .kpiece.sel .ksel { visibility: visible; }
+
+/* 블록 기울이기 */
+:where(.board) .tcell { fill: var(--pbed); }
+:where(.board) .twall { fill: color-mix(in srgb, var(--ink) var(--mix-shade), var(--card)); }
+:where(.board) .ttarget { fill: none; stroke: var(--c); stroke-width: .9; } /* 점선은 tilt.js에서 모서리에 맞춰 정한다 */
+:where(.board) .tblock { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { :where(.board) .tblock { transition: transform .16s ease-out; } }
+:where(.board) .tblock rect { fill: var(--c); }
+:where(.board) .tnum { font-size: 5.6px; font-weight: 800; pointer-events: none; }
+:where(.board) .ttnum { font-size: 4px; font-weight: 800; fill: var(--ink); pointer-events: none; }
+:where(.board) .tdot { fill: transparent; }
+:where(.board) .tblock.home .tdot { fill: var(--card); }
+
+/* 배관 돌리기 */
+:where(.board) .pcell { fill: var(--pbed); stroke: var(--line); stroke-width: .3; }
+:where(.board) .ptile { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { :where(.board) .ptile { transition: transform .15s ease-out; } }
+:where(.board) .pipe { stroke: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke-width: 1.7; stroke-linecap: butt; fill: none; } /* 물이 닿아도 굵기는 그대로: 색과 밝기로 구분한다 */
+/* 관이 꺾이는 가운데를 메우는 마디: 반지름 .3 원에 테를 둘러, 지름이 언제나 관 굵기와 같다 (마디가 관보다 불룩해 보이지 않게) */
+:where(.board) .pjoint { fill: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke: color-mix(in srgb, var(--ink) var(--mix-pipe), color-mix(in srgb, var(--line) 25%, var(--card))); stroke-width: 1.1; } /* 반지름 .3 + 테 절반 = 관 굵기 절반: 꺾이는 곳을 관 굵기로 메운다 */
+:where(.board) .ptile.lit { --c: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); }
+:where(.board) .ptile.pdone { --c: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 135); }
+:where(.board) .pjoint.end { fill: var(--pbed); stroke-width: .8; } /* 집이 없는 관 끝: 빈 동그라미 */
+:where(.board) .ptile.lit .pipe { stroke: var(--c); }
+:where(.board) .ptile.lit .pjoint { fill: var(--c); stroke: var(--c); }
+:where(.board) .ptile.pdone .pipe { stroke: var(--c); }
+:where(.board) .ptile.pdone .pjoint { fill: var(--c); stroke: var(--c); }
+:where(.board) .ptile.lit .pjoint.end, :where(.board) .ptile.pdone .pjoint.end { fill: color-mix(in srgb, var(--c) var(--mix-soft), var(--card)); }
+:where(.board) .phouse { fill: oklch(var(--pal-l) var(--pal-c) 45); stroke: var(--pbed); stroke-width: .3; pointer-events: none; } /* 얇은 바닥색 테: 관과 맞닿는 자리를 또렷이 */
+:where(.board) .phouse.lit { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); }
+:where(.board) .psrc { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); pointer-events: none; }
+:where(.board) .pleaks { pointer-events: none; }
+:where(.board) .pleak { fill: oklch(calc(var(--pal-l) - var(--pipe-dl)) var(--pal-c) 225); stroke: var(--card); stroke-width: .4; paint-order: stroke; } /* 새는 곳 물방울: 물 찬 관과 같은 물 색, 바탕색 테로 칸 선·판 테두리와 떼어 놓는다 */
+@media (prefers-reduced-motion: no-preference) {
+  :where(.board) .pleakset { animation: pleak .2s ease-out .12s backwards; } /* 새로 생긴 새는 곳만: 관이 다 돈 뒤에 나타난다 */
+  :where(.board) .pleak { animation: pdrip 1s ease-out var(--dl) infinite; } /* 물방울이 제자리에서 나타나 제 방향으로 흘러 나가며 흐려진다 */
+}
+@keyframes pleak { from { opacity: 0; } }
+@keyframes pdrip { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } } /* 물 나오는 곳: 물 찬 관과 같은 색이라 이어져 보인다 */
+
+/* 둘레 덩어리 세기 */
+:where(.board) .tpcell { fill: var(--card); }
+:where(.board) .tpcell.on { fill: var(--wall); }
+:where(.board) .tpdot { fill: color-mix(in srgb, var(--ink) 60%, var(--card)); pointer-events: none; }
+:where(.board) .tpclue { font-size: 5.4px; font-weight: 800; fill: var(--ink); }
+:where(.board) .tpclue.small { font-size: 4px; }
+:where(.board) .tpclue.err { fill: var(--bad); }
+
+/* 네 칸 조각 칠하기 */
+:where(.board) .lcell { fill: var(--card); }
+/* 칸 선 (PZ.cellLines): 칸 바탕과 따로 그려, 칠한 칸과 빈칸 사이 선이 양쪽에 고르게 걸친다 */
+:where(.board) .gline { fill: none; stroke: var(--line); stroke-width: .35; pointer-events: none; }
+:where(.board) .lcell.on { fill: color-mix(in srgb, var(--ink) var(--mix-shade), var(--card)); }
+:where(.board) .lcell.shape { fill: color-mix(in srgb, var(--c) var(--mix-shape), var(--card)); }
+:where(.board) .lletter { font-size: 6.2px; font-weight: 800; fill: rgb(0 0 0); } /* 모양 색은 어느 화면에서도 밝다 */
+:where(.board) .errline { stroke-width: .45; pointer-events: none; }
+
+/* 체스 말로 밝히기 */
+/* 어두운 칸은 회색, 밝힌 칸은 연한 노랑: 색이 아니라 밝기로도 구분된다 (APCA Lc 31) */
+:where(.board) .ccell { fill: color-mix(in srgb, var(--line) var(--mix-unlit), var(--card)); }
+:where(.board) .gline.c { stroke: var(--cline); stroke-width: .3; }
+:where(.board) .gline.thin { stroke-width: .3; } /* 배관 */
+:where(.board) .ccell.lit { fill: color-mix(in srgb, var(--lit-to) var(--mix-lit), var(--sel)); } /* 밝힌 칸: 고른 칸 색을 더 밝게 */
+:where(.board) .cwall { fill: var(--wall); }
+:where(.board) .cpiece { fill: var(--ink); fill-rule: evenodd; pointer-events: none; }
+
+/* 셈 길 찾기 */
+:where(.board) .ssign { fill: var(--card); } /* 기호 칸은 기호로 구분한다 (옅은 칠은 칸 선과 빈칸 사이에 끼어 구분되지 않는다) */
+/* 숫자·기호는 흰 테두리를 둘러 길 선 위에서도 흰 바탕 위 글자처럼 읽힌다 */
+:where(.board) .snum, :where(.board) .ssym { paint-order: stroke; stroke: var(--card); stroke-width: 1.4px; stroke-linejoin: round; }
+:where(.board) .snum { font-size: 6px; }
+:where(.board) .ssym { font-size: 6.6px; font-weight: 700; fill: var(--ink); }
+:where(.board) .spath { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } /* 반투명이면 겹친 곳에서 비슷한 색이 여럿 생긴다 */
+/* 길의 끝점: 길 색 고리 (끝점은 길마다 달라야 해서 눈에 띄게) */
+:where(.board) .send { fill: none; stroke-width: .9; pointer-events: none; }
+:where(.board) .send.first { stroke-width: 1.4; } /* 고리 바깥이 칸 선·판 테두리에 닿지 않게 (반지름 3.6) */
+:where(.board) .sval { font-size: 3px; font-weight: 800; fill: var(--ink); }
+:where(.board) .sval.err { fill: var(--bad); }
+
+@media (prefers-color-scheme: dark) {
+  /* 진주는 이름대로: 흰 진주는 밝게, 검은 진주는 판보다 어둡게 (밝은 테두리로 판과 구분) */
+  :where(.board) .pearl.white { fill: var(--ink); }
+  :where(.board) .pearl.black { fill: var(--paper); }
+  :where(.board) .pearl.white.err { fill: var(--card); } /* 틀린 흰 진주는 속을 비워 빨간 테두리가 안팎 모두 어두운 바탕에 닿게 */
+}
+}
+
+@layer mark {
+/* 규칙 오류: 색만으로 알리지 않는다. 칸·모양은 굵은 점 테두리, 글자는 밑줄 (PZ.errUnderline) */
+.board :is(rect, circle, path).err:not(.mdot, .crown, .op) { stroke-dasharray: 0 1.6; stroke-linecap: round; stroke-width: 1.1; }
+}

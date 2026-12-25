@@ -9,7 +9,7 @@ const THEMES = {
   glass: { title: '투명', note: '뒤가 비치고 휘어 보이는 단추', bits: true, parts: ['glass.woff2'], kb: 93 },
   material: { title: '추상', note: '둥글고 말랑한 도형과 부드러운 색', bits: true, parts: ['material.woff2', 'material-latin.woff2'], kb: 96 },
   winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, bits: true, parts: [], kb: 11 },
-  c64: { title: '레트로', note: '파란 화면과 브라운관의 줄무늬', parts: ['c64.woff2', 'c64-small.woff2'], kb: 31 },
+  c64: { title: '레트로', note: '사무실에 놓인 브라운관 모니터', parts: ['c64.woff2', 'c64-small.woff2'], kb: 38 },
   crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', parts: ['crayon-draw.js', 'crayon.bin', 'crayon.woff2'], kb: 60 },
   aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, parts: [], kb: 27 },
 };

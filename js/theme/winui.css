@@ -1,7 +1,7 @@
 /* WinUI 테마의 색·글꼴·모양 (winui.js). 화면 짜임은 theme.css가 맡는다.
    원본(microsoft-ui-xaml)의 색은 반투명한 흰색과 검은색이다. 여기서는 바탕(#f3f3f3, #202020)에 얹었을 때의 값을 적는다: 글자 대비를 잴 수 있고 겹쳐 그려도 색이 달라지지 않는다.
    --fill: 바탕, --over: 마우스를 올렸을 때, --down: 눌렀을 때, --rim: 테두리 [옅은 쪽, 짙은 쪽, 짙은 쪽이 아래면 1], --tone: 테두리 색, --veil: 0이면 올렸을 때만 바탕이 생긴다, --glass: 뒤가 비치는 판(아크릴) */
-
+@layer theme {
 /* 윈도우에서는 시스템 글꼴(Segoe UI Variable과 맑은 고딕). 사용권 때문에 사이트에 담을 수 없어, 그 밖의 기기에서는 유리 테마와 같은 글꼴을 받는다 */
 @font-face { font-family: "Simsim Sans"; src: url(glass.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
 :is(:root, .themeread).winui { font-family: "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Segoe UI Symbol", "Simsim Sans", sans-serif; }
@@ -32,7 +32,7 @@
 
 /* ---- 글자 ---- 제목은 Display, 굵기는 보통과 SemiBold 둘뿐 */
 .winui :is(.pagetitle, .donebig, .cardtitle, .titlebar h1, .sheettitle, .goal, .key, .board text) { font-family: "Segoe UI Variable Display", "Segoe UI", "Malgun Gothic", "Segoe UI Symbol", "Simsim Sans", sans-serif; }
-.winui :is(.pagetitle, .donebig, .titlebar h1, .sheettitle, .goal, .themeopt b, .themestate, .creditrow dt, .sheet h3) { font-weight: 600; letter-spacing: 0; }
+.winui :is(.pagetitle, .donebig, .titlebar h1, .sheettitle, .goal, .themeopt b, .themestate, .creditrow dt, .sheet:where(dialog) h3) { font-weight: 600; letter-spacing: 0; }
 .winui :is(.pagetitle, .titlebar h1, .donebig) { font-size: 1.75rem; line-height: 36px; } /* Title 28/36 */
 .winui .sheettitle { font-size: 1.25rem; line-height: 28px; margin-bottom: 12px; } /* Subtitle 20/28 */
 .winui .goal { font-size: 1.25rem; line-height: 1.5; }
@@ -86,11 +86,11 @@
 .winui .foot button { color: var(--ink); text-decoration: none; min-height: var(--h1); padding: 0 11px; }
 
 /* ---- 창 ---- 위는 내용, 아래는 한 단계 짙은 단추 줄 (ContentDialog) */
-.winui :is(.sheet, .done), .winui .sheet.early { --fill: var(--layer); --base: var(--paper); --rim: .06 .06 1; --round: 8px; box-sizing: border-box; background: none; border: 0; padding: 24px; width: min(calc(100% - 32px), 460px); max-width: 548px; margin: auto; text-align: left; }
+.winui :is(.sheet:where(dialog), .done:where(dialog)), .winui .sheet:where(dialog).early { --fill: var(--layer); --base: var(--paper); --rim: .06 .06 1; --round: 8px; box-sizing: border-box; background: none; border: 0; padding: 24px; width: min(calc(100% - 32px), 460px); max-width: 548px; margin: auto; text-align: left; }
 .winui .sheetactions { justify-content: flex-end; margin: 24px -24px 0; padding: 24px 24px 0; }
 .winui .sheetactions .btn { width: calc(50% - 4px); }
 .winui dialog .btn { min-height: var(--h1); padding: 0 11px; }
-.winui .done .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 24px -24px 0; padding: 24px 24px 0; }
+.winui .done:where(dialog) .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 24px -24px 0; padding: 24px 24px 0; }
 .winui .keyhelp { border-top-color: var(--line); }
 /* 스테이지 고르기: 단추 밑에 펼쳐지는 비치는 판 (Flyout) */
 .winui #bstage { anchor-name: --stage; }
@@ -133,54 +133,55 @@
 
 /* ---- 판 ---- 내용 층 위의 판. 받침과 1px 테두리는 캔버스가 판 둘레에 그리므로 판 크기는 그대로다 */
 .winui .board { background: var(--card); --round: 1px; }
-.winui .corners { display: inline; fill: var(--card); pointer-events: none; }
-.winui .frame { stroke: color-mix(in srgb, var(--ink) 62%, var(--card)); stroke-width: .4; rx: 1.2px; }
-.winui .cell { stroke-width: .25; }
-.winui .gline { stroke-width: .25; }
-.winui .gline.kw { stroke: var(--kedge); stroke-width: .4; }
-.winui .cell.boxed { stroke: color-mix(in srgb, var(--ink) 30%, var(--card)); stroke-width: .3; rx: 1px; }
-.winui .cell.boxed:not(.sel) { fill: color-mix(in srgb, var(--ink) 4%, var(--card)); }
-.winui .num { font-weight: 400; }
-.winui .num.given { font-weight: 600; }
-.winui :is(.clue, .tpclue, .tnum, .ttnum, .sval, .hnum, .nclue, .kclue, .lletter, .islandnum) { font-weight: 600; }
-.winui .kcur { stroke: var(--accent); stroke-width: .9; rx: 1px; }
-.winui .errbox { rx: 1px; }
-.winui :is(.path, .spath) { stroke-width: 2.8; }
-.winui .end { stroke-width: .9; }
-.winui .mline { stroke-width: 1.8; }
-.winui .bridge { stroke: color-mix(in srgb, var(--ink) 78%, var(--card)); }
-.winui .island { stroke-width: .5; }
-.winui .pearl { stroke-width: .45; }
-.winui :is(.bin, .seen) { rx: 1.2px; }
-.winui :is(.bin, .seen).v0 { fill: color-mix(in srgb, var(--ink) 3%, var(--card)); stroke: color-mix(in srgb, var(--ink) 26%, var(--card)); }
-.winui .piece { rx: 1.2px; stroke-width: .5; }
-.winui .piece.drag { fill: color-mix(in srgb, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-drag), transparent); }
-.winui .sblock { rx: 1px; }
-.winui .kpiece .ksel { stroke: var(--ksel); }
-.winui .qwall { stroke-width: .6; }
-.winui .kS { --c: oklch(var(--pal-l) var(--pal-c) 145) !important; }
-.winui .kpiece rect { rx: 1.2px; --pal-l: var(--block-l); }
-.winui .tblock rect { rx: 1.2px; }
-.winui .pipe { stroke-width: 2.1; }
-.winui .pjoint:not(.end) { stroke-width: 1.5; }
-.winui .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
-.winui .ccell { fill: var(--unlit); }
-.winui .ccell.lit { fill: var(--lit); }
+.winui :where(.board) .corners { display: inline; fill: var(--card); pointer-events: none; }
+.winui :where(.board) .frame { stroke: color-mix(in srgb, var(--ink) 62%, var(--card)); stroke-width: .4; rx: 1.2px; }
+.winui :where(.board) .cell { stroke-width: .25; }
+.winui :where(.board) .gline:where(:not(.kb, .c, .thin)) { stroke-width: .25; }
+.winui :where(.board) .gline.kw { stroke: var(--kedge); stroke-width: .4; }
+.winui :where(.board) .cell.boxed { stroke: color-mix(in srgb, var(--ink) 30%, var(--card)); stroke-width: .3; rx: 1px; }
+.winui :where(.board) .cell.boxed:not(.sel) { fill: color-mix(in srgb, var(--ink) 4%, var(--card)); }
+.winui :where(.board) .num:where(:not(.user)) { font-weight: 400; }
+.winui :where(.board) .num.given { font-weight: 600; }
+.winui :where(.board) :is(.clue, .tpclue, .tnum, .ttnum, .sval, .hnum, .nclue, .kclue, .lletter, .islandnum) { font-weight: 600; }
+.winui :where(.board) .kcur { stroke: var(--accent); stroke-width: .9; rx: 1px; }
+.winui :where(.board) .errbox { rx: 1px; }
+.winui :where(.board) :is(.path, .spath) { stroke-width: 2.8; }
+.winui :where(.board) .end:where(:not(.ok, .pjoint)) { stroke-width: .9; }
+.winui :where(.board) .mline { stroke-width: 1.8; }
+.winui :where(.board) .bridge { stroke: color-mix(in srgb, var(--ink) 78%, var(--card)); }
+.winui :where(.board) .island:where(:not(.sel)) { stroke-width: .5; }
+.winui :where(.board) .pearl { stroke-width: .45; }
+.winui :where(.board) :is(.bin, .seen) { rx: 1.2px; }
+.winui :where(.board) :is(.bin, .seen).v0 { fill: color-mix(in srgb, var(--ink) 3%, var(--card)); stroke: color-mix(in srgb, var(--ink) 26%, var(--card)); }
+.winui :where(.board) .piece { rx: 1.2px; stroke-width: .5; }
+.winui :where(.board) .piece.drag { fill: color-mix(in srgb, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-drag), transparent); }
+.winui :where(.board) .sblock { rx: 1px; }
+.winui :where(.board) .kpiece .ksel { stroke: var(--ksel); }
+.winui :where(.board) .qwall { stroke-width: .6; }
+.winui :where(.board) .kS { --c: oklch(var(--pal-l) var(--pal-c) 145) !important; }
+.winui :where(.board) .kpiece rect { rx: 1.2px; --pal-l: var(--block-l); }
+.winui :where(.board) .tblock rect { rx: 1.2px; }
+.winui :where(.board) .pipe { stroke-width: 2.1; }
+.winui :where(.board) .pjoint:not(.end) { stroke-width: 1.5; }
+.winui :where(.board) .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
+.winui :where(.board) .ccell { fill: var(--unlit); }
+.winui :where(.board) .ccell.lit { fill: var(--lit); }
 /* 내가 칠한 칸은 강조색, 처음부터 있던 벽은 먹색 */
 :root.winui { --bad-on-paint: var(--bad-on-shade); --paint: var(--main); }
-.winui :is(.ncell, .tpcell, .lcell).on { fill: var(--paint); }
-.winui .gline.on { stroke: color-mix(in srgb, var(--card) 42%, var(--paint)); }
-.winui .kblack { stroke: var(--kedge); stroke-width: .4; }
-.winui .kwall { stroke-linecap: round; stroke-width: .8; }
-@media (prefers-reduced-motion: no-preference) { .winui :is(.kpiece, .tblock, .ptile) { transition: transform .25s cubic-bezier(0, 0, 0, 1); } }
+.winui :where(.board) :is(.ncell, .tpcell, .lcell).on { fill: var(--paint); }
+.winui :where(.board) .gline.on { stroke: color-mix(in srgb, var(--card) 42%, var(--paint)); }
+.winui :where(.board) .kblack { stroke: var(--kedge); stroke-width: .4; }
+.winui :where(.board) .kwall { stroke-linecap: round; stroke-width: .8; }
+@media (prefers-reduced-motion: no-preference) { .winui :where(.board) :is(.kpiece, .tblock, .ptile) { transition: transform .25s cubic-bezier(0, 0, 0, 1); } }
 
 /* 세로로 쌓는 화면 */
 @media not (((min-width: 960px) and (min-height: 600px)) or ((max-height: 560px) and (min-width: 600px))) {
   .winui .themefoot { padding-top: 10px; }
 }
 @media (prefers-contrast: more) {
-  .winui :is(.playhead .back, #brules, .stagenav > *, .themefoot .btn, .toast, .sheet, .done, .card, .key) { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .winui :is(.playhead .back, #brules, .stagenav > *, .themefoot .btn, .toast, .sheet:where(dialog), .done:where(dialog), .card, .key) { outline: 2px solid var(--ink); outline-offset: -2px; }
 }
 @media (prefers-reduced-motion: reduce) { .winui .toast { translate: 0; transition: display .1s allow-discrete, overlay .1s allow-discrete, opacity .1s; } }
 @media (min-width: 960px) and (min-height: 600px), (max-height: 560px) and (min-width: 600px) { .winui .themefoot .actions { gap: 8px; } .winui .themefoot .actions .btn { white-space: nowrap; } }
 @media (max-height: 560px) and (min-width: 600px) { .winui .themefoot .actions .btn { font-size: .8125rem; } }
+}

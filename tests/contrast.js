@@ -112,16 +112,22 @@ function parseColor(str, get = () => undefined) {
 const over = (c, bg) => { const a = c[3] === undefined ? 1 : c[3]; return [0, 1, 2].map((i) => Math.round(c[i] * a + bg[i] * (1 - a))); };
 
 const ref = arg('--ref');
-const read = (rel, at = ref) => (at ? execFileSync('git', ['show', `${at}:${rel}`], { cwd: root, encoding: 'utf8' }) : fs.readFileSync(path.join(root, rel), 'utf8'));
+const read = (rel, at = ref) => {
+  const text = at ? execFileSync('git', ['show', `${at}:${rel}`], { cwd: root, encoding: 'utf8' }) : fs.readFileSync(path.join(root, rel), 'utf8');
+  return rel.endsWith('.css') ? text.replace(/@layer [\w, ]+;/g, '').replace(/:where\(\.board\) |:where\(dialog\)/g, '') : text; // 규칙은 한정하는 말을 뺀 이름으로 찾는다. 레이어의 차례는 파일에 적은 차례와 같다
+};
 
 // 어두운 화면 덩어리(@media (prefers-color-scheme: dark) { … })를 떼어 낸다: 밝은 화면은 그것 없이,
 // 어두운 화면은 그것을 뒤에 붙여 (같은 이름의 값을 덮어써서) 잰다
 function splitDark(css) {
-  const i = css.search(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/);
-  if (i < 0) return [css, ''];
-  let k = css.indexOf('{', i) + 1, depth = 1;
-  for (; depth && k < css.length; k++) depth += css[k] === '{' ? 1 : css[k] === '}' ? -1 : 0;
-  return [css.slice(0, i) + css.slice(k), css.slice(css.indexOf('{', i) + 1, k - 1)];
+  let dark = '';
+  for (let i; (i = css.search(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/)) >= 0;) { // 레이어마다 하나씩 있다
+    let k = css.indexOf('{', i) + 1, depth = 1;
+    for (; depth && k < css.length; k++) depth += css[k] === '{' ? 1 : css[k] === '}' ? -1 : 0;
+    dark += css.slice(css.indexOf('{', i) + 1, k - 1);
+    css = css.slice(0, i) + css.slice(k);
+  }
+  return [css, dark];
 }
 // 테마(js/theme/<이름>.css)는 기본 규칙과 theme.css 위에 덮어쓴다. .themed와 .<이름> 아래의 규칙을 기본 규칙과 같은 이름으로 바꾸고 :is(…)를 풀어 뒤에 붙인다
 function themeCss(name) {
@@ -155,7 +161,7 @@ function load(at, dark = false, theme = '', own = {}) {
   Object.assign(vars, own);
   const resolve = (v) => v.replace(/var\((--[\w-]+)\)/g, (_, k) => resolve(vars[k]));
   // ctx: 그 칸에만 정한 이름 (퍼즐 파일이 style로 주는 --c 따위)
-  const col = (str, ctx = {}) => { const c = parseColor(str, (k) => ctx[k] ?? vars[k]); return theme === 'c64' && c[3] === 1 ? [...shown(c), 1] : c; }; // 코모도어 64는 열여섯 색 가운데 가장 가까운 것으로 보인다
+  const col = (str, ctx = {}) => { const c = parseColor(str, (k) => ctx[k] ?? vars[k]); return theme === 'c64' && c[3] === 1 ? [...shown(c, dark), 1] : c; }; // 코모도어 64는 화면마다의 열여섯 색 가운데 가장 가까운 것으로 보인다
   const cssv = (sel, prop, inherit, ctx) => {
     const r = rules.get(sel);
     if (r && !r[prop] && r['--f'] && (prop === 'fill' || prop === 'stroke')) return col(r['--f'], ctx); // 칸 색을 --f로 정하고 fill·stroke가 함께 쓰는 규칙

@@ -1,10 +1,25 @@
 // 화면 공통: 요소 찾기, 스크립트 주소 규칙, 규칙 글 그리기, 창 바깥 누르기
 export const $ = (id) => document.getElementById(id);
 
-/** 긴 일을 나눌 때: 화면이 다른 일(그리기, 누르기)을 할 틈을 준다 @returns {Promise<void>} */
-export const breathe = () => {
+/** 누르기 같은 급한 일에만 잠깐 자리를 비켜 준다. 화면은 그리지 않을 수 있다 @returns {Promise<void>} */
+export const rest = () => {
   const s = /** @type {any} */ (window).scheduler; // 없는 브라우저도 있다 (사파리)
   return s?.yield ? s.yield() : new Promise((r) => setTimeout(r));
+};
+let worked = 0, since = 0, share = 8; // 지난번 그린 뒤로 일한 시간, 지금 조각을 시작한 때, 한 장면에 일할 시간(ms)
+/** 긴 일을 나눌 때: 화면이 다른 일(그리기, 누르기)을 할 틈을 준다 */
+export const breathe = async () => {
+  // rest로 이은 조각은 브라우저가 그리기보다 먼저 돌려 한 장면 안에 줄줄이 붙는다. 그래서 share 넘게 일했으면 정말로 한 장면을 그리게 한다 (안 그리는 탭에서는 50ms만 기다린다)
+  // 쉬는 동안은 일한 시간에 넣지 않는다: 넣으면 그리기가 느린 기기에서는 조각마다 한 장면씩 기다려 몇십 초가 걸린다
+  const now = performance.now();
+  worked += now - since;
+  if (document.hidden || worked <= share) await rest();
+  else {
+    worked = 0;
+    await new Promise((r) => { const late = setTimeout(r, 50); requestAnimationFrame(() => setTimeout(() => { clearTimeout(late); r(undefined); })); });
+    share = Math.min(Math.max(8, (performance.now() - now) / 4), 40); // 그리기가 느린 기기에서는 기다린 시간의 1/4까지 일한다: 8ms로 묶으면 일이 거의 나아가지 않는다
+  }
+  since = performance.now();
 };
 
 export const DIFF_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' };

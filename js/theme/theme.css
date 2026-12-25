@@ -1,8 +1,9 @@
 /* 테마가 함께 쓰는 화면 짜임 (js/theme/theme.js). 색·모양은 테마 파일(glass.css 따위)이 맡는다.
-   style.css가 뒤에 오므로 모든 규칙을 .themed 아래에 적어 이긴다. 테마 파일은 이 뒤에 온다 */
-/* 막대가 가린 높이. 쓰는 요소에만 적고(theme.js의 measure) 물려주지 않는다: <html>에 적으면 화면을 바꿀 때마다 문서 전체의 모양을 다시 계산한다 */
+   모든 규칙은 theme 레이어 안에 둔다 (style.css 첫머리). 그래서 기본 화면의 규칙을 늘 이긴다. 테마 파일은 이 뒤에 온다 */
 @property --theme-top { syntax: '*'; inherits: false; }
 @property --theme-bottom { syntax: '*'; inherits: false; }
+@layer theme {
+/* 막대가 가린 높이. 쓰는 요소에만 적고(theme.js의 measure) 물려주지 않는다: <html>에 적으면 화면을 바꿀 때마다 문서 전체의 모양을 다시 계산한다 */
 /* ---- 화면 짜임 ---- 내용은 캔버스 안에, 막대와 단추는 그 위에 고정 */
 /* 캔버스 셋의 높이는 휴대폰의 막대가 다 접혔을 때의 것(100lvh)으로 늘 같다: 막대가 움직여도 다시 그리지 않는다. 화소에 꼭 맞춘 값은 theme.js의 size가 적는다 */
 .themed .themepage { position: fixed; inset: 0 0 auto; width: 100%; height: 100lvh; display: block; z-index: 0; touch-action: pan-y pinch-zoom; }
@@ -33,10 +34,10 @@
 /* ---- 창과 알림 ---- 바탕과 움직임은 theme.js가 맡는다 */
 .themed .shade { background: none; }
 .themed .themelid { display: none; position: fixed; inset: 0 0 auto; width: 100%; height: 100lvh; z-index: 19; pointer-events: none; } /* 창의 바탕. 막대의 글자(5)보다 위, 창의 글(21)보다 아래라서 창이 글자를 정말로 덮는다 */
-.themed .sheet[open], .themed .sheet, .themed .done, .themed .done[open] { transition: display .5s allow-discrete; } /* 닫힌 뒤에도 단추로 되돌아갈 때까지 남아 있는다. 움직임은 theme.js가 맡는다 */
+.themed .sheet:where(dialog)[open], .themed .sheet:where(dialog), .themed .done:where(dialog), .themed .done:where(dialog)[open] { transition: display .5s allow-discrete; } /* 닫힌 뒤에도 단추로 되돌아갈 때까지 남아 있는다. 움직임은 theme.js가 맡는다 */
 :root.themeopen .toast { background: var(--fill, var(--card)); } /* 캔버스가 그리는 바탕은 창의 글보다 아래다: 창이 열려 있으면 알림이 제 바탕을 갖는다 */
 .themed dialog:not([open]) { pointer-events: none; }
-.themed :is(.sheet, .sheet *) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 38%, transparent) transparent; }
+.themed :is(.sheet:where(dialog), .sheet:where(dialog) *) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 38%, transparent) transparent; }
 
 /* 켤 때 잠깐 두는 준비 (theme.js): 커지는 카드가 덮은 막대 글자의 오림, 자라는 창의 마스크 */
 .themed .themedrill { position: fixed; z-index: 6; left: 4px; top: 4px; width: 60px; height: 40px; opacity: .012; pointer-events: none; will-change: transform; }
@@ -47,11 +48,11 @@
 
 /* ---- 둥근 것 ---- 크롬은 둥글게 오려 내는 그림(둥근 요소의 그림자, 둥근 판과 창 안의 내용)을 처음 그릴 때 0.2~0.7초 멈춘다.
    그래서 판과 창은 네모로 두고 --round만 적는다. 둥근 모양과 그림자는 캔버스가 그린다 (theme.js의 drops) */
-.themed :is(.sheet, .done, .board) { border-radius: 0; outline: 0; filter: none; }
-.themed .sheet { padding: 22px 24px 20px; }
-.themed .done { padding: 26px 30px; }
+.themed :is(.sheet:where(dialog), .done:where(dialog), .board) { border-radius: 0; outline: 0; filter: none; }
+.themed .sheet:where(dialog) { padding: 22px 24px 20px; }
+.themed .done:where(dialog) { padding: 26px 30px; }
 @media (max-width: 520px) and (min-height: 561px) { .themed .stagesheet { padding: 18px 16px max(16px, env(safe-area-inset-bottom)); } }
-.themed :is(.sheet, .done) > * { --round: initial; }
+.themed :is(.sheet:where(dialog), .done:where(dialog)) > * { --round: initial; }
 .themed .board:focus-visible { outline: none; } /* 초점 테두리도 받침과 함께 캔버스가 그린다 */
 .themed .cards > li::before { content: none; }
 
@@ -104,4 +105,5 @@
   .themed .credits { padding-top: 60px; }
   .themed :is(.playhead, .themefoot, .creditbar) { --bar-y: 8px; }
   .themed.playing .themeworld { padding-top: 0; }
+}
 }

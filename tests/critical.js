@@ -1,6 +1,7 @@
 // 첫 화면(목록, 또는 퍼즐 주소로 바로 열었을 때의 빈 판)에 쓰는 규칙만 style.css에서 뽑는다. tests/readme.js가 index.html의 <style>과 CSP 해시에 적는다.
 // CSS를 따로 받으면 느린 네트워크에서 한 번 더 오가야 첫 화면이 그려지므로, 첫 화면 것만 HTML에 함께 보낸다.
 // 고르는 법: 목록 화면과 빈 퍼즐 화면(#play)에서 보이는 태그·클래스·id만으로 된 선택자를 남긴다. 넉넉히 남기고(모르는 꼴은 남김), 다음만 뺀다.
+// @layer는 차례와 덩어리를 그대로 옮긴다: 나중에 오는 style.css와 테마가 같은 레이어에 이어진다.
 //  - 거기에 없는 것을 가리키는 선택자, :has(…), :hover·:active(그 전에 style.css가 온다)
 //  - 남은 규칙이 쓰지 않는 변수와 @keyframes, @starting-style
 const crypto = require('crypto');
@@ -14,7 +15,11 @@ function blocks(css) {
     if (ch === '"' || ch === "'") { i = css.indexOf(ch, i + 1); if (i < 0) throw new Error('닫히지 않은 따옴표'); }
     else if (ch === '{') { if (!depth++) open = i; }
     else if (ch === '}' && !--depth) { out.push({ head: css.slice(start, open).trim(), body: css.slice(open + 1, i).trim() }); start = i + 1; }
-    else if (ch === ';' && !depth) throw new Error('블록이 없는 @규칙은 다루지 않습니다: ' + css.slice(start, i));
+    else if (ch === ';' && !depth) {
+      const head = css.slice(start, i).trim();
+      if (!/^@layer\b/.test(head)) throw new Error('블록이 없는 @규칙은 다루지 않습니다: ' + head);
+      out.push({ head, body: null }); start = i + 1; // 레이어의 차례
+    }
   }
   if (depth || css.slice(start).trim()) throw new Error('style.css의 괄호가 맞지 않습니다');
   return out;
@@ -65,7 +70,8 @@ function critical(css, html) {
   };
   // 규칙을 고른다: { head, decls } 또는 { head, rules }
   const pick = (text) => blocks(text).map(({ head, body }) => {
-    if (/^@(media|supports)\b/.test(head)) { const rules = pick(body); return rules.length ? { head, rules } : null; }
+    if (body === null) return { head, order: true };
+    if (/^@(media|supports|layer)\b/.test(head)) { const rules = pick(body); return rules.length ? { head, rules } : null; }
     if (/^@keyframes\b/.test(head)) return { head, frames: body.replace(/\s+/g, ' ') };
     if (head[0] === '@') return null;
     const sels = split(head, ',').filter(wanted);
@@ -86,6 +92,7 @@ function critical(css, html) {
   const keep = (d) => !d.startsWith('--') || used.has(d.slice(0, d.indexOf(':')));
   const animated = (name) => all.some((d) => /^animation(-name)?:/.test(d) && new RegExp(`(^|[\\s,:])${name}($|[\\s,])`).test(d));
   const print = (rs) => rs.map((r) => {
+    if (r.order) return r.head.replace(/,\s+/g, ',') + ';';
     if (r.frames) return animated(r.head.split(/\s+/)[1]) && `${r.head}{${r.frames}}`;
     const inner = r.rules ? print(r.rules) : r.decls.filter(keep).map((d) => d.replace(/\s+/g, ' ').replace(/^([\w-]+): /, '$1:')).join(';');
     return inner && `${r.head.replace(/\s+/g, ' ')}{${inner}}`;
@@ -94,4 +101,4 @@ function critical(css, html) {
   if (/<\//.test(out)) throw new Error('<style> 안에 넣을 수 없는 글자가 있습니다');
   return { css: out, hash: 'sha256-' + crypto.createHash('sha256').update(out).digest('base64') };
 }
-module.exports = { critical };
+module.exports = { critical, blocks, split };

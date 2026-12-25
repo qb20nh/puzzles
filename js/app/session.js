@@ -297,7 +297,7 @@ async function behind(svg, height) {
   svg.getBoundingClientRect(); // 판이 들어올 자리를 먼저 배치한다
   await breathe();
   window.dispatchEvent(new Event('resize')); // 자리가 생겼으니 크기를 맞춘다 (PZ.crisp)
-  // 한 번에 놓는 양은 걸린 시간을 보고 정한다: 느린 기기에서도 한 번이 50ms(멈칫함이 느껴지는 길이)를 넘지 않게
+  // 한 번에 놓는 양은 걸린 시간을 보고 정한다: 느린 기기에서도 한 번이 한 장면(16ms)을 크게 넘지 않게
   for (let i = 0, many = 24; i < parts.length;) {
     await breathe();
     const t0 = performance.now(), from = i;
@@ -306,7 +306,7 @@ async function behind(svg, height) {
     await null;
     svg.getBoundingClientRect();
     const ms = performance.now() - t0;
-    many = Math.max(12, Math.min(many * 2, Math.round(many * 25 / Math.max(ms, 1))));
+    many = Math.max(12, Math.min(many * 2, Math.round(many * 12 / Math.max(ms, 1))));
   }
   if (tab !== null) svg.setAttribute('tabindex', tab);
   await breathe();

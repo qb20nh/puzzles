@@ -1,5 +1,5 @@
 // 규칙 창. 규칙은 판 위를 차지하지 않고 창으로 본다. 처음 여는 퍼즐이면 문제를 다 만든 뒤 저절로 한 번 연다
-import { $, richText, breathe, openDialog, openTop } from './dom.js';
+import { $, richText, breathe, rest, openDialog, openTop } from './dom.js';
 import { rulesShown, markRules } from './store.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
@@ -21,7 +21,7 @@ dlg.addEventListener('close', () => {
 });
 $('brules').addEventListener('click', async () => {
   const from = location.hash;
-  await readyRules(); // 대개 이미 익혀 두었다. 아직이면 화면을 멈추지 않고 마저 익힌 뒤 연다
+  await soon(readyRules); // 대개 이미 익혀 두었다. 아직이면 화면을 멈추지 않고 마저 익힌 뒤 연다
   if (!openDialog() && !$('play').hidden && location.hash === from) openTop(dlg); // 그사이 다른 판으로 갔으면 열지 않는다
 });
 
@@ -52,10 +52,14 @@ export function setGoalOnly(c) {
 
 // 창을 열면 규칙 글을 한 번에 배치하느라 느린 휴대폰이 잠깐 멈춘다 (처음 보는 한글 글자마다 시간이 든다).
 // 열기 전에 글 조각을 하나씩 재어 글자를 미리 익혀 둔다. 조각 사이에는 화면이 다른 일을 할 수 있다
-/** @param {[string, Element][]} parts 글과, 그 글꼴로 보일 요소. 글 안의 <b>…</b>는 굵은 글씨로 잰다 */
-export async function warm(parts) {
+let hurry = 0; // 규칙 창이 열리기를 기다리는 사람이 있다: 장면을 기다리지 않고 익힌다 (장면마다 기다리면 느린 기기에서 창이 몇 초 늦게 열린다)
+/** @param {() => Promise<void>} job */
+const soon = async (job) => { hurry++; try { await job(); } finally { hurry--; } };
+/** @param {[string, Element][]} parts 글과, 그 글꼴로 보일 요소. 글 안의 <b>…</b>는 굵은 글씨로 잰다 @param {boolean} [mine] 규칙 창의 글인지. 창을 기다리는 동안 이것만 서두른다 (다른 창의 글까지 서두르면 순서가 섞여 더 늦다) */
+export async function warm(parts, mine) {
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return;
+  let from = performance.now();
   for (const [text, el] of parts) {
     ctx.font = getComputedStyle(el).font;
     const plain = ctx.font;
@@ -63,7 +67,8 @@ export async function warm(parts) {
       ctx.font = (i % 2 ? 'bold ' : '') + plain;
       // 브라우저는 낱말마다 잰 것을 기억하므로 낱말 사이에서만 끊는다
       for (const bit of part.replace(/<br>/g, ' ').match(/\S+/g) || []) {
-        await breathe();
+        // 서두를 때는 40ms마다만 비켜 준다: 낱말마다 비켜 주면 그때마다 느린 장면이 끼어든다
+        if (!mine || !hurry) { await breathe(); from = performance.now(); } else if (performance.now() - from > 40) { await rest(); from = performance.now(); }
         ctx.measureText(bit);
       }
     }
@@ -79,14 +84,14 @@ export const textsIn = (box) => {
 let readyFor = '', ready = Promise.resolve();
 export function readyRules() {
   const id = rules.dataset.id || '';
-  if (readyFor !== id) { readyFor = id; ready = warm(textsIn(dlg)); }
+  if (readyFor !== id) { readyFor = id; ready = warm(textsIn(dlg), true); }
   return ready;
 }
 
 /** 퍼즐 파일이 왔을 때: 미리 열어 둔 규칙 창(js/boot.js)에 규칙 글을 채운다 @param {Puzzle} p */
 export async function fillEarly(p) {
   if (!dlg.classList.contains('wait')) return;
-  await warm([...p.rules, ...p.howto].map((s) => /** @type {[string, Element]} */ ([s, rules])).concat(textsIn(dlg)));
+  await soon(() => warm([...p.rules, ...p.howto].map((s) => /** @type {[string, Element]} */ ([s, rules])).concat(textsIn(dlg)), true));
   if (wanted !== p.id) return; // 그사이 다른 퍼즐로 갔다: 그 퍼즐의 규칙을 덮어쓰지 않는다
   setRules(p);
   dlg.querySelector('.rwait')?.remove();
@@ -114,6 +119,6 @@ export function rulesWith(c, p) {
 /** 처음 여는 퍼즐이면 규칙 창을 연다 (다른 창이 열려 있거나 그 퍼즐 화면이 아니면 그냥 넘어간다) @param {Puzzle} p @param {() => boolean} here 아직 그 판을 보고 있는지 */
 export async function firstRules(p, here) {
   if (openDialog() || rulesShown(p.id)) return; // 판이 오기 전에 번호 창을 열었으면 규칙은 다음에 이 퍼즐을 열 때 보인다
-  await readyRules();
+  await soon(readyRules);
   if (here() && !openDialog() && !$('play').hidden) { markRules(p.id); openTop(dlg, true); auto = true; }
 }

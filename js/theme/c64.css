@@ -1,19 +1,27 @@
 /* 코모도어 64 테마의 배치와 색 (c64.js). 여기의 1px은 화면의 점 하나다: 화면 전체가 384×272점(세로로 긴 화면은 폭 272~416)이고, 브라운관에 비출 때 커진다.
-   밝은 화면과 어두운 화면이 같다. 색은 그 컴퓨터의 열여섯 색뿐이고, 섞은 색은 c64.js가 가장 가까운 것으로 바꾼다.
+   색은 밝은 화면과 어두운 화면에 따로 고른 열여섯 색뿐이고(c64.js의 DAY와 NIGHT), 섞은 색은 c64.js가 가장 가까운 것으로 바꾼다.
    style.css가 뒤에 오고 창의 크기에 따라 배치가 달라지므로, 모든 규칙을 :root.c64 아래에 적고 배치를 처음부터 다시 정한다 */
+@layer theme {
 @font-face { font-family: "Simsim Pixel"; src: url(c64.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Simsim Pixel Small"; src: url(c64-small.woff2) format("woff2"); font-display: swap; }
 :is(:root, .themeread).c64 { font-family: "Simsim Pixel", monospace; font-synthesis: none; font-feature-settings: "cv08"; } /* cv08: 빗금 없는 0. 빗금이 있으면 8로 보인다 */
 :root.c64 {
-  color-scheme: dark; scrollbar-width: none; background: #16130f;
+  color-scheme: light; scrollbar-width: none; background: #16130f;
+  --paper: #eceefc; --ink: #14115a; --muted: #14115a; --line: #5a55d6; --accent: #0a4a1c; --good: #0a4a1c; --bad: #6a0818; --sel: #fbf08a; --card: #fff; --on-ink: #fff;
+  --rim: #5a55d6; --hi: #7d2189; --edge: 8px; --bar: 24px;
+  --cline: #a8aac2; --gridline: #a8aac2; --ptone: #c1bff3; --pipe0: #9193a8; --water: #1d3f9c; --flow: #0a4a1c; --pbed: #fff; --mix-jig: 22%; --mix-qgrid: 23%; --mix-shape: 56%; --mix-piece: 24%; --unlit: #c1bff3; --lit: #fff; --cgrid: #5a55d6;
+  --r-s: 0px; --r-m: 0px; --r: 0px; --r-l: 0px;
+}
+@media (prefers-color-scheme: dark) { :root.c64 {
+  color-scheme: dark;
   --paper: #2e2c9b; --ink: #fff; --muted: #fff; --line: #706deb; --accent: #a9ff9f; --good: #a9ff9f; --bad: #ffc9cc; --sel: #553800; --card: #000; --on-ink: #000;
-  --rim: #706deb; --hi: #edf171; --edge: 8px; --bar: 24px;
+  --hi: #edf171;
   --pal-l: .78; --pal-c: .13;
   --wall: #b2b2b2; --bin-up: .1; --bin-down: .16; --kwall: #2e2c9b; --kon: #fff; --kin: #000;
   --mix-soft: 40%; --mix-region: 58%; --mix-shape: 100%; --mix-quiet: 48%; --mix-shade: 48%; --lit-to: #999061; --mix-lit: 100%; --mix-unlit: 0%; --mix-link: 60%; --mix-qgrid: 34%; --mix-kgrid: 48%; --mix-piece: 52%; --mix-tint: 46%; --mix-pipe: 48%; --pipe-dl: -.1; --mix-bed: 0%;
-  --bad-on-grey: #fff; --bad-on-light: #000; --bad-on-mid: #fff; --bad-on-shade: #000; --cline: #b2b2b2;
-  --r-s: 0px; --r-m: 0px; --r: 0px; --r-l: 0px;
-}
+  --bad-on-grey: #fff; --bad-on-light: #000; --bad-on-mid: #fff; --bad-on-shade: #000;
+  --cline: #b2b2b2; --gridline: #b2b2b2; --ptone: #8e5029; --pipe0: #999061; --water: #bce7e4; --flow: #a9ff9f; --pbed: color-mix(in srgb, var(--ink) var(--mix-bed), var(--card)); --mix-jig: 42%; --unlit: var(--card); --lit: #999061; --cgrid: #b2b2b2;
+} }
 
 /* ---- 화면 ---- */
 :root.c64 .c64low { position: fixed; top: 0; left: 0; width: 0; height: 100svh; visibility: hidden; } /* 주소창이 있을 때의 높이를 재는 자 */
@@ -29,7 +37,7 @@
 :root.c64.playing .c64track { top: var(--edge); }
 :root.c64 .c64thumb { width: 6px; background: var(--ink); }
 :root.c64 .c64tv * { font-size: 16px; font-weight: 400; letter-spacing: 0; line-height: 20px; transition: none; filter: none; text-box: normal; text-underline-offset: 2px; font-feature-settings: "cv08"; }
-:root.c64 :is(a, button, [tabindex]):focus-visible { outline: 2px solid var(--hi); outline-offset: 0; }
+:root.c64 :is(a, button, [tabindex]:not(h1)):focus-visible { outline: 2px solid var(--hi); outline-offset: 0; }
 :root.c64 :is(main, #ptitle, #ctitle):focus { outline: none; }
 :root.c64.c64mouse, :root.c64.c64mouse * { cursor: none; } /* 커서는 화면 안에 그린다 (c64.js) */
 :root.c64 .visually-hidden { font-size: 1px; line-height: 1px; }
@@ -89,6 +97,7 @@
 :root.c64 .stagestep { width: 24px; }
 :root.c64 .stagenow { flex: 1; min-width: 88px; }
 :root.c64 .statusinfo { margin: 0; gap: 0; align-items: flex-end; line-height: 18px; }
+:root.c64 .status.failed .statusinfo { align-items: flex-start; }
 :root.c64 :is(#pinfo, .timebtn, .timebtn *) { line-height: 18px; }
 :root.c64 #pinfo { font-size: 16px; min-height: 18px; white-space: normal; text-align: right; overflow: visible; text-wrap: balance; }
 :root.c64 .timebtn { border-radius: 0; text-decoration: none; }
@@ -162,12 +171,12 @@
 /* ---- 창과 알림 ---- 뒤는 한 점 걸러 검게 (8×8 바둑무늬 그림. 그러데이션으로 만들면 처음 그릴 때 그래픽 쪽이 0.7초 멈춘다) */
 :root.c64 .shade { position: absolute; inset: 0; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEUAAAAAAAClZ7nPAAAAAnRSTlMA/1uRIrUAAAANSURBVHjaY1jFEIqMASFEA/0G3QW9AAAAAElFTkSuQmCC) 0 0 / 8px 8px; image-rendering: pixelated; }
 :root.c64 dialog { position: absolute; inset: 0; margin: auto; }
-:root.c64 :is(.sheet, .done), :root.c64 .stagesheet { width: calc(100% - 40px); max-width: 320px; max-height: calc(100% - 32px); padding: 10px 12px 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); outline: 2px solid #000; outline-offset: 0; filter: none; transform: none; opacity: 1; scrollbar-width: none; }
+:root.c64 :is(.sheet:where(dialog), .done:where(dialog)), :root.c64 .stagesheet { width: calc(100% - 40px); max-width: 320px; max-height: calc(100% - 32px); padding: 10px 12px 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); outline: 2px solid #000; outline-offset: 0; filter: none; transform: none; opacity: 1; scrollbar-width: none; }
 :root.c64 dialog:not([open]) { display: none; }
-:root.c64 .sheet.early { margin: auto; }
+:root.c64 .sheet:where(dialog).early { margin: auto; }
 :root.c64 .sheettitle { min-height: 20px; margin: 0 0 4px; color: var(--hi); }
 :root.c64 .goal { margin: 0 0 8px; }
-:root.c64 .sheet h3 { margin: 8px 0 2px; color: var(--accent); }
+:root.c64 .sheet:where(dialog) h3 { margin: 8px 0 2px; color: var(--accent); }
 :root.c64 .rlist { padding-left: 16px; }
 :root.c64 .keyhelp { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--rim); }
 :root.c64 .keyhelp b { color: var(--accent); }
@@ -189,10 +198,10 @@
 :root.c64 .themenote { color: var(--ink); }
 :root.c64 .themeopt[aria-pressed="true"] { outline: none; border-color: var(--accent); }
 :root.c64 .themeopt:focus-visible { outline: 2px solid var(--hi); outline-offset: 0; }
-:root.c64 .done { width: fit-content; min-width: 200px; text-align: center; }
+:root.c64 .done:where(dialog) { width: fit-content; min-width: 200px; text-align: center; }
 :root.c64 .donebig { color: var(--good); font-size: 32px; line-height: 40px; }
 :root.c64 .donetime { margin: 2px 0 0; color: var(--ink); }
-:root.c64 .done .actions { gap: 6px; margin: 10px 0 0; }
+:root.c64 .done:where(dialog) .actions { gap: 6px; margin: 10px 0 0; }
 :root.c64 .toast { position: absolute; z-index: 30; inset: auto 12px 14px; max-width: calc(100% - 24px); padding: 2px 2px 2px 8px; gap: 4px; border: 0; border-radius: 0; background: var(--ink); color: var(--on-ink); }
 :root.c64 .toast.up { display: flex; }
 :root.c64.playing:not(.c64wide) .toast { bottom: var(--toast-above, 14px); } /* 단추 줄을 가리지 않게 그 위에 (js/app/toast.js) */
@@ -209,27 +218,31 @@
 :root.c64 .board text { font-size: calc(var(--u, .4px) * 16); letter-spacing: 0; }
 :root.c64 .board :is(.nclue, .kclue, .tpclue.small, .sval) { font-family: "Simsim Pixel Small", "Simsim Pixel"; } /* 폭 4, 높이 7인 숫자. 좁은 자리의 단서가 겹치지 않게 */
 :root.c64 .board :is(rect, .frame, .cell) { rx: 0; }
-:root.c64 .corners { display: none; }
+:root.c64 :where(.board) .corners { display: none; }
 :root.c64 .board:focus-visible { outline: 2px solid var(--hi); outline-offset: 0; }
-:root.c64 .kcur { stroke: var(--hi); filter: none; }
-:root.c64 .frame { stroke: var(--rim); }
-:root.c64 .cell.jig { fill: color-mix(in srgb, var(--c) 42%, var(--card)); }
-:root.c64 .pcell { stroke: #8e5029; } /* 관이 칸 선을 가로지른다: 바닥, 관, 물 모두와 밝기가 다른 색 */
-:root.c64 .pipe { stroke: #999061; }
-:root.c64 .pjoint { fill: #999061; stroke: #999061; }
-:root.c64 .ptile.lit { --c: #bce7e4; }
-:root.c64 .ptile.pdone { --c: #a9ff9f; }
-:root.c64 .ptile.lit .pipe { stroke: var(--c); }
-:root.c64 .ptile.pdone .pipe { stroke: var(--c); }
-:root.c64 .ptile.lit .pjoint { fill: var(--c); stroke: var(--c); }
-:root.c64 .ptile.pdone .pjoint { fill: var(--c); stroke: var(--c); }
-:root.c64 :is(.ptile.lit .pjoint.end, .ptile.pdone .pjoint.end) { fill: var(--card); }
-:root.c64 .gline { stroke: #b2b2b2; }
-:root.c64 .qx { stroke: var(--ink); stroke-width: .9; }
-:root.c64 .qx.auto { stroke: var(--ink); stroke-width: .4; }
-:root.c64 .num.user { fill: var(--accent); }
-:root.c64 .pearl.white { fill: var(--ink); }
-:root.c64 .pearl.black { fill: var(--card); }
-:root.c64 .pearl.white.err { fill: var(--card); }
-:root.c64 :is(.path, .spath, .mline, .link) { stroke-linejoin: miter; }
-:root.c64 .kpiece .ksel { stroke: var(--on-ink); }
+:root.c64 :where(.board) .kcur { stroke: var(--hi); filter: none; }
+:root.c64 :where(.board) .frame { stroke: var(--rim); }
+:root.c64 :where(.board) .cell.jig { fill: color-mix(in srgb, var(--c) var(--mix-jig), var(--card)); }
+:root.c64 :where(.board) .ccell { fill: var(--unlit); }
+:root.c64 :where(.board) .gline.c { stroke: var(--cgrid); }
+:root.c64 :where(.board) .ccell.lit { fill: var(--lit); }
+:root.c64 :where(.board) .pcell { stroke: var(--ptone); } /* 관이 칸 선을 가로지른다: 바닥, 관, 물 모두와 밝기가 다른 색 */
+:root.c64 :where(.board) .pipe { stroke: var(--pipe0); }
+:root.c64 :where(.board) .pjoint { fill: var(--pipe0); stroke: var(--pipe0); }
+:root.c64 :where(.board) .ptile.lit { --c: var(--water); }
+:root.c64 :where(.board) .ptile.pdone { --c: var(--flow); }
+:root.c64 :where(.board) .ptile.lit .pipe { stroke: var(--c); }
+:root.c64 :where(.board) .ptile.pdone .pipe { stroke: var(--c); }
+:root.c64 :where(.board) .ptile.lit .pjoint { fill: var(--c); stroke: var(--c); }
+:root.c64 :where(.board) .ptile.pdone .pjoint { fill: var(--c); stroke: var(--c); }
+:root.c64 :where(.board) :is(.ptile.lit .pjoint.end, .ptile.pdone .pjoint.end) { fill: var(--card); }
+:root.c64 :where(.board) .gline { stroke: var(--gridline); }
+:root.c64 :where(.board) .qx { stroke: var(--ink); stroke-width: .9; }
+:root.c64 :where(.board) .qx.auto { stroke: var(--ink); stroke-width: .4; }
+:root.c64 :where(.board) .num.user { fill: var(--accent); }
+:root.c64 :where(.board) .pearl.white { fill: var(--ink); }
+:root.c64 :where(.board) .pearl.black { fill: var(--card); }
+:root.c64 :where(.board) .pearl.white.err { fill: var(--card); }
+:root.c64 :where(.board) :is(.path, .spath, .mline, .link) { stroke-linejoin: miter; }
+:root.c64 :where(.board) .kpiece .ksel { stroke: var(--on-ink); }
+}

@@ -27,7 +27,7 @@ const INJECT = `(() => {
   T.busy = () => !document.documentElement.classList.contains('routed') || document.getElementById('board').hasAttribute('aria-busy');
 })()`;
 /** 느린 기기: 일을 나누는 틈마다 오래 걸린다 */
-const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => setTimeout(r, window.SLOW || 0));`;
+const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => setTimeout(r, window.SLOW || 0));{ const P = CanvasRenderingContext2D.prototype, f = P.measureText; P.measureText = function (s) { const t = performance.now(); while (performance.now() - t < (window.SLOW || 0)); return f.call(this, s); }; }`; // 쉬는 것과 글자 재는 것을 함께 늦춘다
 
 (async () => {
   await new Promise((r) => { server.listen(0, () => r(undefined)); });
@@ -97,11 +97,20 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       await run('T.errors.length = 0');
       if (!ok) return '멈춘 채로 있음: ' + (await run("document.getElementById('pinfo').textContent"));
     }],
+    ['글자도 장면도 느린 기기에서 규칙을 눌렀다: 창이 바로 열린다', async () => {
+      await load('#numbrix/easy/1', 'window.HEAVY = 0; const drag = () => { const t = performance.now(); while (performance.now() - t < HEAVY); requestAnimationFrame(drag); }; requestAnimationFrame(drag); { const P = CanvasRenderingContext2D.prototype, f = P.measureText; P.measureText = function (s) { const t = performance.now(); while (HEAVY && performance.now() - t < 9); return f.call(this, s); }; }');
+      await until("!T.busy() && document.querySelector('#board > svg')");
+      await run("window.HEAVY = 70; document.getElementById('brules').click()"); // 규칙 글을 미리 익히기 전(1.5초)에 누른다
+      const t0 = Date.now(), ok = await until("document.querySelector('#rulesdlg[open]')", 9000), took = Date.now() - t0;
+      await run('window.HEAVY = 0');
+      if (!ok || took > 2000) return ok ? `열리기까지 ${took}ms` : '9초 안에 열리지 않음';
+    }],
     ['규칙을 채우는 사이 다른 퍼즐로 갔다: 규칙은 지금 퍼즐의 것이다', async () => {
       await run("localStorage.removeItem('pz-rules-pipes')");
       await load('#pipes/easy/1', SLOW + 'window.SLOW = 12;');
       await until("document.querySelector('#rulesdlg.wait') && PZ.puzzles.length", 3000);
       await wait(150);
+      if (!(await run("!!document.querySelector('#rulesdlg.wait')"))) return '(규칙을 너무 일찍 채워서 시험이 되지 않음)';
       await run("location.hash = 'queens/easy/1'");
       await until("!T.busy() && document.getElementById('ptitle').textContent === PZ.catalog.find((c) => c.id === 'queens').title", 9000);
       await run('window.SLOW = 0');
@@ -115,7 +124,7 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       await load('', SLOW + 'window.SLOW = 12;');
       await run("location.hash = 'queens/easy/1'");
       await until('!T.busy()', 9000);
-      await wait(400);
+      await wait(200);
       if (await run("!!document.querySelector('dialog[open]')")) return '(규칙이 너무 일찍 떠서 시험이 되지 않음)';
       await run("location.hash = ''");
       await wait(100);
@@ -411,6 +420,20 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       if (bottom > top) return `알림 아래 끝 ${bottom}이 단추 위 끝 ${top}보다 아래`;
       if (top - bottom > 40) return `알림이 단추에서 ${top - bottom}만큼 떨어져 판을 가림`;
     }],
+    ['레트로에서 화면이 바뀌는 동안 마우스를 옮겼다: 커서가 앞 화면에 남아 둘로 보이지 않는다', async () => {
+      const move = (x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' }), shot = async () => run(`(async () => { const i = new Image(); i.src = 'data:image/png;base64,${(await send('Page.captureScreenshot', { format: 'png' })).data}'; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: 80, height: 80 }).getContext('2d'); c.drawImage(i, -230, -520); return c.getImageData(0, 0, 80, 80).data.join(); })()`); // 오려 찍으면 창의 크기가 바뀌므로 다 찍은 다음 옛 자리만 본다
+      try {
+        await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false });
+        await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-contrast', value: 'more' }] }); // 잡음과 잔상 없이 그리게 해 그림끼리 견준다
+        await run("localStorage.setItem('pz-theme', 'c64')");
+        await load('#pipes/easy/1', '{ const real = performance.now.bind(performance), raf = window.requestAnimationFrame; let base = 0, at = 0, k = 1; const slow = (t) => base + (t - at) * k; performance.now = () => slow(real()); window.requestAnimationFrame = (f) => raf((t) => f(slow(t))); T.slow = (v) => { const t = performance.now(); at = real(); base = t; k = v; }; }');
+        if (!(await until("document.documentElement.classList.contains('c64') && ![...document.body.children].some((e) => e.style.zIndex === '99')", 9000))) return '(테마가 켜지지 않음)';
+        await ready(); await move(700, 200); await wait(700); const bare = await shot();
+        await move(265, 555); await wait(300); if (await shot() === bare) return '(커서가 그려지지 않음)';
+        await run("T.slow(.05); location.hash = ''"); await wait(500); await move(700, 200); await wait(900);
+        if (await shot() !== bare) return '옛 자리에 커서가 남음';
+      } finally { await send('Emulation.setEmulatedMedia', { features: [] }); await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 823, deviceScaleFactor: 1.75, mobile: true }); }
+    }],
     ['테마 창에서 Tab을 눌렀다: 감춘 단추에서 멈추지 않고 한 바퀴 돈다', async () => {
       await load('');
       await run("document.getElementById('btheme').click()");
@@ -432,12 +455,12 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       if (!(await until("!/받는 중/.test(document.getElementById('themes').textContent)", 2000))) return '계속 받는 중이라고 함';
       swap = {};
     }],
-    // 휴대폰은 굴릴 때 주소창과 아래 막대가 접히고 펴지며 창의 높이가 바뀐다. 접혔을 때의 높이(100lvh)는 흉내 낼 수 없어 767px 화면에서 823px로 못박는다
+    // 휴대폰은 굴릴 때 주소창과 아래 막대가 접히고 펴지며 창의 높이가 바뀐다. 두 높이(100svh, 100lvh)는 흉내로는 창의 높이와 함께 흔들리므로 767px과 823px로 못박는다
     ...['glass', 'material', 'winui', 'crayon', 'aero', 'c64'].map((name) => /** @type {[string, () => Promise<string | void>]} */ ([`테마(${name})에서 휴대폰의 막대가 접히고 펴짐: 화면을 비우지 않고, 창과 판의 크기가 그대로고, ${name === 'c64' ? '손가락으로 굴려도 막대가 움직이지 않는다' : '단추 줄이 막대와 함께 움직인다'}`, async () => {
       const LOW = 767, TALL = 823, high = (h) => send('Emulation.setDeviceMetricsOverride', { width: 412, height: h, deviceScaleFactor: 1.75, mobile: true }).then(() => send('Emulation.setSmallViewportHeightDifferenceOverride', { difference: h - LOW }));
       try {
         await high(LOW); await run(`localStorage.setItem('pz-theme', '${name}')`);
-        await load('', `const s = new CSSStyleSheet(); s.replaceSync('.themepage, .themeglass, .themelid { height: ${TALL}px !important } i[style*=lvh] { height: ${TALL}px !important }'); document.adoptedStyleSheets = [s];
+        await load('', `const s = new CSSStyleSheet(); s.replaceSync('.themepage, .themeglass, .themelid { height: ${TALL}px !important } i[style*=lvh] { height: ${TALL}px !important } .c64low { height: ${LOW}px !important }'); document.adoptedStyleSheets = [s];
           T.wiped = 0; T.cancels = 0; addEventListener('pointercancel', () => { T.cancels++; }, true);
           for (const k of ['width', 'height']) { const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k); Object.defineProperty(HTMLCanvasElement.prototype, k, { ...d, set(v) { if (this.isConnected) T.wiped++; d.set.call(this, v); } }); }`);
         if (!(await until(`document.documentElement.classList.contains('${name}') && ![...document.body.children].some((e) => e.style.zIndex === '99')`, 9000))) return '(테마가 켜지지 않음)';

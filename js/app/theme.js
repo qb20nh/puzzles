@@ -92,16 +92,27 @@ const ahead = (name) => {
     document.head.append(link);
   }
 };
-let warm = /** @type {{ awake: Promise<any>, rest: () => void } | null} */ (null);
+let warm = /** @type {{ awake: Promise<any>, quiet: () => Promise<void>, rest: () => void } | null} */ (null);
 /** 그래픽 장치를 뒤에서 깨운다 (까닭은 js/warm.js에). 테마 창을 열 때 시작해, 고를 때는 끝나 있게 한다. 깨우지 못해도 화면에서 여는 것이 느릴 뿐이므로 알리지 않는다 */
 const wakeGL = () => {
   if (warm) return warm;
   let w = /** @type {Worker | null} */ (null);
   const awake = new Promise((resolve) => {
     setTimeout(resolve, 4000);
-    try { w = new Worker(scriptURL('js/warm.js')); w.onmessage = w.onerror = resolve; } catch (e) { resolve(0); }
+    try { w = new Worker(scriptURL('js/warm.js')); w.onmessage = resolve; w.onerror = () => { w = null; resolve(0); }; } catch (e) { resolve(0); }
   });
-  return (warm = { awake, rest: () => { w?.terminate(); warm = null; } });
+  /** 그래픽 쪽이 한가해질 때까지 기다린다. 브라우저를 막 열면 화면을 처음 그릴 셰이더를 준비하느라 1~2초 동안 0.2~0.7초짜리 일이 줄줄이 이어진다.
+      그 틈에 화면에서 WebGL을 열면 줄이 끝날 때까지 멈춘다. 한 번의 대답은 일과 일 사이에 끼었을 수 있으므로 두 번 이어 바로 대답해야 한가한 것으로 본다 */
+  const quiet = async () => {
+    const until = performance.now() + 4000;
+    for (let ok = 0; ok < 2 && (await awake, w) && performance.now() < until;) {
+      await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 50); }); // 그사이 화면이 그린 것도 줄에 들어가게
+      const t = performance.now();
+      await new Promise((r) => { setTimeout(r, 1000); if (w) { w.onmessage = r; w.postMessage(0); } });
+      ok = performance.now() - t < 30 ? ok + 1 : 0;
+    }
+  };
+  return (warm = { awake, quiet, rest: () => { w?.terminate(); warm = null; } });
 };
 /** @type {Record<string, Promise<any>>} */
 const files = {};
@@ -123,8 +134,8 @@ const fetchTheme = (name) => new Promise((resolve, reject) => {
   let late = false;
   const timer = setTimeout(() => { late = true; useSpare(); for (const key of coming) delete files[key]; coming.clear(); reject(new Error('오래 걸림')); }, PATIENCE);
   if (!files[name]) ahead(name);
-  const awake = live ? null : wakeGL().awake; // 켜 둔 테마가 있으면 이미 깨어 있다
-  load(name).then(async (m) => { await awake; const made = await m.ready((file) => new Worker(scriptURL('js/theme/' + file))); if (late) letGL(made); else resolve({ m, made }); })
+  const gpu = live ? null : wakeGL(); // 켜 둔 테마가 있으면 이미 깨어 있다
+  load(name).then(async (m) => { await gpu?.quiet(); const made = await m.ready((file) => new Worker(scriptURL('js/theme/' + file))); if (late) letGL(made); else resolve({ m, made }); })
     .catch(reject).finally(() => { clearTimeout(timer); warm?.rest(); });
 });
 

@@ -119,6 +119,21 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       if (title !== want) return `규칙 창의 제목이 ${title} (바란 것 ${want})`;
       if (!goal || wait1) return '규칙이 비었거나 불러오는 중 표지가 남음';
     }],
+    ['브라우저를 막 열어 그래픽 쪽이 바쁘다: 한가해진 다음에 화면에서 WebGL을 연다 (일꾼이 죽어도 테마는 켜진다)', async () => {
+      const spy = "window.GL = 0; { const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { if (a[0] === 'webgl2') window.GL ||= performance.now(); return f.apply(this, a); }; const W = Worker; window.Worker = class extends W { constructor(u) { super(u); if (/warm/.test(u)) this.addEventListener('message', (e) => { if (e.data === 'busy') window.BUSY = performance.now(); }); } }; }";
+      // 첫 대답은 바로, 그다음 두 번은 0.4초씩 늦게: 일과 일 사이의 틈에 대답한 것과 같다
+      swap = { 'js/warm.js': "let n = 0; const a = () => { const k = ++n; setTimeout(() => postMessage(k === 2 || k === 3 ? 'busy' : 1), k === 2 || k === 3 ? 400 : 0); }; onmessage = a; a();" };
+      await run("localStorage.setItem('pz-theme', 'c64')");
+      try {
+        await load('', spy);
+        if (!(await until("document.documentElement.classList.contains('c64')", 9000))) return '테마가 켜지지 않음';
+        if (!(await run('window.BUSY && GL > BUSY'))) return '바쁜데 화면에서 WebGL을 열었음';
+        swap = { 'js/warm.js': 'throw 1' };
+        await load('', spy);
+        if (!(await until("document.documentElement.classList.contains('c64')", 9000))) return '일꾼이 죽자 테마가 켜지지 않음';
+        await run('T.errors.length = 0');
+      } finally { swap = {}; await run("localStorage.removeItem('pz-theme')"); }
+    }],
     ['규칙이 뜨기 전에 떠난 퍼즐: 다음에 열 때 규칙이 뜬다', async () => {
       await run("localStorage.removeItem('pz-rules-queens')");
       await load('', SLOW + 'window.SLOW = 12;');

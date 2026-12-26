@@ -75,7 +75,7 @@ void main() {
   if (shade1 > .5) { o = shadow(); return; }
   N = normalize(N + 1e-5); float cover = clamp(.5 - d, 0., 1.);
   if (cover <= 0.) { if (K.y == SLAB) { o = outer(d); return; } discard; }
-  if (K.z == 2.) { float s = d + K.x; if ((F.xy != R.xy && seg(at, F.xy, R.xy) < s + E.x) || (F.zw != R.zw && seg(at, R.zw, F.zw) < s + E.y)) discard; } // 꺾인 자리는 가까운 토막이 그린다. 똑같이 가까우면 E가 정한 한쪽만 그린다 (둘 다 안 그리면 빗금이 남는다)
+  if (K.z == 2.) { float s = d + K.x; if ((E.x != 0. && seg(at, F.xy, R.xy) < s + E.x) || (E.y != 0. && seg(at, R.zw, F.zw) < s + E.y)) discard; } // 꺾인 자리는 가까운 토막이 그린다. 똑같이 가까우면 E가 정한 한쪽만 그린다 (둘 다 안 그리면 빗금이 남는다). 이웃이 없으면 E가 0이다. F와 R이 같은지로 보면 안 된다: 따로 셈한 값이라 휴대폰에서는 끝자리가 달라 선의 둥근 끝이 잘린다
   if (K.z == 3.) d = mean;
   vec4 c = paint(d); o = c * cover; if (K.y == SLAB) { vec4 u = outer(d); o += u * (1. - o.a); }
 }`;

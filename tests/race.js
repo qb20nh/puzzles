@@ -547,6 +547,27 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
         if (off) return off;
       } finally { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 823, deviceScaleFactor: 1.75, mobile: true }); }
     }],
+    ['그래픽 칩의 셈이 끝자리에서 다르다: 셈 길의 토막이 둥근 끝까지 그려진다', async () => {
+      const file = require('fs').readFileSync(require('path').join(__dirname, '../js/theme/pieces.js'), 'utf8'), sum = 'F = f * mat.x + mat.yzyz;';
+      if (!file.includes(sum)) return '(셰이더의 식이 바뀌어 시험할 수 없음)';
+      swap = { 'js/theme/pieces.js': file.replace(sum, 'F = f * mat.x + mat.yzyz + vec4(1.2e-4, -1.2e-4, 1.2e-4, 1.2e-4);') }; // 휴대폰의 반올림을 흉내 낸다
+      await load('#sumpath/normal/1', "localStorage.setItem('pz-theme', 'winui');");
+      if (!(await until("document.documentElement.classList.contains('winui') && ![...document.body.children].some((e) => e.style.zIndex === '99')", 9000))) return '(테마가 켜지지 않음)';
+      await ready();
+      const way = []; for (const [r, c] of [[1, 3], [1, 4], [2, 4], [3, 4], [3, 3]]) way.push(await cell(r, c, 5));
+      for (const [i, p] of way.entries()) { await touch(i ? 'touchMove' : 'touchStart', [p]); await wait(40); }
+      await touch('touchEnd', []); await wait(700);
+      const shot = (await send('Page.captureScreenshot', { format: 'png' })).data;
+      // 토막마다 둥근 끝의 안쪽 네 곳이 가운데와 같은 색인지 본다
+      return run(`(async () => {
+        const i = new Image(); i.src = 'data:image/png;base64,${shot}'; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+        const path = document.querySelector('#board .spath'), m = path.getScreenCTM(), k = i.width / innerWidth, at = (x, y) => [...g.getImageData(Math.round((m.a * x + m.e) * k), Math.round((m.d * y + m.f) * k), 1, 1).data], runs = [...path.getAttribute('d').matchAll(/M([^L]+)L([^M]+)/g)].map((v) => [v[1], v[2]].map((p) => p.split(',').map(Number)));
+        if (runs.length !== 4) return '(길이 그어지지 않음)';
+        let lost = 0;
+        for (const [a, b] of runs.slice(1, 3)) { const body = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); for (const [p, out] of [[a, -1], [b, 1]]) for (const side of [-.7, .7]) { const q = at(p[0] + side, p[1] + out * .6); if (q.some((v, n) => Math.abs(v - body[n]) > 24)) lost++; } }
+        return lost ? '둥근 끝이 잘린 곳 ' + lost + '개' : '';
+      })()`);
+    }],
     ['테마를 켠 채 열린 창 위에 알림이 떴다: 알림에 제 바탕이 있다', async () => {
       await load('', "localStorage.setItem('pz-theme', 'winui');");
       if (!(await until("document.documentElement.classList.contains('winui') && ![...document.body.children].some((e) => e.style.zIndex === '99')", 9000))) return '(테마가 켜지지 않음)';

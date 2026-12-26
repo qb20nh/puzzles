@@ -2,7 +2,7 @@
 // 브라우저는 판의 숫자와 표시만 그리고(theme.css의 '판의 조각'), 칸·조각·선·동그라미는 SVG에서 자리와 색만 읽어 여기서 한 번에 그린다.
 // 그래서 숫자는 늘 맨 위에 또렷하고, 그 밑의 것은 그림자와 두께와 움직임을 마음대로 가질 수 있다. 색은 CSS의 fill과 stroke 그대로라 tests/contrast.js가 그대로 잰다.
 // 차례: 그림자(가장 짙은 것 하나만) → 그 밑에 칸과 판 → 그 위에 조각들 → 맨 위에 브라우저가 그린 글.
-import { GLSL, clamp, spring } from './theme.js';
+import { GLSL, clamp, oklab, spring } from './theme.js';
 
 /** 쓰임. 셰이더의 K.y */
 export const ROLE = { SLAB: 0, WELL: 1, BLOCK: 2, REGION: 3, TILE: 4, BEAD: 5, TUBE: 6, PIPE: 7, SHEET: 8, PICK: 9, MOVER: 10, PUCK: 11, FLAT: 12 };
@@ -96,9 +96,10 @@ export const pieces = (look) => ({
     let looks = new Map(), memo = new WeakMap(), alive = new Map(), dead = /** @type {any[]} */ ([]); // alive: 자리마다 지금 있는 조각 [색, 태어난 때, 값들]
     const pick = { on: false, s: [0, 0, 0, 0].map(() => spring(0, 0, .02)), tint: [0, 0, 0, 1], edge: [0, 0, 0, 0] };
 
-    /** 'rgb(…)', 'color(srgb …)' → [r, g, b, a] */
+    /** 'rgb(…)', 'oklab(…)' → [r, g, b, a] */
     const parse = (v) => {
       if (v === 'none') return [0, 0, 0, 0];
+      const mixed = oklab(v); if (mixed) return mixed;
       const alpha = /[/,]\s*([\d.]+)\)$/.exec(v), srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(v), a = v.includes('/') || v.startsWith('rgba') ? +(alpha || [0, 1])[1] : 1;
       return srgb ? [+srgb[1], +srgb[2], +srgb[3], a] : [...rgb(a < 1 ? v.replace(/\s*[/,]\s*[\d.]+\)$/, ')').replace('rgba', 'rgb') : v), a];
     };

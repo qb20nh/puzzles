@@ -6,20 +6,20 @@
 :is(:root, .themeread).glass { font-family: -apple-system, "SF Pro Text", "SF Pro", "Simsim Sans", "Apple SD Gothic Neo", "Segoe UI Symbol", sans-serif; }
 :root.glass {
   --paper: #f2f2f7; --ink: #1c1c1e; --muted: #404044; --line: #c6c6c8; --accent: #0057b8; --good: #1e7a34; --bad: #b2000d; --sel: #dcebff; --card: #fff; --on-ink: #fff;
-  --pal-l: .62; --pal-c: .16; --field-l: .83; --field-c: .12;
+  --pal-l: .62; --pal-c: .16; --mix-region: 41.5%; --field-l: .83; --field-c: .12;
   --drop: var(--ink); --flip: #f5f5f7; /* 그림자 색, 유리 뒤가 어두워졌을 때의 글자색 */
-  --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 29%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
-  --mix-piece: 21%; --bin-up: .155; --mix-pipe: 36%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in srgb, var(--ink) 86%, var(--card)); --mix-quiet: 29%;
+  --lit: oklch(.985 .07 100); --unlit: color-mix(in oklab, var(--ink) 26%, var(--card)); --block-l: .71; --ksel: var(--on-ink);
+  --mix-piece: 21%; --bin-up: .155; --mix-pipe: 32.5%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in oklab, var(--ink) 83.5%, var(--card)); --mix-quiet: 26%;
   --r-s: 10px; --r-m: 14px; --r: 18px; --r-l: 30px;
-  scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent;
+  scrollbar-color: color-mix(in oklab, var(--ink) 35%, transparent) transparent;
   letter-spacing: -.012em; -webkit-font-smoothing: antialiased;
 }
 @media (prefers-color-scheme: dark) {
   :root.glass {
     --paper: #000; --ink: #f5f5f7; --muted: #d8d8dd; --line: #707075; --accent: #a8d3ff; --good: #7ee29a; --bad: #ffc2be; --sel: #0a3364; --card: #1c1c1e; --on-ink: #000;
-    --pal-l: .77; --pal-c: .14; --field-l: .5; --field-c: .12;
-    --drop: var(--paper); --flip: #1c1c1e; --lit: oklch(.61 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
-    --mix-piece: 38%; --bin-up: .08; --mix-pipe: 51%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));
+    --pal-l: .77; --pal-c: .14; --mix-region: 33%; --field-l: .5; --field-c: .12;
+    --drop: var(--paper); --flip: #1c1c1e; --lit: oklch(.61 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in oklab, var(--ink) 67.5%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
+    --mix-kdiag: 71%; --mix-piece: 38%; --bin-up: .08; --mix-pipe: 54.5%; --mix-quiet: 50%; --mix-soft: 15%; --kin: color-mix(in oklab, var(--ink) 17.5%, var(--card)); --cline: color-mix(in oklab, var(--ink) 82%, var(--card));
   }
 }
 /* 떠 있는 단추와 막대: 바탕과 테두리를 없애고 캡슐로 */
@@ -42,7 +42,7 @@
 .glass .toast { transition: display .3s allow-discrete, overlay .3s allow-discrete, opacity .22s, scale .3s cubic-bezier(.2, 1.3, .4, 1); opacity: 0; scale: .9; }
 .glass .toast:popover-open { opacity: 1; scale: 1; }
 @starting-style { .glass .toast:popover-open { opacity: 0; scale: .9; } }
-.glass dialog :is(.chip:not(.on), .stagetab:not([aria-selected="true"]), .stageb:not(.now, .cleared, :disabled)) { background: color-mix(in srgb, var(--ink) 10%, var(--card)); }
+.glass dialog :is(.chip:not(.on), .stagetab:not([aria-selected="true"]), .stageb:not(.now, .cleared, :disabled)) { background: color-mix(in oklab, var(--ink) 10.5%, var(--card)); }
 .glass dialog .btn { background: none; min-height: 50px; }
 .glass dialog .btn.primary { color: var(--on-ink); }
 .glass .sheetactions .btn { flex: 1; }
@@ -84,8 +84,8 @@
 .glass :is(.stageb, .stagetab) { transition: transform .25s cubic-bezier(.2, 1.6, .4, 1); }
 .glass :is(.stageb, .stagetab):not(:disabled):active { transform: scale(.93); }
 .glass .themes { gap: 6px; }
-.glass .themeopt { border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
-.glass .themeopt:hover { background: color-mix(in srgb, var(--ink) 12%, var(--card)); }
+.glass .themeopt { border: 0; border-radius: 16px; background: color-mix(in oklab, var(--ink) 7.5%, var(--card)); }
+.glass .themeopt:hover { background: color-mix(in oklab, var(--ink) 12.5%, var(--card)); }
 .glass .key, .glass .tray .tkey { border: 0; border-radius: 15px; font-weight: 500; font-size: 1.5rem; background: none; box-shadow: none; transition: none; }
 .glass .key.wide, .glass .tray .tkey { font-size: var(--fs-ml); font-weight: 600; }
 .glass :is(.key, .tkey, .retry):active { background: none; transform: none; }
@@ -102,30 +102,30 @@
 /* ---- 판 ---- 흰 둥근 카드 위에 가는 선과 색으로만 그린다. 둥근 카드는 캔버스가 판 둘레에 그리므로 판 크기는 그대로다 */
 .glass .board { background: var(--card); --round: 12px; }
 .glass :where(.board) .corners { display: inline; fill: var(--card); pointer-events: none; }
-.glass :where(.board) .frame { stroke: color-mix(in srgb, var(--ink) 62%, var(--card)); stroke-width: .45; rx: 2.4px; }
+.glass :where(.board) .frame { stroke: color-mix(in oklab, var(--ink) 62%, var(--card)); stroke-width: .45; rx: 2.4px; }
 .glass :where(.board) .cell { stroke-width: .25; }
 .glass :where(.board) .gline:where(:not(.kb, .c, .thin)) { stroke-width: .25; }
 .glass :where(.board) .gline.kw { stroke: var(--kedge); stroke-width: .4; }
-.glass :where(.board) .cell.boxed { stroke: color-mix(in srgb, var(--ink) 30%, var(--card)); stroke-width: .3; rx: 2.4px; }
-.glass :where(.board) .cell.boxed:not(.sel) { fill: color-mix(in srgb, var(--ink) 4%, var(--card)); }
+.glass :where(.board) .cell.boxed { stroke: color-mix(in oklab, var(--ink) 30.5%, var(--card)); stroke-width: .3; rx: 2.4px; }
+.glass :where(.board) .cell.boxed:not(.sel) { fill: color-mix(in oklab, var(--ink) 4.5%, var(--card)); }
 .glass :where(.board) .num { font-weight: 500; }
 .glass :where(.board) .num.given { font-weight: 700; }
 .glass :where(.board) :is(.clue, .tpclue, .tnum, .ttnum, .sval, .hnum, .nclue, .kclue, .lletter, .islandnum) { font-weight: 600; letter-spacing: -.02em; }
-.glass :where(.board) .kcur { stroke: color-mix(in srgb, var(--accent) 85%, var(--ink)); stroke-width: 1; rx: 1.6px; }
+.glass :where(.board) .kcur { stroke: color-mix(in oklab, var(--accent) 85.5%, var(--ink)); stroke-width: 1; rx: 1.6px; }
 .glass :where(.board) .errbox { rx: 1.8px; }
 /* 잇는 퍼즐: 굵고 둥근 선 */
 .glass :where(.board) .path { stroke-width: 3; }
 .glass :where(.board) .spath { stroke-width: 3; }
 .glass :where(.board) .end:where(:not(.ok, .pjoint)) { stroke-width: .9; }
 .glass :where(.board) .mline { stroke-width: 1.9; }
-.glass :where(.board) .bridge { stroke: color-mix(in srgb, var(--ink) 78%, var(--card)); }
+.glass :where(.board) .bridge { stroke: color-mix(in oklab, var(--ink) 77.5%, var(--card)); }
 .glass :where(.board) .island:where(:not(.sel)) { stroke-width: .5; }
 .glass :where(.board) .pearl { stroke-width: .45; }
 /* 칠하는 퍼즐: 칸마다 둥근 조각 */
 .glass :where(.board) :is(.bin, .seen) { rx: 2.6px; }
-.glass :where(.board) :is(.bin, .seen).v0 { fill: color-mix(in srgb, var(--ink) 3%, var(--card)); stroke: color-mix(in srgb, var(--ink) 26%, var(--card)); }
+.glass :where(.board) :is(.bin, .seen).v0 { fill: color-mix(in oklab, var(--ink) 3%, var(--card)); stroke: color-mix(in oklab, var(--ink) 26.5%, var(--card)); }
 .glass :where(.board) .piece { rx: 2.2px; stroke-width: .6; }
-.glass :where(.board) .piece.drag { fill: color-mix(in srgb, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-drag), transparent); }
+.glass :where(.board) .piece.drag { fill: color-mix(in oklab, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-drag), transparent); }
 .glass :where(.board) .sblock { rx: 1.4px; }
 /* 미는 퍼즐: 살짝 떠 있는 조각 */
 .glass :where(.board) .kpiece .ksel { stroke: var(--ksel); }
@@ -134,17 +134,17 @@
 .glass :where(.board) .tblock rect { rx: 2.4px; }
 .glass :where(.board) .pipe { stroke-width: 2.1; }
 .glass :where(.board) .pjoint:not(.end) { stroke-width: 1.5; }
-.glass :where(.board) .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
+.glass :where(.board) .kwall { stroke: color-mix(in oklab, var(--ink) 69.5%, var(--card)); stroke-width: .6; }
 .glass :where(.board) .ccell { fill: var(--unlit); }
 .glass :where(.board) .ccell.lit { fill: var(--lit); }
 /* 내가 칠한 칸은 강조색, 처음부터 있던 벽은 먹색 */
-:root.glass { --bad-on-paint: var(--bad-on-shade); --paint: color-mix(in srgb, var(--accent) 90%, var(--ink)); }
+:root.glass { --bad-on-paint: var(--bad-on-shade); --paint: color-mix(in oklab, var(--accent) 90.5%, var(--ink)); }
 .glass :where(.board) :is(.ncell, .tpcell, .lcell).on { fill: var(--paint); }
-.glass :where(.board) .gline.on { stroke: color-mix(in srgb, var(--card) 42%, var(--paint)); }
+.glass :where(.board) .gline.on { stroke: color-mix(in oklab, var(--card) 40%, var(--paint)); }
 .glass :where(.board) .kblack { stroke: var(--kedge); stroke-width: .4; }
-@media (prefers-color-scheme: dark) { :root.glass { --paint: color-mix(in srgb, var(--accent) 74%, var(--card)); } }
+@media (prefers-color-scheme: dark) { :root.glass { --paint: color-mix(in oklab, var(--accent) 76.5%, var(--card)); } }
 .glass :where(.board) .kwall { stroke-linecap: round; stroke-width: .8; }
-.glass :where(.board) .dot { fill: color-mix(in srgb, var(--ink) 38%, var(--card)); }
+.glass :where(.board) .dot { fill: color-mix(in oklab, var(--ink) 38.5%, var(--card)); }
 @media (prefers-reduced-motion: no-preference) {
   .glass :where(.board) .kpiece { transition: transform .28s cubic-bezier(.2, 1.35, .4, 1); }
   .glass :where(.board) .tblock { transition: transform .32s cubic-bezier(.2, 1.25, .4, 1); }

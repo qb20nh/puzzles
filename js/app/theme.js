@@ -14,7 +14,7 @@ const THEMES = {
   aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, parts: [], kb: 29 },
 };
 const BITS = 10; // 판의 조각을 그리는 파일(js/theme/pieces.js)의 크기(KB). bits가 있는 테마들이 함께 쓴다
-const SHARED = 57; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
+const SHARED = 59; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
 /** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */
 const TONES = { 파랑: 258, 청록: 200, 초록: 150, 노랑: 95, 주황: 55, 빨강: 25, 분홍: 350, 보라: 300, '퍼즐마다 다르게': -1 };
 

@@ -10,6 +10,7 @@
     "monkey": "bun tests/monkey.js",
     "race": "bun tests/race.js",
     "stall": "bun tests/stall.js",
+    "glow": "bun tests/glow.js",
     "contrast": "bun tests/contrast.js --quiet",
     "readme": "bun tests/readme.js",
     "check": "bun run readme && bun run typecheck && bun run test && bun run contrast"

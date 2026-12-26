@@ -3,6 +3,8 @@
 // 2. 긋기(ink): 획마다 GPU가 지나간 자리를 칸 없이 화면의 점마다 셈한다. 크레용의 끝은 둥글고, 손의 힘과 종이가 되미는 힘이 같아지는 깊이까지 눌린다(훅의 법칙).
 //    종이의 솟은 결 가운데 그 깊이에 닿은 것만 왁스를 긁어 가고, 오르막 쪽에 더 많이 묻는다. 닳은 크레용의 골은 획을 따라 줄로 남는다.
 // 왁스가 묻는 모형은 Rudolf, Mould, Neufeld, "A Bidirectional Deposition Model of Wax Crayons" (Computer Graphics Forum 24(1), 2005)를 따른다
+import { oklab } from './theme.js';
+
 const SIZE = 20; // 토막 하나에 드는 수
 /** 늘 같은 떨림이 나오게 하는 난수 (0~1) */
 const rnd = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
@@ -376,7 +378,7 @@ export const artist = ({ gl, prog, wax, deep, land, worn, letters, icons, world,
   const { p: program, at } = prog, root = document.documentElement, dot = /** @type {any} */ (new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })), read = new Map();
   /** CSS 색 → [빨강, 초록, 파랑, 알파] */
   const rgb = (css) => {
-    let c = read.get(css); if (c) return c; const m = /^(rgba?|color\(srgb)[( ]([^)]+)\)$/.exec(css);
+    let c = read.get(css) || oklab(css); if (c) { read.set(css, c); return c; } const m = /^(rgba?|color\(srgb)[( ]([^)]+)\)$/.exec(css);
     if (m) { const n = m[2].split(/[ ,/]+/).filter(Boolean).map(Number), k = m[1][0] === 'r' ? 255 : 1; c = [n[0] / k, n[1] / k, n[2] / k, n[3] ?? 1]; }
     else { dot.clearRect(0, 0, 1, 1); dot.fillStyle = '#0000'; dot.fillStyle = css; dot.fillRect(0, 0, 1, 1); c = [...dot.getImageData(0, 0, 1, 1).data].map((v) => v / 255); }
     read.set(css, c); return c;

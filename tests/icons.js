@@ -42,7 +42,7 @@ const ICONS = {
   sumpath: [165, T3(['ffq','qff','qqf'],{f:'st',q:'q'})+op.p(c3(1),c3(0),'oc')+op.x(c3(2),c3(1),'oc')+op.m(c3(0),c3(1),'om')+op.p(c3(1),c3(2),'om')+[[0,0],[1,1],[2,2]].map(([x,y])=>O('dotc',c3(x),c3(y),1.25)).join('')+[[2,0],[0,2]].map(([x,y])=>O('dotm',c3(x),c3(y),1.25)).join('')],
 };
 
-const mix = (a, n, b = 'var(--card)') => `color-mix(in srgb, ${a} ${n}, ${b})`, hue = (h) => `oklch(var(--l) var(--c) ${h})`;
+const mix = (a, n, b = 'var(--card)') => `color-mix(in oklab, ${a} ${n}, ${b})`, hue = (h) => `oklch(var(--l) var(--c) ${h})`;
 const fill = (a, line) => `fill: ${a}` + (line ? `; stroke: ${line}` : ''), line = (a, w, more = '') => `fill: none; stroke: ${a}; stroke-width: ${w}${more}`;
 const dash = '; stroke-dasharray: 1.4 1.6', INK = 'var(--ink)', CARD = 'var(--card)', DARK = mix(INK, '62%');
 /** 클래스마다 칠하는 법 */

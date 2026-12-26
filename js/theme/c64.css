@@ -9,7 +9,7 @@
   color-scheme: light; scrollbar-width: none; background: #16130f;
   --paper: #eceefc; --ink: #14115a; --muted: #14115a; --line: #5a55d6; --accent: #0a4a1c; --good: #0a4a1c; --bad: #6a0818; --sel: #fbf08a; --card: #fff; --on-ink: #fff;
   --rim: #5a55d6; --hi: #7d2189; --edge: 8px; --bar: 24px;
-  --cline: #a8aac2; --gridline: #a8aac2; --ptone: #c1bff3; --pipe0: #9193a8; --water: #1d3f9c; --flow: #0a4a1c; --pbed: #fff; --mix-jig: 22%; --mix-qgrid: 23%; --mix-shape: 56%; --mix-piece: 24%; --unlit: #c1bff3; --lit: #fff; --cgrid: #5a55d6; --big: #f28fa6; --long: #3f68cf; --small: #277a1c;
+  --cline: #a8aac2; --gridline: #a8aac2; --ptone: #c1bff3; --pipe0: #9193a8; --water: #1d3f9c; --flow: #0a4a1c; --pbed: #fff; --mix-jig: 22%; --mix-region: 100%; --area-l: .86; --area-c: .23; --mix-qgrid: 27%; --mix-shape: 56.5%; --mix-piece: 24%; --unlit: #c1bff3; --lit: #fff; --cgrid: #5a55d6; --big: #f28fa6; --long: #3f68cf; --small: #277a1c;
   --r-s: 0px; --r-m: 0px; --r: 0px; --r-l: 0px;
 }
 @media (prefers-color-scheme: dark) { :root.c64 {
@@ -18,9 +18,9 @@
   --hi: #edf171;
   --pal-l: .78; --pal-c: .13;
   --wall: #b2b2b2; --bin-up: .1; --bin-down: .16; --kwall: #2e2c9b; --kon: #fff; --kin: #000;
-  --mix-soft: 40%; --mix-region: 58%; --mix-shape: 100%; --mix-quiet: 48%; --mix-shade: 48%; --lit-to: #999061; --mix-lit: 100%; --mix-unlit: 0%; --mix-link: 60%; --mix-qgrid: 34%; --mix-kgrid: 48%; --mix-piece: 52%; --mix-tint: 46%; --mix-pipe: 48%; --pipe-dl: -.1; --mix-bed: 0%;
+  --mix-mark: 68%; --mix-soft: 51%; --mix-region: 88%; --area-l: .54; --area-c: .15; --mix-shape: 100%; --mix-quiet: 58%; --mix-shade: 58%; --lit-to: #999061; --mix-lit: 100%; --mix-unlit: 0%; --mix-link: 60%; --mix-qgrid: 34%; --mix-kgrid: 58%; --mix-piece: 52%; --mix-tint: 46%; --mix-pipe: 50.5%; --pipe-dl: -.1; --mix-bed: 0%;
   --bad-on-grey: #fff; --bad-on-light: #000; --bad-on-mid: #fff; --bad-on-shade: #000;
-  --cline: #b2b2b2; --gridline: #b2b2b2; --ptone: #8e5029; --pipe0: #999061; --water: #bce7e4; --flow: #a9ff9f; --pbed: color-mix(in srgb, var(--ink) var(--mix-bed), var(--card)); --mix-jig: 42%; --unlit: var(--card); --lit: #999061; --cgrid: #b2b2b2; --big: #e08b90; --long: #9a98ff; --small: #56ac4d;
+  --cline: #b2b2b2; --gridline: #b2b2b2; --ptone: #8e5029; --pipe0: #999061; --water: #bce7e4; --flow: #a9ff9f; --pbed: color-mix(in oklab, var(--ink) var(--mix-bed), var(--card)); --mix-jig: 54%; --unlit: var(--card); --lit: #999061; --cgrid: #b2b2b2; --big: #e08b90; --long: #9a98ff; --small: #56ac4d;
 } }
 
 /* ---- 화면 ---- */
@@ -228,7 +228,7 @@
 :root.c64 .board:focus-visible { outline: 2px solid var(--hi); outline-offset: 0; }
 :root.c64 :where(.board) .kcur { stroke: var(--hi); filter: none; }
 :root.c64 :where(.board) .frame { stroke: var(--rim); }
-:root.c64 :where(.board) .cell.jig { fill: color-mix(in srgb, var(--c) var(--mix-jig), var(--card)); }
+:root.c64 :where(.board) .cell.jig { fill: color-mix(in oklab, var(--c) var(--mix-jig), var(--card)); }
 :root.c64 :where(.board) .ccell { fill: var(--unlit); }
 :root.c64 :where(.board) .gline.c { stroke: var(--cgrid); }
 :root.c64 :where(.board) .ccell.lit { fill: var(--lit); }
@@ -243,6 +243,7 @@
 :root.c64 :where(.board) .ptile.pdone .pjoint { fill: var(--c); stroke: var(--c); }
 :root.c64 :where(.board) :is(.ptile.lit .pjoint.end, .ptile.pdone .pjoint.end) { fill: var(--card); }
 :root.c64 :where(.board) .gline { stroke: var(--gridline); }
+:root.c64 :where(.board) .qcell { --pal-l: var(--area-l); --pal-c: var(--area-c); } /* 구역마다 열여섯 색 가운데 다른 색이 되면서 왕관과 ×가 읽히고, 색이 조금 흔들려도 이웃 색으로 넘어가지 않는 밝기와 선명함 */
 :root.c64 :where(.board) .qx { stroke: var(--ink); stroke-width: .9; }
 :root.c64 :where(.board) .qx.auto { stroke: var(--ink); stroke-width: .4; }
 :root.c64 :where(.board) .num.user { fill: var(--accent); }

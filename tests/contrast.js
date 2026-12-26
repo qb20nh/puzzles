@@ -25,7 +25,7 @@ function apca(txt, bg) {
   return s > -0.1 ? 0 : (s + 0.027) * 100;
 }
 // ---------- WCAG 2 ----------
-const srgb = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const srgb = (c) => { c /= 255; return Math.abs(c) <= 0.04045 ? c / 12.92 : Math.sign(c) * Math.pow((Math.abs(c) + 0.055) / 1.055, 2.4); }; // 섞는 도중에는 sRGB를 벗어난 값(음수)도 온다
 const L = ([r, g, b]) => 0.2126 * srgb(r) + 0.7152 * srgb(g) + 0.0722 * srgb(b);
 const ratio = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 // ---------- 색약 (Machado 2009, 정도 1.0: 적색맹·녹색맹·청색맹) ----------
@@ -55,7 +55,7 @@ const dE = (a, b) => { const x = oklab(a), y = oklab(b); return Math.hypot(x[0] 
 const DE_MIN = { fine: 0.15, solid: 0.1, decor: 0.05 };
 
 // ---------- 색 읽기 ----------
-// style.css가 쓰는 꼴을 읽는다: #hex, rgb()/rgba(), transparent, oklch(L C H), color-mix(in srgb, A p%, B),
+// style.css가 쓰는 꼴을 읽는다: #hex, rgb()/rgba(), transparent, oklch(L C H), color-mix(in oklab, A p%, B),
 // calc(수 ± 수), var(--이름). get(이름)은 var()의 값(문자열)을 준다. 결과는 [r, g, b, a] (0–255, a는 0–1)
 const split = (str, sep) => { // 괄호 밖의 sep로 나눈다
   const out = []; let d = 0, cur = '';
@@ -63,13 +63,16 @@ const split = (str, sep) => { // 괄호 밖의 sep로 나눈다
   if (cur.trim()) out.push(cur.trim());
   return out;
 };
-const toGam = (c) => 255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
-function oklch(Lk, C, H) {
-  const h = (H * Math.PI) / 180, A = C * Math.cos(h), B = C * Math.sin(h);
+const toGam = (c) => 255 * (Math.abs(c) <= 0.0031308 ? 12.92 * c : Math.sign(c) * (1.055 * Math.pow(Math.abs(c), 1 / 2.4) - 0.055));
+const clip = (c) => c.map((v, i) => (i < 3 ? Math.min(255, Math.max(0, v)) : v));
+const oklch = (L, C, H) => { const h = (H * Math.PI) / 180; return unlab(L, C * Math.cos(h), C * Math.sin(h)); };
+/** OKLab → [r, g, b] (0–255). sRGB를 벗어난 값도 그대로 둔다: 브라우저는 다 섞은 뒤에야 자른다 (parseColor) */
+function unlab(Lk, A, B) {
   const l = (Lk + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (Lk - 0.1055613458 * A - 0.0638541728 * B) ** 3, q = (Lk - 0.0894841775 * A - 1.291485548 * B) ** 3;
   return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * q].map(toGam);
 }
-function parseColor(str, get = () => undefined) {
+const parseColor = (str, get) => clip(mixed(str, get));
+function mixed(str, get = () => undefined) {
   const val = (x) => { // var()·calc()를 풀어 문자열로
     x = x.trim();
     const v = /^var\((--[\w-]+)\)$/.exec(x);
@@ -94,15 +97,16 @@ function parseColor(str, get = () => undefined) {
   if (!m) throw new Error('색을 읽지 못함: ' + str);
   if (m[1] === 'color-mix') {
     const [space, x, y] = split(m[2], /,/);
-    if (space !== 'in srgb') throw new Error('srgb만 섞는다: ' + str);
-    const part = (p) => { const w = split(p, /\s/); return w.length > 1 ? [parseColor(w[0], get), num(w[1]) / 100] : [parseColor(w[0], get), null]; };
+    if (space !== 'in oklab') throw new Error('oklab으로만 섞는다: ' + str);
+    const part = (p) => { const w = split(p, /\s/); return w.length > 1 ? [mixed(w[0], get), num(w[1]) / 100] : [mixed(w[0], get), null]; };
     let [ca, pa] = part(x), [cb, pb] = part(y);
     if (pa === null) pa = pb === null ? 0.5 : 1 - pb;
     if (pb === null) pb = 1 - pa;
     // 알파를 곱해 섞고 (CSS Color 5) 다시 나눈다
     const al = ca[3] * pa + cb[3] * pb;
     if (!al) return [0, 0, 0, 0];
-    return [0, 1, 2].map((i) => (ca[i] * ca[3] * pa + cb[i] * cb[3] * pb) / al).concat(al);
+    const la = oklab(ca), lb = oklab(cb), [L, A, B] = [0, 1, 2].map((i) => (la[i] * ca[3] * pa + lb[i] * cb[3] * pb) / al);
+    return [...unlab(L, A, B), al];
   }
   const p = split(m[2].replace(/\//g, ' / '), /[\s,]/).filter((x) => x !== '/');
   if (m[1] === 'oklch') return [...oklch(num(p[0]), num(p[1]), num(p[2])), p[3] === undefined ? 1 : num(p[3])];
@@ -169,7 +173,8 @@ function load(at, dark = false, theme = '', own = {}) {
     if (glass && r && r[prop] === 'none' && prop === 'background') return [0, 1, 2].map(() => (dark ? limit.hi[0] : limit.lo[0]) * 255).concat(1); // 유리: 허락된 가장 나쁜 밝기
     if (theme && prop === 'background' && r && r['--fill'] && r[prop] === 'none') return col(r['--fill'], ctx); // 캔버스가 칠하는 바탕
     if (!r || !r[prop]) throw new Error(`style.css에 ${sel} { ${prop} } 없음`);
-    return col(r[prop].replace(/\s*!important/, ''), ctx);
+    const mine = Object.fromEntries(Object.entries(r).filter(([k]) => k.startsWith('--pal-'))); // 그 칸에서만 바꾼 선 색의 밝기와 선명함
+    return col(r[prop].replace(/\s*!important/, ''), { ...mine, ...ctx });
   };
   const raw = (sel, prop) => (rules.get(sel) || {})[prop];
   // 퍼즐 파일의 색 목록: PZ.COLORS로 만든 것은 common.js의 PZ.HUES에서 다시 만든다
@@ -190,6 +195,7 @@ function load(at, dark = false, theme = '', own = {}) {
 // 머티리얼 테마의 색상마다 달라지는 변수는 테마가 스스로 계산한 것을 쓴다. 고를 수 있는 색과 퍼즐마다의 색을 모두 잰다
 const { vars, TONES: PUZZLE_TONES } = require('../js/theme/material.js');
 const { shown } = require('../js/theme/c64.js');
+const crowded = /** @type {string[]} */ ([]);
 const PICKS = Object.values(Function('return ' + /const TONES = (\{.*?\});/.exec(read('js/app/theme.js', null))[1])());
 const TONES = [...new Set([...PUZZLE_TONES, ...PICKS])].filter((h) => h >= 0);
 // 유리의 밝기 한계와 바탕색 세기는 js/theme/glass.js에 적힌 수를 그대로 읽는다
@@ -321,7 +327,10 @@ function pairs(C, at, chromeOnly = false) {
     add(`조각 스도쿠 구역색 ${i + 1}: 구역 벽`, ink, t, 'fine');
     add(`조각 스도쿠 구역색 ${i + 1}: 같은 수 동그라미`, css('.samering', 'stroke'), t, 'fine');
   }
-  // 왕관 놓기
+  // 왕관 놓기: 구역 색끼리도 갈라져야 한다. 굵은 벽이 있어 하나하나의 대비는 재지 않지만, 섞는 비율을 바꾸다 모두 탁해지거나 같은 색으로 묶이면 여기서 걸린다
+  const areas = jsv('queens.js', 'REGION_COLORS').map((c) => css('.qcell', 'fill', null, { '--c': c }).slice(0, 3)), gaps = areas.flatMap((a, i) => areas.slice(0, i).map((b) => dE(a, b)));
+  const kinds = new Set(areas.map(String)).size, gap = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+  if (new Set(areas.slice(0, 6).map(String)).size < 6 || kinds < (C.theme === 'c64' ? 7 : areas.length) || gap < 0.0495) crowded.push(`${C.theme || '기본'} ${ink[0] > 128 ? '어두운' : '밝은'} 화면: 왕관 구역색이 서로 비슷함 (${kinds}가지, 평균 ΔE ${gap.toFixed(3)})`);
   for (const [i, c] of jsv('queens.js', 'REGION_COLORS').entries()) {
     const t = css('.qcell', 'fill', null, { '--c': c });
     add(`왕관 구역색 ${i + 1}: 손으로 놓은 ×`, css('.qx', 'stroke'), t, 'fine');
@@ -601,7 +610,8 @@ if (diff) {
   process.exit(0);
 }
 const res = run(ref);
-let fail = 0, small = 0;
+let fail = crowded.length, small = 0;
+for (const c of crowded) console.log('✗ ' + c);
 for (const p of res) {
   if (p.size) small++;
   if (!p.ok) fail++;

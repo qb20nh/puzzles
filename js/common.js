@@ -943,7 +943,7 @@
   PZ.HUES = [15, 225, 135, 75, 285, 195, 345, 105, 45, 255, 165, 315];
   PZ.COLORS = PZ.HUES.map((h) => `oklch(var(--pal-l) var(--pal-c) ${h})`);
   // 색을 옅게 깔 때: 판 바탕 위에 그 색을 조금만 섞는다
-  PZ.tint = (color) => `color-mix(in srgb, ${color} var(--mix-tint), transparent)`; // 칸을 옅게 칠하는 비율은 style.css의 --mix-tint
+  PZ.tint = (color) => `color-mix(in oklab, ${color} var(--mix-tint), transparent)`; // 칸을 옅게 칠하는 비율은 style.css의 --mix-tint
 
   // 숫자판 (빌딩/부등호/1부터 N까지). name: 기호(↑ 등)만 보이는 단추의 이름
   PZ.keypad = (container, keys, onKey) => {

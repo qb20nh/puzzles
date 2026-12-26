@@ -9,20 +9,20 @@
   --paper: #e3f4fc; --ink: #051a28; --muted: #1f3a49; --line: #b1ccd9; --accent: #003d78; --good: #17650e; --bad: #a30d18; --sel: #d3edff; --card: #fff; --on-ink: #fff;
   --main: #05589c; --ctl: #dceffa; --ctl-off: #e4eef4; --rim: #5f90ab; --glass: #b9e3f8; --warm: #58c8ff; --drop: #0b3a54; --pill: #d8f2c4;
   --sky: #0d74d6; --haze: #b8ecff; --hill: #5cbf3a; --grass: #3fa51c; --tip: #d9f94e;
-  --pal-l: .615; --pal-c: .15;
-  --lit: oklch(.985 .07 100); --unlit: color-mix(in srgb, var(--ink) 27%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
-  --mix-piece: 21%; --bin-up: .155; --mix-pipe: 36%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in srgb, var(--ink) 86%, var(--card)); --mix-quiet: 29%;
+  --pal-l: .615; --pal-c: .15; --mix-region: 41.5%;
+  --lit: oklch(.985 .07 100); --unlit: color-mix(in oklab, var(--ink) 24%, var(--card)); --block-l: .72; --ksel: var(--on-ink);
+  --mix-piece: 21%; --bin-up: .155; --mix-pipe: 32.5%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in oklab, var(--ink) 83.5%, var(--card)); --mix-quiet: 26%;
   --r-s: 5px; --r-m: 6px; --r: 8px; --r-l: 9px;
-  scrollbar-color: color-mix(in srgb, var(--ink) 45%, transparent) transparent;
+  scrollbar-color: color-mix(in oklab, var(--ink) 45%, transparent) transparent;
 }
 @media (prefers-color-scheme: dark) {
   :root.aero {
     --paper: #04121c; --ink: #f2fbff; --muted: #d2e6f0; --line: #4f7284; --accent: #9be0ff; --good: #a5e87c; --bad: #ffc4c6; --sel: #0a3c58; --card: #0b212f; --on-ink: #00131d;
     --main: #a5e4ff; --ctl: #17394c; --ctl-off: #122a38; --rim: #02121b; --glass: #0a2636; --warm: #38b6f0; --drop: #000; --pill: #23481a;
     --sky: #01040f; --haze: #0a3150; --hill: #06241f; --grass: #083119; --tip: #2c8048;
-    --pal-l: .785; --pal-c: .135;
-    --lit: oklch(.63 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in srgb, var(--ink) 64%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
-    --mix-piece: 38%; --bin-up: .08; --mix-pipe: 49%; --mix-quiet: 46%; --mix-soft: 13%; --kin: color-mix(in srgb, var(--ink) 15%, var(--card)); --cline: color-mix(in srgb, var(--ink) 80%, var(--card));
+    --pal-l: .785; --pal-c: .135; --mix-region: 30.5%;
+    --lit: oklch(.63 .11 80); --mix-drag: 44%; --kedge: var(--ink); --pipe-dl: -.1; --wall: color-mix(in oklab, var(--ink) 67%, var(--card)); --kwall: var(--paper); --unlit: var(--card); --block-l: .79;
+    --mix-piece: 38%; --bin-up: .08; --mix-pipe: 52%; --mix-quiet: 49.5%; --mix-soft: 15%; --kin: color-mix(in oklab, var(--ink) 17.5%, var(--card)); --cline: color-mix(in oklab, var(--ink) 82%, var(--card));
   }
 }
 
@@ -33,7 +33,7 @@
 .aero .lead { margin: 10px 0 16px; }
 .aero .pagetitle { margin: 4px 0 12px; }
 .aero .creditlist { padding: 10px 18px 14px; border-radius: 12px; }
-.aero .creditrow { border-top-color: color-mix(in srgb, var(--ink) 22%, transparent); }
+.aero .creditrow { border-top-color: color-mix(in oklab, var(--ink) 22%, transparent); }
 .aero .msg:not(:empty) { padding: 8px 16px; border-radius: 10px; }
 .aero .creditrow dd, .aero .foot { color: var(--ink); }
 
@@ -48,7 +48,7 @@
 .aero :is(.btn, .back, .rulesbtn, .chip, .key, .tkey, .retry, .stagestep, .stagenow, .stageb, .stagetab, .card):is(:hover, :active, :focus-visible, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { filter: none; transform: none; }
 .aero :is(.key, .tkey, .retry):active { background: none; }
 .aero .btn.primary, .aero :is(.playhead, .themefoot) .btn.primary, .aero .tray .tkey[aria-pressed="true"] { --fill: var(--main); background: none; color: var(--on-ink); }
-.aero .btn:disabled, .aero :is(.playhead, .themefoot) :is(.stagestep, .btn):disabled { --fill: var(--ctl-off); opacity: 1; color: color-mix(in srgb, var(--ink) 46%, var(--ctl-off)); }
+.aero .btn:disabled, .aero :is(.playhead, .themefoot) :is(.stagestep, .btn):disabled { --fill: var(--ctl-off); opacity: 1; color: color-mix(in oklab, var(--ink) 46%, var(--ctl-off)); }
 .aero :is(.playhead, .creditbar) :is(.back, .rulesbtn, .stagestep, .stagenow) { min-height: 38px; }
 .aero .stagenav { gap: 5px; }
 @media (max-width: 399px) { .aero .playhead .status { gap: 6px; } .aero .stagenav { gap: 3px; } } /* 상태 글이 가장 긴 배관 돌리기도 360px에서 잘리지 않게 */
@@ -85,13 +85,13 @@
 .aero dialog .btn { min-height: 42px; }
 .aero dialog .choose .chip { --fill: var(--ctl); background: none; border: 0; border-radius: 7px; color: var(--ink); min-height: 40px; }
 .aero dialog .choose .chip.on { --fill: var(--main); background: none; color: var(--on-ink); }
-.aero dialog :is(.stageb, .stagetab) { background: var(--ctl); border: 1px solid color-mix(in srgb, var(--rim) 60%, var(--ctl)); border-radius: 6px; box-shadow: none; }
+.aero dialog :is(.stageb, .stagetab) { background: var(--ctl); border: 1px solid color-mix(in oklab, var(--rim) 58.5%, var(--ctl)); border-radius: 6px; box-shadow: none; }
 .aero dialog :is(.stageb, .stagetab):not(:disabled):hover { background: var(--sel); border-color: var(--warm); }
 .aero dialog .stageb.cleared:not(.now) { background: var(--pill); }
 .aero dialog .stageb:disabled { background: none; border-color: transparent; }
 .aero dialog :is(.stageb.now, .stagetab[aria-selected="true"]):is(*, :hover) { background: var(--main); border-color: var(--main); color: var(--on-ink); }
 .aero .themeopt { background: none; border: 1px solid transparent; border-radius: 5px; }
-.aero .themeopt:hover { background: color-mix(in srgb, var(--sel) 50%, var(--card)); border-color: var(--warm); outline: 0; }
+.aero .themeopt:hover { background: color-mix(in oklab, var(--sel) 51%, var(--card)); border-color: var(--warm); outline: 0; }
 .aero .themeopt[aria-pressed="true"] { background: var(--sel); border-color: var(--rim); outline: 0; }
 .aero .toast { --fill: var(--card); background: none; color: var(--ink); border: 0; border-radius: 9px; transition: display .22s allow-discrete, overlay .22s allow-discrete, opacity .2s, translate .22s; opacity: 0; translate: 0 10px; }
 .aero .toast:popover-open { opacity: 1; translate: 0; }
@@ -107,8 +107,8 @@
 .aero :where(.board) .cell { stroke-width: .25; }
 .aero :where(.board) .gline:where(:not(.kb, .c, .thin)) { stroke-width: .25; }
 .aero :where(.board) .gline.kw { stroke: var(--kedge); stroke-width: .4; }
-.aero :where(.board) .cell.boxed { stroke: color-mix(in srgb, var(--ink) 34%, var(--card)); stroke-width: .3; rx: 1.4px; }
-.aero :where(.board) .cell.boxed:not(.sel) { fill: color-mix(in srgb, var(--accent) 5%, var(--card)); }
+.aero :where(.board) .cell.boxed { stroke: color-mix(in oklab, var(--ink) 34%, var(--card)); stroke-width: .3; rx: 1.4px; }
+.aero :where(.board) .cell.boxed:not(.sel) { fill: color-mix(in oklab, var(--accent) 5.5%, var(--card)); }
 .aero :where(.board) .num { font-weight: 500; }
 .aero :where(.board) .num.given { font-weight: 700; }
 .aero :where(.board) :is(.clue, .tpclue, .tnum, .ttnum, .sval, .hnum, .nclue, .kclue, .lletter, .islandnum) { font-weight: 600; }
@@ -117,13 +117,13 @@
 .aero :where(.board) :is(.path, .spath) { stroke-width: 3; }
 .aero :where(.board) .end:where(:not(.ok, .pjoint)) { stroke-width: .9; }
 .aero :where(.board) .mline { stroke-width: 1.9; }
-.aero :where(.board) .bridge { stroke: color-mix(in srgb, var(--ink) 78%, var(--card)); }
+.aero :where(.board) .bridge { stroke: color-mix(in oklab, var(--ink) 77.5%, var(--card)); }
 .aero :where(.board) .island:where(:not(.sel)) { stroke-width: .5; }
 .aero :where(.board) .pearl { stroke-width: .45; }
 .aero :where(.board) :is(.bin, .seen) { rx: 1.6px; }
-.aero :where(.board) :is(.bin, .seen).v0 { fill: color-mix(in srgb, var(--ink) 3%, var(--card)); stroke: color-mix(in srgb, var(--ink) 26%, var(--card)); }
+.aero :where(.board) :is(.bin, .seen).v0 { fill: color-mix(in oklab, var(--ink) 3%, var(--card)); stroke: color-mix(in oklab, var(--ink) 26.5%, var(--card)); }
 .aero :where(.board) .piece { rx: 1.5px; stroke-width: .55; }
-.aero :where(.board) .piece.drag { fill: color-mix(in srgb, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-drag), transparent); }
+.aero :where(.board) .piece.drag { fill: color-mix(in oklab, oklch(var(--pal-l) var(--pal-c) 80) var(--mix-drag), transparent); }
 .aero :where(.board) .sblock { rx: 1.2px; }
 .aero :where(.board) .kpiece .ksel { stroke: var(--ksel); }
 .aero :where(.board) .qwall { stroke-width: .65; }
@@ -131,7 +131,7 @@
 .aero :where(.board) .tblock rect { rx: 1.6px; }
 .aero :where(.board) .pipe { stroke-width: 2.1; }
 .aero :where(.board) .pjoint:not(.end) { stroke-width: 1.5; }
-.aero :where(.board) .kwall { stroke: color-mix(in srgb, var(--ink) 70%, var(--card)); stroke-width: .6; }
+.aero :where(.board) .kwall { stroke: color-mix(in oklab, var(--ink) 69.5%, var(--card)); stroke-width: .6; }
 .aero :where(.board) .ccell { fill: var(--unlit); }
 .aero :where(.board) .ccell.lit { fill: var(--lit); }
 @media (prefers-reduced-motion: no-preference) { .aero :where(.board) :is(.kpiece, .tblock, .ptile) { transition: transform .26s cubic-bezier(.2, 1.1, .4, 1); } }

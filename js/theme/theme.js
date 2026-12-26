@@ -227,6 +227,13 @@ export const spring = (x = 0, to = 0, near = .002) => ({ x, to, v: 0, step(dt, s
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const lerp = (a, b, k) => a + (b - a) * k;
+/** color-mix(in oklab, …)의 계산된 값 'oklab(L a b / 투명도)' → 0–1의 [r, g, b, a]. 다른 꼴이면 null. 캔버스에 칠해 되읽으면 그래픽 쪽을 기다리느라 멈춘다 @param {string} css @returns {number[] | null} */
+export const oklab = (css) => {
+  const m = /^oklab\(([^ ]+) ([^ ]+) ([^ )]+)(?: \/ ([^)]+))?\)$/.exec(css); if (!m) return null;
+  const L = +m[1], a = +m[2], b = +m[3], l = (L + .3963377774 * a + .2158037573 * b) ** 3, n = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * n + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * n - .3413193965 * s, -.0041960863 * l - .7034186147 * n + 1.707614701 * s]
+    .map((v) => clamp(v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055)).concat(m[4] === undefined ? 1 : +m[4]);
+};
 /** 네 모서리의 둥글기(px). 판과 창은 CSS로 둥글게 하지 않고 --round에 적는다 (theme.css) @param {CSSStyleDeclaration} s */
 export const rounds = (s) => {
   const own = s.getPropertyValue('--round').trim(), [a, b = a, c = a, d = b] = own ? own.split(/\s+/) : [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius];
@@ -384,7 +391,8 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   /** CSS 색 → 0–1 셋. 한 번 읽은 색은 적어 둔다 @param {string} v @returns {number[]} */
   const rgb = (v) => {
     let c = cached.get(v); if (c) return c;
-    probe.style.color = v; dot.fillStyle = getComputedStyle(probe).color; dot.fillRect(0, 0, 1, 1);
+    probe.style.color = v; const got = getComputedStyle(probe).color; c = oklab(got)?.slice(0, 3); if (c) { cached.set(v, c); return c; }
+    dot.fillStyle = got; dot.fillRect(0, 0, 1, 1);
     c = [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3).map((x) => x / 255); cached.set(v, c); return c;
   };
   const bits = skin.board?.start({ gl, rgb: (v) => rgb(v), calm: () => calm.matches }), sheetOf = () => (prog.bit && root.classList.contains('playing') ? doc.querySelector('#board:not(.blank) > .board') : null);

@@ -43,12 +43,12 @@
 .themed .sheetbody { display: block; min-height: 0; margin: -4px -12px; padding: 4px 12px; overflow: auto; overscroll-behavior: contain; } /* 고른 것과 초점의 테두리가 잘리지 않게 조금 넓다 */
 .themed .sheet:where(dialog) > :not(.sheetbody) { flex: none; }
 @media (max-height: 17rem) { .themed .sheet:where(dialog)[open] { display: block; overflow: auto; } .themed .sheetbody { overflow: visible; } } /* 크게 키운 화면: 가운데가 남지 않으므로 통째로 굴린다 */
-.themed :is(.sheet:where(dialog), .sheet:where(dialog) *) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 38%, transparent) transparent; }
+.themed :is(.sheet:where(dialog), .sheet:where(dialog) *) { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--ink) 38%, transparent) transparent; }
 
 /* 켤 때 잠깐 두는 준비 (theme.js): 커지는 카드가 덮은 막대 글자의 오림, 자라는 창의 마스크 */
 .themed .themedrill { position: fixed; z-index: 6; left: 4px; top: 4px; width: 60px; height: 40px; opacity: .012; pointer-events: none; will-change: transform; }
 .themed .themedrill p { margin: 0; background: var(--accent); will-change: transform, opacity; opacity: .5; clip-path: path(evenodd, "M-9 -9h99v99h-99zM9 3h9a5 5 0 0 1 5 5v9a5 5 0 0 1 -5 5h-9a5 5 0 0 1 -5 -5v-9a5 5 0 0 1 5 -5z"); }
-.themed .themeveil { position: fixed; z-index: 6; left: 140px; top: 4px; width: 60px; height: 30px; color: color-mix(in srgb, var(--ink) 1%, transparent); pointer-events: none; will-change: transform; }
+.themed .themeveil { position: fixed; z-index: 6; left: 140px; top: 4px; width: 60px; height: 30px; color: color-mix(in oklab, var(--ink) 1%, transparent); pointer-events: none; will-change: transform; }
 
 .themeread { position: fixed; inset: 0 0 auto; height: 100px; contain: strict; visibility: hidden; pointer-events: none; } /* 새 글꼴로 미리 배치해 보는 곳 (theme.js의 rehearse) */
 

@@ -13,7 +13,6 @@ import { showStage, prepareStages } from './stages.js';
 /** @typedef {{ c: CatalogEntry, p: Puzzle | null, mode: string, seed: number, next: number | null }} Game  next: 미리 만드는 다음 스테이지 번호 */
 
 const done = /** @type {HTMLDialogElement} */ ($('done'));
-const OWN_UNDO = new Set(['klotski', 'tilt']); // 숫자판에 '한 수 무르기'가 있는 퍼즐
 
 /** @type {Controller | null} */
 let ctrl = null;
@@ -45,7 +44,7 @@ const setTime = (ms) => { const s = fmt(ms); if (clockText.data !== s) clockText
 function tick() { if (!finished && !document.hidden && !$('pstatus').classList.contains('notime')) setTime(elapsed()); }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (!pausedAt) pausedAt = Date.now(); persist(false); }
-  else { if (pausedAt) { started += Date.now() - pausedAt; pausedAt = 0; } adopt(); }
+  else { if (pausedAt) { started += Date.now() - pausedAt; pausedAt = 0; } adopt(); if (cur) nextState(); } // 다른 탭에서 더 깼으면 화살표와 '다음 스테이지'를 연다
   if (ctrl && !finished && !document.hidden) runClock(); else clearInterval(timer); // 보이지 않는 동안은 매초 깨어나지 않는다
   tick();
 });
@@ -119,13 +118,13 @@ function adopt() {
 }
 function undoState() {
   const b = /** @type {HTMLButtonElement} */ ($('bundo'));
-  b.hidden = !!(ctrl && ctrl.ownUndo) || !(ctrl && ctrl.save);
-  b.disabled = !hist.length;
+  b.hidden = !(ctrl && ctrl.save);
+  b.disabled = !(ctrl && ctrl.ownUndo ? ctrl.ownUndo.can() : hist.length);
 }
 function commit() {
   const s = snap();
   if (s === null || s === last) return;
-  if (last !== null) { hist.push(last); if (hist.length > 1000) hist.shift(); }
+  if (last !== null && !ctrl.ownUndo) { hist.push(last); if (hist.length > 1000) hist.shift(); }
   future = [];
   last = s;
   persist();
@@ -144,7 +143,9 @@ function restore(s) {
 // 그래서 키로 끌던 것은 먼저 끝맺어 한 수로 쌓고, 손가락·마우스로 누르고 있는 동안은 판을 바꾸지 않는다
 const settle = () => { if (PZ.settle) PZ.settle(); return !held(); };
 export function undo() {
-  if (!controller() || !settle() || !hist.length) return;
+  if (!controller() || !settle()) return;
+  if (ctrl.ownUndo) { ctrl.ownUndo.undo(); return; }
+  if (!hist.length) return;
   future.push(last);
   restore(hist.pop());
 }
@@ -272,9 +273,8 @@ export function begin(c, mode, seed) {
   $('board').style.height = $('board').style.contain = '';
   nextState();
   // 시간 자리는 보이지 않게 남겨 둔다 (나중에 시간이 나타나며 상태 줄이 두 줄로 바뀌지 않게)
-  // 스스로 무르기 단추가 있는 퍼즐은 되돌리기 단추를 감춘다
   const b = /** @type {HTMLButtonElement} */ ($('bundo'));
-  b.hidden = OWN_UNDO.has(c.id);
+  b.hidden = false;
   b.disabled = true;
   setTime(0);
   $('pstatus').classList.remove('failed');

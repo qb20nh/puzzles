@@ -457,19 +457,18 @@ function pairs(C, at, chromeOnly = false) {
     add('체스: 키보드 커서 / 어두운 칸', css('.kcur', 'stroke'), css('.ccell', 'fill'), 'fine');
     add('체스: 고른 말 단추', v('--on-ink'), ink, 'text', 16.8, 700);
   }
-  // 셈 길 찾기: 6×6 판이 375px 화면(판 폭 343px)에서 단위 하나가 5.5px. 숫자·기호는 길 선 위에도 놓인다. 칸은 칠하지 않는다
+  // 셈 길 찾기: 6×6 판이 375px 화면(판 폭 343px)에서 단위 하나가 5.5px. 길 선은 글자 둘레에서 끊기므로 숫자·기호는 늘 칸 위에 놓인다. 칸은 칠하지 않는다
   if (has('.ssign', 'fill')) {
     const u = 343 / 62, sg = css('.ssign', 'fill');
     add('셈 길: 숫자 / 칸', ink, W, 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
     add('셈 길: 기호 / 기호 칸', css('.ssym', 'fill'), sg, 'text', +(C.unit('.ssym', 6.6) * u).toFixed(1), 700);
     for (const [i, t] of pal.entries()) {
       add(`셈 길 ${i + 1}: 길 선 / 칸`, t, W, 'solid');
-      // 길 선 위의 숫자·기호는 흰 테두리(.snum·.ssym의 stroke) 위에 놓인다
-      add(`셈 길 ${i + 1}: 숫자·기호 / 길 선 위 흰 테두리`, ink, css('.snum', 'stroke'), 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
-      add(`셈 길 ${i + 1}: 흰 테두리 / 길 선 (글자 둘레가 보이는지)`, css('.snum', 'stroke'), t, 'decor');
-      add(`셈 길 ${i + 1}: 끝점 고리 / 칸`, t, W, 'solid');
-      add(`셈 길 ${i + 1}: 길 값 / 칸`, css('.sval', 'fill'), W, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
-      add(`셈 길 ${i + 1}: 맞지 않는 길 값 / 칸`, css('.sval.err', 'fill'), W, 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
+      add(`셈 길 ${i + 1}: 끝점 고리 / 고리 속`, t, css('.send', 'fill'), 'solid');
+      add(`셈 길 ${i + 1}: 숫자 / 고리 속`, ink, css('.send', 'fill'), 'text', +(C.unit('.snum', 6) * u).toFixed(1), 700);
+      add(`셈 길 ${i + 1}: 값 꼬리표 테두리 / 꼬리표`, t, css('.stag', 'fill'), 'fine');
+      add(`셈 길 ${i + 1}: 길 값 / 꼬리표`, css('.sval', 'fill'), css('.stag', 'fill'), 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
+      add(`셈 길 ${i + 1}: 맞지 않는 길 값 / 꼬리표`, css('.sval.err', 'fill'), css('.stag', 'fill'), 'text', +(C.unit('.sval', 3) * u).toFixed(1), 800);
     }
     add('셈 길: 목표 수', ink, card, 'text', 20, 700);
     add('셈 길: 맞춘 목표 수', v('--on-ink'), ink, 'text', 20, 700);

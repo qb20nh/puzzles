@@ -31,7 +31,7 @@ next.addEventListener('click', () => { if (at) go(at.seed + 1); });
 const here = () => (view === at.mode ? at.seed : 0);
 /** 구간 하나의 번호를 그린다 @param {number} page 0부터 */
 function showPage(page) {
-  const { id } = at, seed = here(), cleared = stageCleared(id, view), last = stageOpen(id, view);
+  const { id } = at, seed = here(), cleared = stageCleared(id, view), last = Math.max(stageOpen(id, view), seed); // 푸는 중에 기록이 지워졌어도 지금 번호는 열려 있다
   for (const t of tabs.children) {
     const on = +(/** @type {HTMLElement} */ (t).dataset.page) === page;
     t.setAttribute('aria-selected', String(on));
@@ -52,7 +52,7 @@ function showPage(page) {
 /** 난이도 하나를 창에 펼친다: 지금 푸는 번호가 있는 구간, 다른 난이도면 아직 안 깬 번호가 있는 구간 */
 function showMode(mode) {
   view = mode;
-  const { id } = at, last = stageOpen(id, mode), page = Math.floor(((here() || last) - 1) / PAGE);
+  const { id } = at, last = Math.max(stageOpen(id, mode), here()), page = Math.floor(((here() || last) - 1) / PAGE);
   for (const b of modes.querySelectorAll('.chip')) {
     const on = b.getAttribute('data-mode') === mode;
     b.classList.toggle('on', on);

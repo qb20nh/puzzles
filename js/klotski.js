@@ -253,24 +253,27 @@
     return { done: big.r === p.goal[0] && big.c === p.goal[1] };
   }
 
-  // 정사각형 점선을 네 모서리·네 변이 똑같이 보이게: 변마다 점선 수를 정수로 맞추고 모서리 가운데에 선이 오게 한다
-  const symDash = (side, rx, per, fill) => {
-    const straight = side - 2 * rx, quarter = straight + (Math.PI * rx) / 2; // 사각형 길은 왼쪽 위 둥근 모서리 끝에서 시작한다
-    const s = ((straight + (Math.PI * rx) / 4) / quarter) * per;
-    return { pathLength: 4 * per, 'stroke-dasharray': `${fill} ${1 - fill}`, 'stroke-dashoffset': (((fill / 2 - s) % 1) + 1) % 1 };
+  // 정사각형 점선: 네 모서리와 네 변이 똑같이 보이게 변마다 per개로 맞추고 모서리는 꺾인 선으로 잇는다. 토막을 하나하나 적어야 테마가 읽어 블록 밑에 그릴 수 있다 (js/theme/pieces.js)
+  const dashes = (x, y, side, per, fill) => {
+    const step = side / per, h = (step * fill) / 2, f = (v) => +v.toFixed(3), R = x + side, B = y + side; let d = '';
+    for (let i = 1; i < per; i++) { const a = f(x + i * step - h), b = f(x + i * step + h), c = f(y + i * step - h), e = f(y + i * step + h); d += `M${a},${y}H${b}M${a},${B}H${b}M${x},${c}V${e}M${R},${c}V${e}`; }
+    return d + `M${x},${f(y + h)}V${y}H${f(x + h)}M${f(R - h)},${y}H${R}V${f(y + h)}M${R},${f(B - h)}V${B}H${f(R - h)}M${f(x + h)},${B}H${x}V${f(B - h)}`;
   };
-  const COLORS = { B: PZ.COLORS[0], V: PZ.COLORS[3], H: PZ.COLORS[3], S: PZ.COLORS[7] }; // 선 색에서 고른다
+  const COLORS = { B: PZ.COLORS[0], V: PZ.COLORS[1], H: PZ.COLORS[1], S: PZ.COLORS[2] }; // 빨강, 파랑, 초록: 꺼낼 블록이 한눈에 띄고 나머지는 차분하게
 
   function mount(root, p, api) {
-    const { w, h } = p, S = 10, M = 2;
-    const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M, bottom: M + 2, cls: 'board tall' }), { svg } = board;
+    const { w, h } = p, S = 10, M = 1.4; // 여백: 벽(1.2)이 다 들어가는 만큼
+    const board = PZ.board(root, { rows: h, cols: w, cell: S, pad: M, cls: 'board tall' }), { svg } = board;
     let pieces = p.pieces.map((x) => ({ ...x }));
     const steps = PZ.steps();
     // 판과 출구
     PZ.el('rect', { x: M, y: M, width: w * S, height: h * S, class: 'kbed' }, svg);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) PZ.el('rect', { x: M + x * S, y: M + y * S, width: S, height: S, class: 'kgrid' }, svg);
-    PZ.el('rect', { x: M + p.goal[1] * S, y: M + p.goal[0] * S, width: 2 * S, height: 2 * S, class: 'kgoal', ...symDash(2 * S, 0, 9, 0.55) }, svg);
-    PZ.el('path', { d: `M${M + p.goal[1] * S},${M + h * S}H${M}V${M}H${M + w * S}V${M + h * S}H${M + (p.goal[1] + 2) * S}` /* 출구 왼쪽 끝에서 시작해 한 줄로 (모서리가 끊기지 않게) */, class: 'kwall' }, svg);
+    // 벽은 바닥 바깥에 세운다: 블록이 벽 위로 올라오지 않고, 출구의 점선과도 겹치지 않는다
+    const W = 0.6, gx = M + p.goal[1] * S, gy = M + p.goal[0] * S, L = M - W, R = M + w * S + W, B = M + h * S + W;
+    PZ.el('rect', { x: gx, y: gy, width: 2 * S, height: 2 * S, class: 'kexit', style: `--c:${COLORS.B}` }, svg); // 꺼낼 블록의 색을 바닥에 옅게 깐다
+    PZ.el('path', { d: dashes(gx + 0.4, gy + 0.4, 2 * S - 0.8, 8, 0.55), class: 'kgoal' }, svg);
+    PZ.el('path', { d: `M${gx - W},${B}H${L}V${L}H${R}V${B}H${gx + 2 * S + W}` /* 출구 왼쪽 끝에서 시작해 한 줄로 (모서리가 끊기지 않게) */, class: 'kwall' }, svg);
     const layer = PZ.el('g', {}, svg);
     const els = pieces.map((pc) => {
       const [ph, pw] = SIZE[pc.t];
@@ -376,11 +379,7 @@
       api.changed();
     };
     // 끌지 않고 밀기: 블록을 누른 뒤 방향 단추로 한 칸씩 (KWCAG 6.5.1)
-    PZ.keypad(api.pad, [
-      ...PZ.ARROW_KEYS.map((k, d) => ({ label: k.label, value: d, name: `고른 블록을 ${k.to} 밀기` })),
-      { label: '한 수 무르기', value: 'undo', cls: 'wide' },
-    ], (v) => {
-      if (v === 'undo') return undo();
+    PZ.arrowPad(api.pad, '고른 블록 밀기', (v) => {
       if (sel < 0) return api.toast('먼저 밀 블록을 누르십시오.');
       if (!push(sel, v)) return api.toast('그쪽으로는 막혀 있습니다.');
       PZ.say(`${NAMES[pieces[sel].t]} ${where(sel)}`, svg);
@@ -405,13 +404,13 @@
       // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
       save: () => ({ pieces, ...steps.save() }),
       load: (s) => { pieces = s.pieces; steps.load(s); chain = null; select(-1); drawAll(); },
-      ownUndo: true,
+      ownUndo: { can: () => steps.history.length > 0, undo },
       reset: () => { pieces = p.pieces.map((x) => ({ ...x })); steps.clear(); chain = null; drawAll(); api.changed(); },
       key: (e) => {
         if ((PZ.letterOf(e) === 'z' && (e.ctrlKey || e.metaKey)) || e.key === 'Backspace') { undo(); e.preventDefault(); return true; }
         return board.key(e);
       },
-      check: () => ({ ...evaluate(p, pieces), errors: 0, empty: 0, note: `${steps.history.length}수 · 적어도 ${p.min}수` }),
+      check: () => ({ ...evaluate(p, pieces), errors: 0, empty: 0, note: `${steps.history.length}수, 목표 ${p.min}수` }),
     };
   }
 
@@ -426,7 +425,7 @@
     howto: [
       '블록을 누른 채 끕니다. 끄는 중 방향을 꺾으면 한 수가 더해집니다.',
       '블록을 누른 뒤 화살표 단추로 한 칸씩 밀어도 됩니다.',
-      '"한 수 무르기"로 한 수씩 되돌립니다. 바로 앞에 민 것을 제자리로 도로 밀어도 한 수가 줄어듭니다.',
+      '"되돌리기"로 한 수씩 무릅니다. 바로 앞에 민 것을 제자리로 도로 밀어도 한 수가 줄어듭니다.',
     ],
     diffs: { easy: '4×5 · 8~16수', normal: '4×5 · 22~40수', hard: '4×5 · 55~75수' },
     unique: false,

@@ -750,14 +750,16 @@
     const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
     let hooks = null, at = null, drag = null, mark = null, armed = false; // armed: 판이 받은 Space를 누르고 있다
     // 옮길 때마다 새로 만든다 (PZ.crisp는 처음 본 좌표를 기억해 두고 다시 맞추므로 좌표만 바꾸면 되돌아간다).
-    // 다시 그리기(board.clear)로 지워져도 늘 맨 위에 다시 붙인다
+    // 다시 그리기(board.clear)로 지워져도 늘 맨 위에 다시 붙인다. 커서가 가리면 안 되는 것(.over)만 그 위에 둔다
+    const raise = () => { const over = svg.querySelector('.over'); if (mark.parentNode !== svg || mark.nextSibling !== over) svg.insertBefore(mark, over); };
     const place = () => {
       if (!at) return;
       board.flush();
       if (mark) mark.remove();
       mark = PZ.el('rect', { class: 'kcur' + (drag ? ' drag' : ''), x: x(at[1]), y: y(at[0]), width: cell, height: cell }, svg);
+      raise();
     };
-    new MutationObserver(() => { if (mark && svg.lastChild !== mark && svg.isConnected) svg.appendChild(mark); }).observe(svg, { childList: true });
+    new MutationObserver(() => { if (mark && svg.isConnected) raise(); }).observe(svg, { childList: true });
     const kbd = (on) => svg.classList.toggle('kbd', on);
     svg.addEventListener('pointerdown', (ev) => { armed = false; kbd(false); const c = hooks && board.cellAt(ev); if (c) { at = c; place(); } });
     svg.addEventListener('focus', () => { if (!hooks) return; if (!at) at = [0, 0]; place(); });
@@ -926,12 +928,12 @@
 
   // 구역 경계를 굵은 선으로 (조각 스도쿠·왕관 놓기)
   PZ.regionWalls = (svg, region, S, M) => {
-    const h = region.length, w = region[0].length;
+    const h = region.length, w = region[0].length, e = 0.4; // e: 판 가장자리에 닿는 끝은 선 끝(반 두께)이 판 밖으로 나오지 않게 줄인다
     for (let r = 0; r < h; r++)
       for (let c = 0; c < w; c++) {
         const x = M + c * S, y = M + r * S;
-        if (c < w - 1 && region[r][c] !== region[r][c + 1]) PZ.el('line', { x1: x + S, y1: y, x2: x + S, y2: y + S, class: 'qwall' }, svg);
-        if (r < h - 1 && region[r][c] !== region[r + 1][c]) PZ.el('line', { x1: x, y1: y + S, x2: x + S, y2: y + S, class: 'qwall' }, svg);
+        if (c < w - 1 && region[r][c] !== region[r][c + 1]) PZ.el('line', { x1: x + S, y1: r ? y : y + e, x2: x + S, y2: y + S - (r < h - 1 ? 0 : e), class: 'qwall' }, svg);
+        if (r < h - 1 && region[r][c] !== region[r + 1][c]) PZ.el('line', { x1: c ? x : x + e, y1: y + S, x2: x + S - (c < w - 1 ? 0 : e), y2: y + S, class: 'qwall' }, svg);
       }
   };
 
@@ -945,7 +947,7 @@
 
   // 숫자판 (빌딩/부등호/1부터 N까지). name: 기호(↑ 등)만 보이는 단추의 이름
   PZ.keypad = (container, keys, onKey) => {
-    const pad = PZ.el('div', { class: 'keypad' }, container);
+    const pad = PZ.el('div', { class: 'keypad of' + keys.length }, container); // of<단추 수>: 줄을 고르게 나눌 때 쓴다
     for (const k of keys) {
       const b = PZ.el('button', { type: 'button', class: 'key' + (k.cls ? ' ' + k.cls : ''), 'aria-label': k.name }, pad, k.label);
       b.addEventListener('click', () => onKey(k.value));
@@ -953,13 +955,17 @@
     return pad;
   };
 
-  // 방향 단추 넷: board.step으로 커서 칸에서 한 칸씩 긋는다. 커서(마지막으로 누른 칸)를 늘 보여 준다
-  PZ.ARROW_KEYS = [{ label: '↑', d: [-1, 0], to: '위로' }, { label: '→', d: [0, 1], to: '오른쪽으로' }, { label: '↓', d: [1, 0], to: '아래로' }, { label: '←', d: [0, -1], to: '왼쪽으로' }];
-  PZ.stepPad = (board, container, verb, extra = []) => {
+  // 방향 단추 넷. go(방향): PZ.DIRS의 차례(위 0, 오른쪽 1, 아래 2, 왼쪽 3)를 받는다.
+  // 한 줄일 때는 ← ↑ ↓ →, 넓은 화면에서는 키보드의 화살표 키처럼 놓는다 (style.css의 .arrows). 적은 차례가 곧 Tab 차례다
+  const ARROW_KEYS = [['←', 3, '왼쪽으로'], ['↑', 0, '위로'], ['↓', 2, '아래로'], ['→', 1, '오른쪽으로']];
+  PZ.arrowPad = (container, verb, go) => {
+    const pad = PZ.keypad(container, ARROW_KEYS.map(([label, value, to]) => ({ label, value, name: `${to} ${verb}` })), go);
+    pad.classList.add('arrows');
+    return pad;
+  };
+  // board.step으로 커서 칸에서 한 칸씩 긋는다. 커서(마지막으로 누른 칸)를 늘 보여 준다
+  PZ.stepPad = (board, container, verb) => {
     board.svg.classList.add('steps');
-    return PZ.keypad(container, [...PZ.ARROW_KEYS.map((k, i) => ({ label: k.label, value: i, name: `${k.to} ${verb}` })), ...extra], (v) => {
-      if (typeof v === 'number') board.step(PZ.ARROW_KEYS[v].d);
-      else extra.find((k) => k.value === v).run();
-    });
+    return PZ.arrowPad(container, verb, (d) => board.step(PZ.DIRS[d]));
   };
 })();

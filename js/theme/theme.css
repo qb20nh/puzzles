@@ -61,10 +61,11 @@
 .themed :is(.sheet:where(dialog), .done:where(dialog)) > * { --round: initial; }
 .themed .board:focus-visible { outline: none; } /* 초점 테두리도 받침과 함께 캔버스가 그린다 */
 .themed .cards > li::before { content: none; }
+.themed #board .board { margin-top: 0; } /* 받침이 판의 상자를 두르므로 물이 튀는 자리(--spill)까지 다 든다 */
 
 /* ---- 판의 조각 ---- 칸, 조각, 선은 캔버스가 테마의 재질로 그린다 (pieces.js). 여기서는 감추기만 한다: 색(fill, stroke)은 그대로 두어야 캔버스와 tests/contrast.js가 읽는다 */
 .themed.themebits .board { background: none; }
-.themed.themebits .board :is(.cell, .bin, .seen, .ncell, .hcell, .tpcell, .lcell, .tcell, .ccell, .pcell, .kgrid, .kbed, .kblack, .twall, .cwall, .sblock, .qcell, .piece:not(.drag), .end, .island, .pearl, .mend, .send, .psrc, .pjoint, .mendhalo, .path, .spath, .mline, .mhalo, .dot, .kwall, .link, .qwall, .nfive, .bridge, .pipe, .kpiece rect:not(.ksel), .tblock rect) { fill-opacity: 0; stroke-opacity: 0; }
+.themed.themebits .board :is(.cell, .bin, .seen, .ncell, .hcell, .tpcell, .lcell, .tcell, .ccell, .pcell, .kgrid, .kbed, .kblack, .twall, .cwall, .sblock, .qcell, .piece:not(.drag), .end, .island, .pearl, .mend, .send, .psrc, .pjoint, .mendhalo, .path, .spath, .mline, .mhalo, .dot, .kwall, .kexit, .kgoal, .link, .qwall, .nfive, .bridge, .pipe, .kpiece rect:not(.ksel), .tblock rect) { fill-opacity: 0; stroke-opacity: 0; }
 .themed.themebits .board.board .island.err.err { stroke-opacity: 1; } /* 틀린 섬은 색을 가리지 못해도 알 수 있게 점선 테두리를 그대로 둔다 */
 .themed.themebits .board .send { fill: var(--card); } /* 길의 끝 고리: 속을 채워 숫자 둘레에 길 색이 남지 않는다 */
 .themed.themebits .board :is(.frame, .corners, .gline, .qgrid) { visibility: hidden; }

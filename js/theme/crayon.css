@@ -104,6 +104,7 @@
 .crayon :where(.board) .crown:not(.err) { fill: var(--sun); stroke: var(--ink); stroke-width: .55; stroke-linejoin: round; } /* 속만 칠하면 결에 묻혀 덩어리로 보인다: 노랗게 칠하고 테두리를 긋는다 */
 .crayon :where(.board) .qx:not(.auto) { stroke-width: .8; }
 .crayon :where(.board) :is(.kpiece > rect:not(.ksel), .tblock > rect) { stroke: color-mix(in srgb, var(--c) 25%, var(--ink)); stroke-width: .9; } /* 블록의 테두리 */
+.crayon :where(.board) .kgoal { stroke-dasharray: 99; } /* 토막마다 따로 긋게: 칸 선에 합쳐지면 점선이 사라진다 */
 .crayon :where(.board) :is(.phouse, .psrc) { stroke: var(--ink); stroke-width: .7; stroke-linejoin: round; } /* 집과 수도꼭지는 테두리를 그어 관과 가른다 */
 .crayon :is(.chip.on, .tkey[aria-pressed="true"], .stagetab[aria-selected="true"], .stageb.now, .stargets li.on) { background: var(--sel); color: var(--ink); --fill: var(--sel); --hatch: var(--sel); } /* 고른 단추: 검게 칠하면 결 사이로 글이 흩어져, 노랗게 칠하고 검게 쓴다 */
 .crayon :where(.board) .pin { r: 1.5px; } /* 주어진 칸의 점: 결 사이에 묻히지 않게 크게 */

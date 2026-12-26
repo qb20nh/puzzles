@@ -1,5 +1,5 @@
 // 화면 사이 길찾기와 단추·키 연결. 주소: #퍼즐id/난이도/번호, #credits, 빈 주소는 목록
-import { $, DIFF_NAMES, scriptURL, dialogs, openDialog, breathe } from './dom.js';
+import { $, DIFF_NAMES, scriptURL, dialogs, openDialog, breathe, drawn } from './dom.js';
 import { buildCards, refreshCards, unfoldCards, focusCard, fillCredits } from './menu.js';
 import { loadPuzzle, findPuzzle, seedsOf, urlOf } from './loader.js';
 import { generate, makeAhead, warmUp } from './maker.js';
@@ -44,6 +44,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && li
 
 /** 화면 하나만 보인다. 어느 화면인지 html의 class로도 알린다 (style.css) @param {HTMLElement} view */
 function only(view) {
+  if (view === play && play.hidden) { // 목록에서 처음 들어갈 때: 첫 장면에는 제목과 빈 판만, 단추들은 바로 다음 장면에. 한꺼번에 배치하면 느린 휴대폰이 0.15초 멈춘다
+    play.classList.add('opening'); drawn().then(() => play.classList.remove('opening'));
+  }
   for (const v of [menu, play, credits]) v.hidden = v !== view;
   document.documentElement.classList.toggle('playing', view === play);
   document.documentElement.classList.toggle('crediting', view === credits);
@@ -109,9 +112,10 @@ function showPuzzle(c, mode, seed) {
       if (session.current() !== me) return;
       if (!p) throw new Error('파일에 퍼즐이 없음: ' + c.id); // 옛 파일과 섞였거나 깨져 왔다
       me.p = p;
-      fillEarly(p);
       pinfo.textContent = '만드는 중…';
-      return generate(c, p, mode, seed).then(async (q) => {
+      const making = generate(c, p, mode, seed); // 규칙을 채우기 전에 일꾼에게 맡긴다: 둘이 함께 나아가게
+      fillEarly(p);
+      return making.then(async (q) => {
         await breathe();
         if (session.current() !== me) return;
         await session.show(p, q, mode); // 난이도·번호는 단추에 보이므로 상태 줄은 한 줄로 짧게

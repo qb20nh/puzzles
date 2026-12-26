@@ -38,9 +38,10 @@ const INJECT = `(() => {
     const P = WebGL2RenderingContext.prototype, f = P[k]; let told = false;
     P[k] = function (at, v) { if (!told && ![...v].every(Number.isFinite)) { told = true; T.errors.push('셰이더에 숫자가 아닌 값: ' + k + ' ' + [...v]); } return f.call(this, at, v); };
   }
-  // 테마가 켜지는 동안에도 마우스는 움직인다 (켜기는 여러 장면에 걸친다). 켜진 뒤 0.5초까지
-  T.stir = (most) => { let n = 0, after = 25; const t = setInterval(() => {
-    if (n++ > most || (document.documentElement?.classList.contains('themed') && n > 25 && !after--)) { clearInterval(t); return; }
+  // 테마가 켜지는 동안에도 마우스는 움직인다 (켜기는 여러 장면에 걸친다). 켜진 뒤 0.5초까지. 검사가 진짜 마우스를 움직이면 그만둔다: 마우스가 둘이면 레트로가 누르는 자리를 엉뚱한 쪽에 맞춘다
+  let real = false; for (const k of ['pointermove', 'pointerdown']) addEventListener(k, (e) => { real ||= e.isTrusted; }, true);
+  T.stir = (most) => { let n = 0, after = 25; real = false; const t = setInterval(() => {
+    if (real || n++ > most || (document.documentElement?.classList.contains('themed') && n > 25 && !after--)) { clearInterval(t); return; }
     (document.body || document).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: innerWidth * (n % 7) / 6, clientY: innerHeight * (n % 11) / 10 }));
   }, 20); };
   if (${!!THEME}) T.stir(400);
@@ -228,7 +229,7 @@ const INJECT = `(() => {
     await calm();
     await closeDialogs();
     where = `${id}/${mode} 되돌리기`;
-    const first = await run('T.saved()'), own = await run("document.getElementById('bundo').hidden");
+    const first = await run('T.saved()'), own = await run('!!T.ctrl.ownUndo'); // 수를 세는 퍼즐은 도로 민 수를 지우므로 기록이 하나하나 남지 않는다
     for (let i = 0; i < Math.min(40, COUNT); i++) { const a = choose(PLAY.slice(0, 8)); await a[2](); if (await run("!!document.querySelector('#done[open]')")) await closeDialogs(); }
     await wait(50);
     if (first !== null && !own) {
@@ -491,6 +492,6 @@ const INJECT = `(() => {
     }
   }
   await b.close();
-  console.log(problems.length ? `\n문제 ${problems.length}개. 다시 해 보기: bun tests/monkey.js ${which} ${COUNT} ${SEED}` : '\n문제 없음');
+  console.log(problems.length ? `\n문제 ${problems.length}개. 다시 해 보기: ${THEME && `THEME=${THEME} `}bun tests/monkey.js ${which} ${COUNT} ${SEED}` : '\n문제 없음');
   process.exit(problems.length ? 1 : 0);
 })().catch((e) => { console.error(e, '\n있던 곳: ' + lost()); process.exit(1); });

@@ -35,8 +35,8 @@ export interface Controller {
   save?(): unknown;
   /** save로 꺼낸 상태를 되살린다. 다시 그리기만 하고 changed는 부르지 않는다 */
   load?(state: any): void;
-  /** 퍼즐이 스스로 한 수 무르기를 가진다 (화면의 되돌리기를 감춘다) */
-  ownUndo?: boolean;
+  /** 수를 세는 퍼즐은 한 수 무르기를 스스로 한다. 화면의 되돌리기 단추가 이것을 부른다 */
+  ownUndo?: { can(): boolean; undo(): void };
 }
 
 export interface Puzzle<Q = any> {

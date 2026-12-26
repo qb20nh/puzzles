@@ -11,11 +11,11 @@ const run = (args, input) => execFileSync('git', args, { cwd: root, maxBuffer: 1
 const git = (...args) => run(args);
 const PARTS = ['js', 'icons', 'style.css', 'index.html'];
 
-/** 커밋의 파일 목록: 이름 → 내용 해시 */
+/** 커밋의 파일 목록: 이름 → 내용 해시. 버전 폴더에 넣을 것(parts)에서는 작업 지침(.md)을 뺀다: 지침만 고쳐도 새 버전이 되지 않게 */
 const files = (commit, parts) => Object.fromEntries(git('ls-tree', '-r', '-z', commit, '--', ...parts).toString().split('\0').filter(Boolean).map((line) => {
   const [, hash, name] = /^\S+ blob (\S+)\t(.+)$/.exec(line);
   return [name, hash];
-}));
+}).filter(([name]) => parts[0] === '.' || !name.endsWith('.md')));
 /** 내용 해시 → 파일 내용. 없는 것은 git을 한 번만 불러 모두 읽는다 (버전끼리 같은 파일이 많다) */
 const blobs = new Map(), tiny = new Map();
 const load = (hashes) => {

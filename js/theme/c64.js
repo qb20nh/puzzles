@@ -346,9 +346,11 @@ const frags = {
     }`,
 };
 
+/** 일꾼(js/warm.js)이 먼저 번역해 둘 셰이더들 */
+export const shaders = () => ({ vertex: VERT, frags });
 /** 켜기 전에 뒤에서 다 마쳐 둘 것 (js/app/theme.js가 부른다) */
-export async function ready() {
-  const read = rehearse('c64'), { canvas, gl } = paper(), linking = compile(gl, VERT, frags); linking.catch(() => {}); const stage = linking.then((prog) => compile(gl, VERT, stills).then((p) => { Object.assign(prog, p); })); stage.catch(() => {});
+export async function ready(work, idle) {
+  const read = rehearse('c64'); await idle; const { canvas, gl } = paper(), linking = compile(gl, VERT, frags); linking.catch(() => {}); const stage = linking.then((prog) => compile(gl, VERT, stills).then((p) => { Object.assign(prog, p); })); stage.catch(() => {});
   const deep = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); // 빛을 16비트로 더할 수 있는지
   const prog = await linking; await read;
   return { canvas, gl, prog, deep, stage };
@@ -372,7 +374,7 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   const homes = all.map((el) => { const mark = doc.createComment(''); el.before(mark); return /** @type {[Element, Comment]} */ ([el, mark]); });
   const move = (to, el, before = null) => (to.moveBefore ? to.moveBefore(el, before) : to.insertBefore(el, before));
   // 내용은 접어 두었다가 옮긴 다음에 몇 개씩 펼친다: 한꺼번에 배치하면 멈칫한다
-  const folds = /** @type {HTMLElement[]} */ ([...main.querySelectorAll('.cards > li')]).filter((el) => el.checkVisibility() && !el.contains(doc.activeElement));
+  const folds = /** @type {HTMLElement[]} */ ([...main.querySelectorAll('.cards > li, #menu > :not(.cards), #pad'), doc.querySelector('.top'), foot]).filter((el) => el.checkVisibility() && !el.contains(doc.activeElement));
   for (const el of folds) { el.style.containIntrinsicHeight = '64px'; el.style.contentVisibility = 'hidden'; }
   const unfold = (n) => { for (const el of folds.splice(0, n)) { el.style.contentVisibility = ''; el.style.containIntrinsicHeight = ''; } };
   undo.push(() => {
@@ -386,6 +388,7 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   const wasOpen = toast.matches(':popover-open'); toast.removeAttribute('popover'); toast.classList.toggle('up', wasOpen);
   doc.body.prepend(canvas); canvas.append(tv); canvas.after(tall, low); port.append(roll);
   for (const el of all) { if (el === main) { tv.append(port); move(roll, el); move(roll, foot); } else if (el !== foot) move(tv, el); }
+  await breath(); // 옮긴 것의 배치와 테마 모양 입히기를 다른 장면으로 나눈다 (theme.js처럼)
   tv.append(track); root.classList.add('c64');
   for (const img of /** @type {NodeListOf<HTMLImageElement>} */ (tv.querySelectorAll('img[loading=lazy]'))) img.loading = 'eager'; // 캔버스 안의 그림은 화면에 들어와도 브라우저가 알지 못한다
   await breath();
@@ -520,14 +523,21 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
   // ---------- 그리기 ----------
   let moved = false, mouse = [-99, -99], ink = [1, 15], drawn = () => {};
   const first = new Promise((r) => { drawn = () => r(0); });
+  /** 브라우저가 그린 화면을 그림(src)으로 옮긴다 */
+  const pour = () => {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, tv, { sx: 0, sy: 0, swidth: cols, sheight: rows, width: cols * FINE, height: rows * FINE });
+  };
+  let last1 = false; // 방금 마지막 것을 펼쳤는지
   const draw = (e) => {
     if (!wide) return;
+    if (folds.length) { const t = performance.now(); pour(); let n = 4; do { unfold(1); void roll.offsetHeight; } while (--n && folds.length && performance.now() - t < 16); last1 = true; wake(); return; }
+    if (last1) { last1 = false; pour(); wake(); return; } // 마지막으로 펼친 것을 옮기는 일과 처음 그리는 일도 다른 장면에 // 다 펼칠 때까지는 덮개에 가려 보이지 않으므로 옮기기만 한다 (까닭은 theme.js의 draw에)
     const changed = !!(e.changedElements && e.changedElements.length), fx = sharp.matches ? 0 : 1;
     if (!turn) { stale = stale || changed; next(); return; } turn = false; // 판이 스스로 움직여 불렸으면 다음 차례에 함께 그린다
     const full = changed || stale || !filled || trans || moved; moved = false;
     if (changed || stale || !filled) {
-      stale = false; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, tv, { sx: 0, sy: 0, swidth: cols, sheight: rows, width: cols * FINE, height: rows * FINE });
+      stale = false; pour();
       pass('quant', now, { src, colors, labs, pairs }); filled = true;
     }
     if (trans) trans.begun = true;
@@ -552,7 +562,7 @@ export const start = undoable(async ({ stop, undo }, { made: { canvas, gl, prog,
       if (dusk === +night.matches) for (const one of [wall, lump]) room(one, 1, 1); // 다 그렸으면 놓아준다
     }
     pass('tube', null, { ...glass, lamp, near: near1[0], back, seen: smooth(0, 1, dawn), ...shape, view: [canvas.width, canvas.height], fx });
-    draws++; if (folds.length) { unfold(4); wake(); } else drawn();
+    draws++; drawn();
   };
 
   // ---------- 듣기 ----------

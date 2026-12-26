@@ -160,7 +160,6 @@
 .winui :where(.board) .sblock { rx: 1px; }
 .winui :where(.board) .kpiece .ksel { stroke: var(--ksel); }
 .winui :where(.board) .qwall { stroke-width: .6; }
-.winui :where(.board) .kS { --c: oklch(var(--pal-l) var(--pal-c) 145) !important; }
 .winui :where(.board) .kpiece rect { rx: 1.2px; --pal-l: var(--block-l); }
 .winui :where(.board) .tblock rect { rx: 1.2px; }
 .winui :where(.board) .pipe { stroke-width: 2.1; }

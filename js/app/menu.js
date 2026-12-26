@@ -1,5 +1,5 @@
 // 퍼즐 목록과 '퍼즐을 처음 만든 분들' 화면
-import { $, DIFF_NAMES, breathe } from './dom.js';
+import { $, DIFF_NAMES, breathe, drawn } from './dom.js';
 import { loadPuzzle } from './loader.js';
 import { savedKeys, readSave, solvedCount } from './store.js';
 
@@ -80,12 +80,26 @@ export function focusCard(id) {
 }
 
 // 퍼즐을 처음 만든 분들 (목록의 credit을 그대로 보인다)
-export function fillCredits() {
+export async function fillCredits() {
   const dl = $('creditlist');
-  if (dl.childElementCount) return;
+  if (dl.querySelector('.creditrow')) return;
+  if (dl.dataset.busy) return;
+  dl.dataset.busy = '1';
+  // 처음 보는 글자는 배치하는 데 오래 걸려, 한꺼번에 넣으면 느린 휴대폰이 0.2초 멈춘다: 보이지 않는 곳에서 한 줄씩 배치해 보고 한 번에 넣는다 (보이는 채 한 줄씩 넣으면 넓은 화면에서 줄들이 단 사이를 옮겨 다닌다)
+  const all = document.createDocumentFragment(), stage = PZ.el('dl', { class: 'creditlist creditstage', 'aria-hidden': 'true' }, /** @type {HTMLElement} */ (dl.parentNode));
+  await drawn(); // 제목이 먼저 나온다
   for (const c of PZ.catalog) {
-    const row = PZ.el('div', { class: 'creditrow' }, dl);
+    const row = PZ.el('div', { class: 'creditrow yet' }, stage);
     PZ.el('dt', {}, row, c.title);
     PZ.el('dd', {}, row, c.credit || '');
+    void stage.offsetHeight;
+    await breathe();
+    all.append(row);
   }
+  stage.remove();
+  dl.textContent = ''; // js/boot.js의 '불러오는 중' 표지
+  dl.append(all);
+  // 처음 보는 글자는 그리는 데도 오래 걸린다 (테마를 켜면 더): 자리는 잡아 두고 몇 줄씩 드러낸다
+  const rows = [...dl.children];
+  while (rows.length) { await drawn(); for (const row of rows.splice(0, 3)) row.classList.remove('yet'); }
 }

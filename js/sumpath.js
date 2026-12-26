@@ -285,26 +285,38 @@
         PZ.el('rect', { x: x - S / 2, y: y - S / 2, width: S, height: S, class: isNum(cells[c]) ? 'cell' : 'cell ssign' }, svg);
       }
       board.frame();
+      // 길은 칸과 칸 사이만 긋고 글자 둘레에서 끊는다. 고리(반지름 3.8)에서는 고리에 닿게 멈춘다
+      const used = new Set(paths.flatMap((pt) => pt)), ringed = new Set(paths.flatMap((pt, k) => (pt.length < 2 ? [] : ev.info[k].open ? [pt[0]] : [pt[0], pt[pt.length - 1]])));
+      const gap = (c) => (ringed.has(c) ? 4.6 : isNum(cells[c]) ? 4.1 : 3.8); // 선의 둥근 끝(반지름 1.3)까지 셈한 거리
       paths.forEach((pt, k) => {
         if (pt.length < 2) return;
-        const x = ev.info[k]; // 맞지 않는 길은 끝 칸의 값에 밑줄을 그어 알린다
-        PZ.el('path', { d: 'M' + pt.map((c) => center(c).join(',')).join('L'), class: 'spath', style: `stroke:${color(k)}` }, svg);
+        const d = pt.slice(1).map((c, i) => {
+          const [ax, ay] = center(pt[i]), [bx, by] = center(c), dx = Math.sign(bx - ax), dy = Math.sign(by - ay), g = gap(pt[i]), h = gap(c);
+          return `M${ax + dx * g},${ay + dy * g}L${bx - dx * h},${by - dy * h}`;
+        });
+        PZ.el('path', { d: d.join(''), class: 'spath', style: `stroke:${color(k)}` }, svg);
+      });
+      paths.forEach((pt, k) => {
+        if (pt.length < 2) return;
         // 끝점 표시: 길 색 고리 (다른 길이 지나는 칸과 구별되게). 읽기 시작하는 첫 칸은 굵은 고리
-        for (const c of x.open ? [pt[0]] : [pt[0], pt[pt.length - 1]]) {
+        for (const c of ev.info[k].open ? [pt[0]] : [pt[0], pt[pt.length - 1]]) {
           const [cx, cy] = center(c);
-          PZ.el('circle', { cx, cy, r: 3.6, class: c === pt[0] ? 'send first' : 'send', style: `stroke:${color(k)}` }, svg);
+          PZ.el('circle', { cx, cy, r: 3.8, class: c === pt[0] ? 'send first' : 'send', style: `stroke:${color(k)}` }, svg);
         }
       });
       for (let c = 0; c < N; c++) {
         const [x, y] = center(c);
-        PZ.el('text', { x, y: y + (isNum(cells[c]) ? 0 : -0.3), class: isNum(cells[c]) ? 'num snum' : 'num ssym' }, svg, cells[c]);
+        PZ.el('text', { x, y: y + (isNum(cells[c]) ? 0 : -0.3), class: (isNum(cells[c]) ? 'num snum' : 'num ssym') + (used.has(c) ? ' inring' : '') }, svg, cells[c]);
       }
-      // 다 그린 길의 값: 끝 칸 오른쪽 위에. 맞는 목표가 없으면 밑줄 (빨간색만으로 알리지 않게)
+      const over = PZ.el('g', { class: 'over' }, svg);
+      // 다 그린 길의 값: 끝 칸 오른쪽 위의 꼬리표에. 맞는 목표가 없으면 밑줄 (빨간색만으로 알리지 않게)
       paths.forEach((pt, k) => {
         const x = ev.info[k];
         if (x.open) return;
         const last = pt[pt.length - 1], [cx, cy] = center(last);
-        PZ.el('text', { x: cx + S / 2 - 1.9, y: cy - S / 2 + 1.9, class: 'sval' + (x.ok ? '' : ' err') }, svg, x.v);
+        const w = 1.8 * String(x.v).length + 1.5, right = cx + S / 2 + .7, y = cy - S / 2 + 1;
+        PZ.el('rect', { x: right - w, y: y - 1.6, width: w, height: 3.2, rx: 1, class: 'stag', style: `stroke:${color(k)}` }, over);
+        PZ.el('text', { x: right - w / 2, y, class: 'sval' + (x.ok ? '' : ' err') }, over, x.v);
       });
       list.textContent = '';
       p.targets.forEach((t, j) => {

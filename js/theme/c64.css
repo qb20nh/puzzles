@@ -9,7 +9,7 @@
   color-scheme: light; scrollbar-width: none; background: #16130f;
   --paper: #eceefc; --ink: #14115a; --muted: #14115a; --line: #5a55d6; --accent: #0a4a1c; --good: #0a4a1c; --bad: #6a0818; --sel: #fbf08a; --card: #fff; --on-ink: #fff;
   --rim: #5a55d6; --hi: #7d2189; --edge: 8px; --bar: 24px;
-  --cline: #a8aac2; --gridline: #a8aac2; --ptone: #c1bff3; --pipe0: #9193a8; --water: #1d3f9c; --flow: #0a4a1c; --pbed: #fff; --mix-jig: 22%; --mix-qgrid: 23%; --mix-shape: 56%; --mix-piece: 24%; --unlit: #c1bff3; --lit: #fff; --cgrid: #5a55d6;
+  --cline: #a8aac2; --gridline: #a8aac2; --ptone: #c1bff3; --pipe0: #9193a8; --water: #1d3f9c; --flow: #0a4a1c; --pbed: #fff; --mix-jig: 22%; --mix-qgrid: 23%; --mix-shape: 56%; --mix-piece: 24%; --unlit: #c1bff3; --lit: #fff; --cgrid: #5a55d6; --big: #f28fa6; --long: #3f68cf; --small: #277a1c;
   --r-s: 0px; --r-m: 0px; --r: 0px; --r-l: 0px;
 }
 @media (prefers-color-scheme: dark) { :root.c64 {
@@ -20,7 +20,7 @@
   --wall: #b2b2b2; --bin-up: .1; --bin-down: .16; --kwall: #2e2c9b; --kon: #fff; --kin: #000;
   --mix-soft: 40%; --mix-region: 58%; --mix-shape: 100%; --mix-quiet: 48%; --mix-shade: 48%; --lit-to: #999061; --mix-lit: 100%; --mix-unlit: 0%; --mix-link: 60%; --mix-qgrid: 34%; --mix-kgrid: 48%; --mix-piece: 52%; --mix-tint: 46%; --mix-pipe: 48%; --pipe-dl: -.1; --mix-bed: 0%;
   --bad-on-grey: #fff; --bad-on-light: #000; --bad-on-mid: #fff; --bad-on-shade: #000;
-  --cline: #b2b2b2; --gridline: #b2b2b2; --ptone: #8e5029; --pipe0: #999061; --water: #bce7e4; --flow: #a9ff9f; --pbed: color-mix(in srgb, var(--ink) var(--mix-bed), var(--card)); --mix-jig: 42%; --unlit: var(--card); --lit: #999061; --cgrid: #b2b2b2;
+  --cline: #b2b2b2; --gridline: #b2b2b2; --ptone: #8e5029; --pipe0: #999061; --water: #bce7e4; --flow: #a9ff9f; --pbed: color-mix(in srgb, var(--ink) var(--mix-bed), var(--card)); --mix-jig: 42%; --unlit: var(--card); --lit: #999061; --cgrid: #b2b2b2; --big: #e08b90; --long: #9a98ff; --small: #56ac4d;
 } }
 
 /* ---- 화면 ---- */
@@ -97,6 +97,8 @@
 :root.c64 .stagestep { width: 24px; }
 :root.c64 .stagenow { flex: 1; min-width: 88px; }
 :root.c64 .statusinfo { margin: 0; gap: 0; align-items: flex-end; line-height: 18px; }
+:root.c64:not(.c64wide) .status:not(.failed) .statusinfo { flex: 1 0 auto; }
+:root.c64:not(.c64wide) .status:not(.failed) #pinfo { white-space: nowrap; }
 :root.c64 .status.failed .statusinfo { align-items: flex-start; }
 :root.c64 :is(#pinfo, .timebtn, .timebtn *) { line-height: 18px; }
 :root.c64 #pinfo { font-size: 16px; min-height: 18px; white-space: normal; text-align: right; overflow: visible; text-wrap: balance; }
@@ -113,8 +115,13 @@
 :root.c64 .playfoot .msg { order: 3; }
 :root.c64 .msg { min-height: 0; margin: 0; text-align: center; }
 :root.c64 .keypad { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; }
+:root.c64:not(.c64wide) .keypad.of6 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 :root.c64 .key { min-height: 30px; }
 :root.c64 .key.wide { grid-column: span 2; }
+:root.c64:not(.c64wide) .key.wide:nth-child(6n + 1), :root.c64:not(.c64wide) .key.wide:nth-child(6n) { grid-column: 1 / -1; }
+:root.c64:not(.c64wide) .key.wide:nth-child(6n + 2) { grid-column: 2 / -1; }
+:root.c64:not(.c64wide) .key.wide:nth-child(6n + 3) { grid-column: 3 / -1; }
+:root.c64:not(.c64wide) .key.wide:nth-child(6n + 4) { grid-column: 4 / -1; }
 :root.c64 .tray { gap: 4px; width: 100%; }
 :root.c64 .tkey { flex: 1 1 72px; min-height: 28px; }
 :root.c64 .pad[data-for="sumpath"] { gap: 4px; }
@@ -124,9 +131,9 @@
 :root.c64 :is(.boardph, .lines) { border-radius: 0; }
 :root.c64 .padph { --key: 30px; --between: 4px; }
 
-/* 방향 단추 넷과 긴 단추 하나가 한 줄에 */
-:root.c64 .pad:is([data-for="klotski"], [data-for="tilt"]) .keypad { grid-template-columns: repeat(4, minmax(0, 1fr)) 100px; }
-:root.c64 .pad:is([data-for="klotski"], [data-for="tilt"]) .key.wide { grid-column: auto; padding: 0; white-space: nowrap; }
+/* 방향 단추 넷은 한 줄에 */
+:root.c64 .keypad.arrows { grid-template: none / repeat(4, minmax(0, 1fr)); }
+:root.c64 .arrows .key { grid-area: auto; }
 
 /* 눕힌 화면: 왼쪽 한 칸에 머리와 단추, 오른쪽에 판. 높이가 256점뿐이라 굴리지 않고 다 보이도록 빈틈없이 쌓는다. 가장 긴 것은 제목이 두 줄인 숫자 퍼즐과 목표 수가 다섯인 셈 길 찾기다 */
 :root.c64.c64wide .play { display: grid; grid-template-columns: 116px 240px; grid-template-rows: auto 1fr; gap: 4px; padding: 6px 0 0 4px; align-items: start; min-height: 0; }
@@ -154,8 +161,7 @@
 :root.c64.c64wide .key.wide { grid-column: 1 / -1; }
 :root.c64.c64wide .key.wide:nth-child(7) { grid-column: 2 / -1; } /* 숫자가 여섯이나 일곱이면 지우기는 남은 자리에 */
 :root.c64.c64wide .key.wide:nth-child(8) { grid-column: 3 / -1; }
-:root.c64.c64wide .pad:is([data-for="klotski"], [data-for="tilt"], [data-for="sumpath"]) .keypad { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-:root.c64.c64wide .pad:is([data-for="klotski"], [data-for="tilt"]) .key.wide { grid-column: 1 / -1; }
+:root.c64.c64wide .keypad.arrows { grid-template: none / repeat(4, minmax(0, 1fr)); }
 :root.c64.c64wide .long { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; } /* 말의 이름과 '숫자': 읽어 주기는 그대로 한다 */
 :root.c64.c64wide .tray { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
 :root.c64.c64wide .tkey { padding: 0; gap: 0; border-width: 1px; }
@@ -244,5 +250,9 @@
 :root.c64 :where(.board) .pearl.black { fill: var(--card); }
 :root.c64 :where(.board) .pearl.white.err { fill: var(--card); }
 :root.c64 :where(.board) :is(.path, .spath, .mline, .link) { stroke-linejoin: miter; }
+:root.c64 :where(.board) .kB { --c: var(--big) !important; } /* 가까운 색으로 바꾸면 꺼낼 빨간 블록이 주황이 된다 */
+:root.c64 :where(.board) .kV { --c: var(--long) !important; }
+:root.c64 :where(.board) .kH { --c: var(--long) !important; }
+:root.c64 :where(.board) .kS { --c: var(--small) !important; }
 :root.c64 :where(.board) .kpiece .ksel { stroke: var(--on-ink); }
 }

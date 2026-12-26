@@ -1,7 +1,7 @@
 // 크레용 테마: 도화지에 크레용으로 그린 모양. 사용자가 받겠다고 할 때만 받는다 (js/app/theme.js). 화면을 옮기고 움직이는 일은 공통 엔진(theme.js)이 맡는다.
 // 브라우저가 그린 화면을 거르는 것이 아니다. 상자, 도형, 글자를 하나하나 크레용 획으로 바꾸어 도화지에 긋는다 (crayon-draw.js). 도화지는 일꾼이 만든다 (crayon-paper.js).
 // 여기에는 띄울 것, 도화지의 바탕, 창의 종이와 그림자, 빈 곳에 그린 그림을 둔다. 화면을 바꿀 때는 지우개로 지우고 다시 그린다 (turn)
-import { SHAPE, breath, smooth, ready as prepare, start as run } from './theme.js';
+import { SHAPE, breath, smooth, ready as prepare, shadersOf, start as run } from './theme.js';
 import { artist, strokes } from './crayon-draw.js';
 
 const panes = [
@@ -45,7 +45,7 @@ const frag = (SCENE) => ({
     void main() { float a = max(edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0., edge.y > 0. ? clamp(at.y - sill + edge.y + .5, 0., 1.) * fade.y : 0.); if (a <= 0.) discard; o = vec4(sheetOf(at / px), 1) * a; }`,
   // 창과 알림의 종이. 손으로 찢은 도화지라 가장자리가 들쭉날쭉하고, 겉이 벗겨진 자리로 밝은 속살과 보풀이 보인다. tape: 창을 붙인 종이테이프. 글은 크레용으로 긋는다
   // 찢긴 끝의 거칠기와 섬유는 실제 종이 사진을 재서 맞췄다: 굽이는 클수록 크고, 짧은 섬유가 바깥으로 빽빽이 서며, 끝은 0.2~0.3mm쯤 흐려진다 (docs/테마.md)
-  sheet: SCENE + SHAPE + `uniform vec4 rect; uniform vec3 body, wash; uniform float r, on, lift, tape;
+  sheet: SCENE + SHAPE + NOISE + `uniform vec4 rect; uniform vec3 body, wash; uniform float r, on, lift, tape;
     uniform sampler2D grit; float grain(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(grit, (i + f * f * (3. - 2. * f) + .5) / 128., 0.).r; } // noise와 같은 것을 그림에서 읽는다: 여러 번 겹쳐 셈하면 셰이더를 준비하는 데 0.5초가 더 든다
     float bundle(vec2 p) { float h = grain(p); return mix(h, smoothstep(.36, .64, h), .5) - .5; } // 섬유는 다발로 끊겨 계단이 진다
     float front(vec2 q) { q.y *= .86; return 5.6 * (grain(q / 150.) - .5) + 4.2 * bundle(q / 71. + 9.) + 3. * bundle(q / 33. + 21.) + 2.1 * bundle(q / 15.3 + 40.) + 1.6 * bundle(q / 7.1 + 63.) + 1.3 * bundle(q / 3.3 + 80.); }
@@ -177,5 +177,6 @@ const gather = async () => {
 /** 도화지는 일꾼이 고른 순간부터 만들고 있다 (js/app/theme.js의 jobs) @param {(file: string, what: any) => Promise<any>} work */
 /** 찢긴 종이의 잡음이 읽는 그림. 늘 같은 모양이 나오게 씨앗을 정해 둔다 */
 const grit = () => { let s = 9; return Uint8Array.from({ length: 65536 }, () => (s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0) >>> 24); };
-export const ready = async (work) => { const sheets = Promise.all([0, 1].map((which) => work('crayon-paper.js', which))).then(([land, worn]) => ({ land, worn, grit: { size: 128, data: grit() } })); sheets.catch(() => {}); await breath(); const [made] = await Promise.all([prepare(skin, sheets), gather()]); return made; };
+export const shaders = () => shadersOf(skin);
+export const ready = async (work, idle) => { const sheets = Promise.all([0, 1].map((which) => work('crayon-paper.js', which))).then(([land, worn]) => ({ land, worn, grit: { size: 128, data: grit() } })); sheets.catch(() => {}); await breath(); const [made] = await Promise.all([prepare(skin, sheets, idle), gather()]); return made; };
 export const start = (how) => run(skin, how);

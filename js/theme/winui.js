@@ -3,7 +3,7 @@
 // 창은 ContentDialog_themeresources.xaml, 비치는 판은 Materials/Acrylic. 바탕은 미카(은은하게 물든 창 바탕), 잠깐 뜨는 것은 아크릴(뒤가 흐리게 비침), 창은 불투명하고 뒤를 어둡게 한다.
 // 단추는 커지거나 움직이지 않고 바탕색만 0.083초에 바뀐다. 바탕색은 CSS의 --fill(올리면 --over, 누르면 --down)에 적는다. tests/contrast.js도 --fill로 잰다
 import { ROLE, pieces, bounce } from './pieces.js';
-import { SHAPE, smooth, clamp, ready as prepare, start as run } from './theme.js';
+import { SHAPE, smooth, clamp, ready as prepare, shadersOf, start as run } from './theme.js';
 
 const panes = [
   { css: ['.playhead .back'] }, { css: ['.creditbar .back'] }, { css: ['#brules'] },
@@ -108,5 +108,5 @@ const skin = {
       rim: [thin, thick + (thin - thick) * down], lit, glass, foot: p.foot ? (q.box[1] + p.foot * (q.box[3] / Math.max(p.box[3], 1))) * dpr : 0, base: p.base || colors.paper, near, far });
   },
 };
-export const ready = () => prepare(skin);
+export const ready = (work, idle) => prepare(skin, undefined, idle), shaders = () => shadersOf(skin);
 export const start = (how) => run(skin, how);

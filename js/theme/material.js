@@ -2,7 +2,7 @@
 // 구글 머티리얼 3 익스프레시브(https://m3.material.io)의 수치를 따른다: 색 하나에서 모든 색을 만들고, 누르면 모서리가 바뀌고, 누른 자리에서 물결이 번지고, 카드가 커져 화면이 된다.
 // 바탕색은 CSS의 --fill에 적는다 (단추의 글자는 캔버스보다 위에 있으므로 background에 칠하면 물결이 가려진다). tests/contrast.js도 --fill로 잰다
 import { ROLE, pieces, bounce } from './pieces.js';
-import { GLSL, rounds, clamp, lerp, smooth, ready as prepare, start as run } from './theme.js';
+import { GLSL, rounds, clamp, lerp, smooth, ready as prepare, shadersOf, start as run } from './theme.js';
 
 /** 퍼즐마다의 색상: 그 퍼즐 아이콘의 주된 색 */
 const HUES = { skyscraper: 225, numberlink: 15, shikaku: 135, hashi: 195, futoshiki: 285, numbrix: 165, binairo: 75, seen: 225, queens: 75, jigsaw: 345, nonogram: 255, kakuro: 45, hitori: 315, masyu: 135, klotski: 15, tilt: 15, pipes: 225, tapa: 285, lits: 105, chess: 45, sumpath: 165 };
@@ -83,7 +83,7 @@ const COOKIES = [[8, .05, 5, .06], [4, .07, 8, .045], [12, .03, 4, .08], [6, .05
 /** 판의 재질: 그림자 없는 색면. 칸은 짙은 바탕에 놓인 둥근 타일, 칠한 칸은 서로 이어 붙어 한 덩이가 되고, 조각은 저마다 다른 모양을 가진다 */
 const board = pieces({
   ring: 10, round: 28, puck: 4.1, pop: bounce(.3, 19, 8.5),
-  r: { [ROLE.WELL]: 2.4, [ROLE.BLOCK]: 3.2, [ROLE.REGION]: 3, [ROLE.TILE]: 4.7, [ROLE.SHEET]: 3.4, [ROLE.MOVER]: 3.6, boxed: 3.4, 'bin v0': 2.4, 'seen v0': 2.4, 'seen v2': 2.4 },
+  r: { [ROLE.WELL]: 2.4, [ROLE.BLOCK]: 3.2, [ROLE.REGION]: 1, [ROLE.TILE]: 4.7, [ROLE.SHEET]: 3.4, [ROLE.MOVER]: 3.6, boxed: 3.4, 'bin v0': 2.4, 'seen v0': 2.4, 'seen v2': 2.4 },
   gap: { [ROLE.WELL]: .32, [ROLE.BLOCK]: .32, [ROLE.REGION]: .32, [ROLE.TILE]: .3, [ROLE.MOVER]: .4, boxed: 0, kgrid: 1 },
   forms: { 'bin v1': [8, .055], tblock: [6, .06], island: [9, .05], psrc: [8, .07], puck: [8, .05] },
   look: `uniform vec3 slab;
@@ -137,5 +137,5 @@ const skin = {
     draw('sheet', [x - wide, y - wide, w + 2 * wide, h + 2 * wide], { ...own, rect, rr: corners, label, body, mark: p.text, on: smooth(0, 1, on), lift, state: p.hot * .08, wave: ring, spark, zoom });
   },
 };
-export const ready = () => prepare(skin);
+export const ready = (work, idle) => prepare(skin, undefined, idle), shaders = () => shadersOf(skin);
 export const start = (how) => run(skin, how);

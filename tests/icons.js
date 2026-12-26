@@ -56,7 +56,7 @@ const PAINT = {
   ac: fill('var(--blue)'), qw: fill(mix(INK, 'var(--mix-quiet)')), wl: fill('var(--wall)'), fw: fill(mix('var(--on-ink)', '85%', 'var(--wall)')), sh: fill(mix(INK, 'var(--mix-shade)')),
   pu: fill('var(--blue)', INK), pg2: fill('var(--green)', INK), pf: fill('var(--green)', INK),
   r0: fill(hue(75)), r1: fill(hue(225)), r2: fill(hue(135)), r3: fill(hue(345)), j0: fill(hue(75)), j1: fill(hue(225)), j2: fill(hue(285)), j3: fill(hue(15)),
-  mw: fill('var(--white-pearl)', INK), mb: fill('var(--black-pearl)', INK), k1: fill(hue(15)), k2: fill(hue(75)), k3: fill(hue(105)),
+  mw: fill('var(--white-pearl)', INK), mb: fill('var(--black-pearl)', INK), k1: fill(hue(15)), k2: fill(hue(225)), k3: fill(hue(135)),
   df: line('var(--f)', 1, dash), dv: line(hue(225), 1, dash), vio: fill(hue(225)), wt: fill('var(--water)'), hl: fill('var(--water)'), hs: fill(hue(45)), sL: fill(hue(75)), sT: fill(hue(285)),
   lit: fill('var(--gold)'), un: fill(mix('var(--line)', 'var(--mix-unlit)')), cl: fill('var(--cline)'),
 };

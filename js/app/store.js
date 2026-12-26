@@ -52,11 +52,20 @@ export function dropOldSaves() {
 
 // ---------- 스테이지 ----------
 // 퍼즐·난이도마다 1스테이지부터 차례로 깬다. 깬 가장 높은 스테이지만 적고, 그다음 하나까지 열린다
-export const stageCleared = (id, mode) => Math.min(PZ.BOARDS, Math.max(0, +(get(`pz-stage-${id}-${mode}`) || 0) | 0));
+const kept = /** @type {Map<string, number>} */ (new Map()); // 저장소에 적지 못한 기록. 이것이 없으면 저장소를 막은 브라우저에서는 깨도 다음 스테이지가 열리지 않는다
+const stageKey = (id, mode) => `pz-stage-${id}-${mode}`;
+export const stageCleared = (id, mode) => Math.min(PZ.BOARDS, Math.max(0, Math.trunc(Number(get(stageKey(id, mode)))) || 0, kept.get(stageKey(id, mode)) || 0));
 /** 지금 열 수 있는 가장 높은 스테이지 (깬 것 + 1, 999까지) */
 export const stageOpen = (id, mode) => Math.min(PZ.BOARDS, stageCleared(id, mode) + 1);
 export function clearStage(id, mode, n) {
-  if (n > stageCleared(id, mode)) set(`pz-stage-${id}-${mode}`, String(n));
+  if (n <= stageCleared(id, mode)) return;
+  const k = stageKey(id, mode), list = savedKeys();
+  // 꽉 찼으면 가장 오래된 이어 풀기부터 지워 자리를 만든다 (깬 기록이 먼저다)
+  while (!set(k, String(n))) {
+    const old = list.pop();
+    if (!old) { kept.set(k, n); return; }
+    writeSave(old, null);
+  }
 }
 
 /** 푼 문제 수: 세 난이도에서 깬 스테이지를 더한 것. 따로 세어 적으면 다시 푼 판까지 세어 스테이지 창의 수와 어긋난다 */

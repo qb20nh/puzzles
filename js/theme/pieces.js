@@ -149,7 +149,8 @@ export const pieces = (look) => ({
         case 'mendhalo': case 'dot': round(FLAT, first); break;
         case 'path': case 'spath': line(TUBE, first, tag === 'polyline' ? [(el.getAttribute('points') || '').split(' ').map((p) => p.split(',').map(Number))] : pathOf()); break;
         case 'mline': case 'kwall': case 'link': line(TUBE, first, pathOf()); break;
-        case 'mhalo': line(FLAT, first, pathOf()); break;
+        case 'kexit': cell(FLAT, 'kexit'); break;
+        case 'mhalo': case 'kgoal': line(FLAT, first, pathOf()); break;
         case 'bridge': case 'qwall': case 'nfive': line(first === 'bridge' ? TUBE : FLAT, first, [[[num(el, 'x1'), num(el, 'y1')], [num(el, 'x2'), num(el, 'y2')]]]); break;
         case 'pipe': { const runs = pathOf(), [x, y] = runs[0][0], s = styleOf(el, cls), arms = runs.reduce((m, [, [a, b]]) => m | (b < y ? 1 : a > x ? 2 : b > y ? 4 : 8), 0); put({ role: PIPE, form: FORM.PIPE, at: [x - CELL / 2, y - CELL / 2, CELL, CELL], r: 0, tint: s.stroke, edge: none, more: [arms, 0, s.wide / 2, 0], name: 'pipe', turns: true }); break; }
         case 'cpiece': case 'crown': if (look.puck) { const m = /translate\(([\d.-]+)[ ,]+([\d.-]+)/.exec(el.getAttribute('transform') || ''), r = look.puck; if (m) put({ role: PUCK, form: FORM.BOX, at: [+m[1] - r, +m[2] - r + (first === 'crown' ? .2 : 0), 2 * r, 2 * r], r, tint: null, edge: none, more: none, name: 'puck' }); } break;

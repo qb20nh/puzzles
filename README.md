@@ -65,7 +65,8 @@ bun run dev                   # http://localhost:8093
 ## 검사
 
 ```
-bun run check                 # 커밋 전에: 아래의 readme, typecheck, 퍼즐, 대비 검사를 모두
+bun run check                 # 커밋 전에: 아래의 readme, typecheck, 스테이지 진행, 퍼즐, 대비 검사를 모두
+bun tests/stages.js           # 스테이지 고르기와 진행의 논리만 (브라우저 없이)
 bun run readme                # README의 퍼즐 표, index.html의 카드와 첫 화면 CSS를 다시 만듦
 bun run typecheck             # 타입
 bun tests/check.js hashi 10   # 한 퍼즐만 10번 (all이면 모두)
@@ -74,9 +75,11 @@ bun run monkey                # 크롬에서 마구 조작하며 오류와 메�
 bun run monkey pipes 300 7    # 한 퍼즐만 300번, 씨앗 7로
 THEME=glass bun run monkey    # 테마를 켠 채 (glass, material, winui, c64, crayon, aero)
 bun run race                  # 드물게만 겹치는 일을 일부러 겹쳐 봄: 두 탭, 끊긴 연결, 막힌 저장소 등 (1분쯤)
+bun run stall                 # 느린 휴대폰처럼 늦춰 모든 화면을 열며 0.1초 넘게 멈추는 곳을 찾음 (3분쯤, 개발 서버를 띄운 채)
+bun run stall c64 hashi       # 한 테마와 한 퍼즐만 (-는 기본 화면)
 ```
 
-CI는 `check`만 돌립니다. 화면 쪽(`js/app/`, `js/common.js`, `js/theme/`)을 고치면 `race`와 `monkey`를 직접 돌립니다. `LAG=1`을 주면 느린 휴대폰처럼 늦춰 0.1초 넘게 멈추는 곳을 찾습니다.
+CI는 `check`만 돌립니다. 화면 쪽(`js/app/`, `js/common.js`, `js/theme/`)을 고치면 `race`, `stall`, `monkey`를 직접 돌립니다. `LAG=1`을 주면 `monkey`도 느린 휴대폰처럼 늦춰 푸는 동안의 멈춤을 찾습니다.
 
 ## 구조
 
@@ -87,14 +90,14 @@ CI는 `check`만 돌립니다. 화면 쪽(`js/app/`, `js/common.js`, `js/theme/`
 | `js/seeds/<퍼즐>.js` | 스테이지 1~999의 씨앗 |
 | `js/common.js`, `js/entry.js` | 퍼즐들이 함께 쓰는 도구 |
 | `js/worker.js` | 화면이 멈추지 않게 문제를 따로 만드는 일꾼 |
-| `js/warm.js` | 테마를 켤 때 멈추지 않게 그래픽 장치를 먼저 깨우는 일꾼 |
-| `js/boot.js` | 퍼즐 주소로 열 때 빈 판을 먼저 보이는 스크립트. `index.html`에 들어갑니다 |
+| `js/warm.js` | 테마를 켤 때 멈추지 않게 그래픽 장치를 깨우고 셰이더를 번역해 두는 일꾼 |
+| `js/boot.js` | 앱이 오기 전에 빈 판과 "불러오는 중"을 먼저 보이는 스크립트. `index.html`에 들어갑니다 |
 | `js/app/` | 화면: 목록, 푸는 판, 스테이지 고르기, 저장 |
 | `js/theme/` | 테마. `theme.js`가 공통 엔진이고 레트로(`c64.js`)만 따로 그립니다 |
 | `sw.js` | 오프라인용 서비스 워커 |
 | `icons/all.svg` | 목록 아이콘. `tests/icons.js`에서 만드므로 손으로 고치지 않습니다 |
 
-자세한 작업 규칙은 [CLAUDE.md](CLAUDE.md)에, 테마의 것은 [docs/테마.md](docs/테마.md)에 있습니다.
+자세한 작업 규칙은 [CLAUDE.md](CLAUDE.md)에서 시작합니다. 화면과 색의 것은 [docs/화면.md](docs/화면.md)에, 테마의 것은 [docs/테마.md](docs/테마.md)에 있습니다.
 
 ### 스테이지 씨앗
 

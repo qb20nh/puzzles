@@ -1,6 +1,6 @@
 // 테마 고르기 (js/theme/): 사용자가 고를 때만 받아서 켠다. 이 모듈은 고르는 창과 설정만 맡고, 공통 엔진은 js/theme/theme.js다.
 // HTML-in-Canvas(크롬 157부터)가 없는 브라우저에서는 단추를 보이지 않는다
-import { $, HOME, scriptURL, useSpare, openTop } from './dom.js';
+import { $, HOME, scriptURL, useSpare, openTop, drawn } from './dom.js';
 import { themeOf, setTheme, themesGot, addTheme, glassClear, setGlassClear, tone, setTone } from './store.js';
 import { toast } from './toast.js';
 
@@ -9,9 +9,9 @@ const THEMES = {
   glass: { title: '투명', note: '뒤가 비치고 휘어 보이는 단추', bits: true, parts: ['glass.woff2'], kb: 93 },
   material: { title: '추상', note: '둥글고 말랑한 도형과 부드러운 색', bits: true, parts: ['material.woff2', 'material-latin.woff2'], kb: 96 },
   winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, bits: true, parts: [], kb: 11 },
-  c64: { title: '레트로', note: '사무실에 놓인 브라운관 모니터', parts: ['c64.woff2', 'c64-small.woff2'], kb: 38 },
+  c64: { title: '레트로', note: '사무실에 놓인 브라운관 모니터', parts: ['c64.woff2', 'c64-small.woff2'], kb: 40 },
   crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', parts: ['crayon-draw.js', 'crayon.bin', 'crayon.woff2'], jobs: [['crayon-paper.js', 0], ['crayon-paper.js', 1]], kb: 62 },
-  aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, parts: [], kb: 27 },
+  aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, parts: [], kb: 29 },
 };
 const BITS = 10; // 판의 조각을 그리는 파일(js/theme/pieces.js)의 크기(KB). bits가 있는 테마들이 함께 쓴다
 const SHARED = 57; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
@@ -28,7 +28,7 @@ let fetching = 0, turns = 0, waiting = 0; // waiting: 아직 끝나지 않은 �
 /** 켜고 끄는 도중에 고른 것. 끝나면 이어서 한다 @type {string | null} */
 let next = null;
 /** 받던 것을 그만둔다 @returns {boolean} 그만둘 것이 있었는지 */
-const giveUp = () => { if (!fetching) return false; fetching = 0; busy = ''; return true; };
+const giveUp = () => { if (!fetching) return false; fetching = 0; busy = ''; step(); return true; };
 const windows = /** @type {any} */ (navigator).userAgentData?.platform === 'Windows';
 
 const supported = () => {
@@ -44,6 +44,29 @@ const options = () => ({ clear: clearNow(), tone: tone() });
 /** @type {(() => void)[]} */
 const redo = [];
 const make = (tag, cls, text = '') => { const el = document.createElement(tag); el.className = cls; el.textContent = text; return el; };
+
+// ---------- 기다리는 표지 ----------
+// 테마를 고른 채 사이트를 열거나, 받는 동안 테마 창을 닫으면 아무 일도 없는 것처럼 보인다. 그래서 맨 위의 막대와 글로 어디까지 왔는지 알린다.
+// 막대는 정말로 끝난 몫만큼 찬다: 파일 받기, 셰이더 번역(일꾼, 또는 js/theme/theme.js의 compile이 pz-step으로 알린다), 그래픽 깨우기, 켜기
+const PART = { files: .4, shaders: .4, gpu: .1 };
+const stage = { files: 0, gpu: 0, shaders: 0 };
+const sign = make('div', 'themewait'), signText = make('span', '');
+sign.setAttribute('role', 'status'); sign.append(make('i', ''), signText);
+let slowly = 0, late = false; // 연결이 느리다고 알릴 때
+const waitText = () => (stage.files < 1 ? (late ? '받는 중… (연결이 느립니다)' : '받는 중…') : '켜는 중…');
+/** 끝난 몫을 적고 표지를 고친다 @param {Partial<typeof stage>} [more] */
+const step = (more) => {
+  Object.assign(stage, more);
+  const on = busy && busy !== 'off', done = String(Object.entries(PART).reduce((sum, [k, part]) => sum + part * stage[k], .04));
+  if (!on) { clearTimeout(slowly); slowly = 0; late = false; sign.remove(); return; }
+  slowly ||= setTimeout(() => { late = true; step(); show(); }, 6000);
+  if (!sign.isConnected) document.body.append(sign);
+  sign.classList.toggle('aside', sheet.open); // 창이 떠 있으면 고른 항목에 보인다
+  sign.style.setProperty('--done', done); /** @type {HTMLElement | null} */ (list.querySelector('[aria-busy]'))?.style.setProperty('--done', done);
+  const text = `${THEMES[busy].title} 테마 ${waitText()}`;
+  if (signText.textContent !== text) { signText.textContent = text; show(); }
+};
+document.addEventListener('pz-step', (e) => { if (stage.files === 1) step({ shaders: Math.max(stage.shaders, /** @type {CustomEvent} */ (e).detail) }); }); // 그만둔 테마의 것은 새로 고른 것의 준비가 여기까지 오기 전에 끝난다
 function build() {
   const pick = (name, title, note) => {
     const b = /** @type {HTMLButtonElement} */ (make('button', 'themeopt')), state = make('span', 'themestate');
@@ -51,10 +74,12 @@ function build() {
     b.addEventListener('click', () => choose(name));
     redo.push(() => {
       const on = (live ? live.name : '') === name, t = THEMES[name], got = themesGot();
-      b.setAttribute('aria-pressed', String(on));
-      state.textContent = busy === name && busy ? '받는 중…' : on ? '켜짐' : !t || got.includes(name) ? '' : `받기 ${t.kb + (windows || got.includes('glass') ? 0 : t.font || 0) + (got.length ? 0 : SHARED) + (t.bits && !got.some((n) => THEMES[n]?.bits) ? BITS : 0)}KB`;
+      b.setAttribute('aria-pressed', String(on)); b.autofocus = on; // 창을 열면 지금 켜진 것에 초점이 간다. 없으면 굴러가는 가운데(.sheetbody)가 받아 네모난 테두리가 생긴다
+      const mine = !!busy && busy === name;
+      if (mine) b.setAttribute('aria-busy', 'true'); else { b.removeAttribute('aria-busy'); b.style.removeProperty('--done'); }
+      state.classList.toggle('waits', mine);
+      state.textContent = mine ? waitText() : on ? '켜짐' : !t || got.includes(name) ? '' : `받기 ${t.kb + (windows || got.includes('glass') ? 0 : t.font || 0) + (got.length ? 0 : SHARED) + (t.bits && !got.some((n) => THEMES[n]?.bits) ? BITS : 0)}KB`;
     });
-    b.autofocus = !name; // 없으면 창을 열 때 굴러가는 가운데(.sheetbody)가 초점을 받아 네모난 테두리가 생긴다
     list.append(b);
   };
   pick('', '기본', '기본 HTML 스타일');
@@ -88,7 +113,7 @@ const styles = (name) => new Promise((resolve, reject) => {
 });
 /** 테마의 파일이 차례로 부를 파일들을 처음부터 함께 받는다. 앞의 것을 읽은 다음에야 부르면 먼 서버에서는 오가는 시간(0.3초쯤)이 세 번 든다 @param {string} name */
 const ahead = (name) => {
-  const t = THEMES[name], list = [...t.parts];
+  const t = THEMES[name], list = [...t.parts]; let came = 0;
   if (name !== 'c64') list.push('noise.bin');
   list.push('theme.js');
   if (t.bits) list.push('pieces.js');
@@ -97,31 +122,52 @@ const ahead = (name) => {
     const link = document.createElement('link'), js = file.endsWith('.js');
     link.rel = js ? 'modulepreload' : 'preload'; link.href = HOME + 'js/theme/' + file; link.crossOrigin = 'anonymous';
     if (!js) link.as = file.endsWith('.woff2') ? 'font' : 'fetch';
-    link.onload = link.onerror = () => link.remove(); // 못 받았으면 쓰는 쪽이 다시 받는다
+    link.onload = link.onerror = () => { link.remove(); if (busy === name) step({ files: Math.max(stage.files, ++came / (list.length + 1)) }); }; // 못 받았으면 쓰는 쪽이 다시 받는다
     document.head.append(link);
   }
 };
-let warm = /** @type {{ awake: Promise<any>, quiet: (wanted: () => boolean) => Promise<void>, rest: () => void } | null} */ (null);
+/** 첫 화면이 그려졌는지. 사이트를 열며 테마를 켤 때 그래픽 장치를 먼저 붙잡으면 첫 화면이 1초 넘게 늦어지므로, 그린 다음에 깨운다 */
+const painted = () => new Promise((resolve) => {
+  if (document.hidden) { resolve(0); return; } // 가려진 탭은 그리지 않는다
+  setTimeout(resolve, 6000);
+  try { new PerformanceObserver((_, o) => { o.disconnect(); resolve(0); }).observe({ type: 'paint', buffered: true }); } catch (e) { resolve(0); }
+});
+let warm = /** @type {{ awake: Promise<any>, quiet: (wanted: () => boolean) => Promise<void>, compile: (shaders: any, tell: (part: number) => void) => Promise<Promise<any>[]>, rest: () => void } | null} */ (null);
 /** 그래픽 장치를 뒤에서 깨운다 (까닭은 js/warm.js에). 테마 창을 열 때 시작해, 고를 때는 끝나 있게 한다. 깨우지 못해도 화면에서 여는 것이 느릴 뿐이므로 알리지 않는다 */
 const wakeGL = () => {
   if (warm) return warm;
   let w = /** @type {Worker | null} */ (null);
+  let answered = (_) => {}, parts = (_) => {}, dead = () => {}, all = () => {}, compiled = false, last = /** @type {Promise<any>} */ (Promise.resolve());
   const awake = new Promise((resolve) => {
-    setTimeout(resolve, 4000);
-    try { w = new Worker(scriptURL('js/warm.js')); w.onmessage = resolve; w.onerror = () => { w = null; resolve(0); }; } catch (e) { resolve(0); }
+    const hang = setTimeout(() => { w?.terminate(); w = null; resolve(0); dead(); all(); }, 4000); // 일꾼의 파일이 매달렸다: 기다리지 않고 화면이 스스로 한다
+    answered = (v) => { clearTimeout(hang); resolve(v); };
+    try {
+      w = new Worker(scriptURL('js/warm.js'));
+      w.onmessage = ({ data }) => { if (data?.part) parts(data.part); else if (data?.rest) all(); else answered(0); };
+      w.onerror = () => { w = null; answered(0); dead(); all(); };
+    } catch (e) { resolve(0); }
+  });
+  /** 셰이더를 뒤에서 먼저 번역해 둔다. 너무 오래 걸리면 그냥 넘어간다: 화면이 스스로 번역한다. 돌려주는 것 안의 약속은 나중에 와도 되는 것(later)까지 끝났을 때 */
+  const compile = (shaders, tell) => new Promise((resolve) => {
+    const rest = [new Promise((r) => { all = () => r(undefined); setTimeout(all, 8000); })]; last = rest[0]; // 약속을 그대로 넘기면 이것까지 기다리므로 배열에 담는다
+    if (!w) { all(); resolve(rest); return; }
+    const late = setTimeout(() => resolve(rest), 8000);
+    dead = () => { clearTimeout(late); resolve(rest); };
+    parts = (part) => { tell(part); if (part === 1) { compiled = true; dead(); } };
+    w.postMessage(shaders);
   });
   /** 그래픽 쪽이 한가해질 때까지 기다린다. 브라우저를 막 열면 화면을 처음 그릴 셰이더를 준비하느라 1~2초 동안 0.2~0.7초짜리 일이 줄줄이 이어진다.
-      그 틈에 화면에서 WebGL을 열면 줄이 끝날 때까지 멈춘다. 한 번의 대답은 일과 일 사이에 끼었을 수 있으므로 두 번 이어 바로 대답해야 한가한 것으로 본다 */
+      그 틈에 화면에서 WebGL을 열면 줄이 끝날 때까지 멈춘다. 한 번의 대답은 일과 일 사이에 끼었을 수 있으므로 두 번 이어 바로 대답해야 한가한 것으로 본다 (셰이더 번역을 막 마쳤으면 그것을 한 번으로 친다) */
   const quiet = async (wanted) => {
     const until = performance.now() + 4000;
-    for (let ok = 0; ok < 2 && (await awake, w) && wanted() && performance.now() < until;) {
+    for (let ok = compiled ? 1 : 0; ok < 2 && (await awake, w) && wanted() && performance.now() < until;) {
       await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 50); }); // 그사이 화면이 그린 것도 줄에 들어가게
       const t = performance.now();
-      await new Promise((r) => { setTimeout(r, 1000); if (w) { w.onmessage = r; w.postMessage(0); } });
+      await new Promise((r) => { setTimeout(r, 1000); if (w) { answered = r; w.postMessage(0); } });
       ok = performance.now() - t < 30 ? ok + 1 : 0;
     }
   };
-  return (warm = { awake, quiet, rest: () => { w?.terminate(); warm = null; } });
+  return (warm = { awake, quiet, compile, rest: () => { warm = null; last.then(() => { w?.terminate(); w = null; }); } }); // 맡긴 번역은 마저 하고 끝낸다
 };
 /** @type {Record<string, Promise<any>>} */
 const files = {};
@@ -152,17 +198,29 @@ const fetchTheme = (name, wanted) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { late = true; useSpare(); for (const key of coming) delete files[key]; coming.clear(); reject(new Error('오래 걸림')); }, PATIENCE);
   if (!files[name]) ahead(name);
   const jobs = (THEMES[name].jobs || []).map(([file, what]) => { const got = work(file, what); got.catch(() => {}); return /** @type {const} */ ([file + ' ' + what, got]); }); // 잘못되면 ready가 알린다
-  const gpu = live ? null : wakeGL(); // 켜 둔 테마가 있으면 이미 깨어 있다
-  load(name).then(async (m) => { await gpu?.quiet(wanted); if (!wanted()) throw new Error('stopped'); const made = await m.ready(work); if (late) letGL(made); else resolve({ m, made }); })
-    .catch(reject).finally(() => { clearTimeout(timer); if (!--waiting) warm?.rest(); for (const [key, got] of jobs) if (files[key] === got) delete files[key]; }); // 만든 것은 그래픽 장치로 넘어갔다. 쥐고 있으면 테마를 꺼도 8MB가 남는다
+  const go = () => { if (!wanted()) throw new Error('stopped'); };
+  const gpu = live ? Promise.resolve(null) : painted().then(() => (wanted() ? wakeGL() : null)); // 켜 둔 테마가 있으면 이미 깨어 있다
+  load(name).then(async (m) => {
+    go(); step({ files: 1 });
+    const idle = (async () => { // 그래픽 쪽이 셰이더를 다 번역하고 한가해질 때까지. 그동안 테마는 그래픽이 필요 없는 준비(글꼴, 노이즈)를 한다
+      const g = await gpu; go();
+      const rest = g ? await g.compile(m.shaders(), (part) => { if (wanted()) step({ shaders: part }); }) : [];
+      if (g) { await g.quiet(wanted); go(); }
+      step({ gpu: 1 }); return rest;
+    })();
+    const made = await m.ready(work, idle);
+    if (late) letGL(made); else resolve({ m, made });
+  }).catch(reject).finally(() => { clearTimeout(timer); if (!--waiting) warm?.rest(); for (const [key, got] of jobs) if (files[key] === got) delete files[key]; }); // 만든 것은 그래픽 장치로 넘어갔다. 쥐고 있으면 테마를 꺼도 8MB가 남는다
 });
 
 // ---------- 켜고 끄기 ----------
 /** 켜고 끌 때 바탕색으로 덮였다가 새 모습이 드러난다. 화면 전체의 투명도를 바꾸면 크롬이 처음에 0.2초 멈추므로 단색 막을 덮는다.
     startViewTransition은 바뀌는 동안 누른 것을 버리므로 쓰지 않는다 @param {() => void | Promise<void>} change */
-const blend = async (change) => {
-  const slow = document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+/** @param {() => any} change @param {boolean} [boot] 사이트를 열며 켤 때는 어서 보이는 것이 먼저이므로 짧게 */
+const blend = async (change, boot = false) => {
+  const slow = document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : boot ? .55 : 1;
   const cover = make('div', ''); cover.style.cssText = 'position:fixed;inset:0;z-index:99'; cover.style.background = getComputedStyle(document.documentElement).backgroundColor; // 덮은 다음에 색이 튀지 않게 지금 색으로 굳힌다
+  const word = make('div', 'loading go coverword', busy === 'off' ? '끄는 중…' : '켜는 중…'); word.setAttribute('aria-hidden', 'true'); cover.append(word); // 오래 덮여 있을 때만 나타난다 (style.css)
   document.body.append(cover);
   await cover.animate({ opacity: [0, 1] }, { duration: 110 * slow, easing: 'ease-in', fill: 'forwards' }).finished;
   try { await change(); } finally { live?.open?.(); cover.style.pointerEvents = 'none'; cover.animate({ opacity: [1, 0] }, { duration: 260 * slow, easing: 'ease-out', fill: 'forwards' }).finished.then(() => cover.remove()); }
@@ -199,7 +257,8 @@ async function turnOn(name, boot = false) {
   if (live?.name === name) { show(); return; } // 다른 테마를 받다가 켜 둔 것을 다시 골랐다
   const me = fetching = ++turns, wanted = () => fetching === me;
   busy = name;
-  show();
+  Object.assign(stage, { files: 0, gpu: 0, shaders: 0 });
+  show(); step();
   let made = /** @type {any} */ (null), sure = false; // sure: 받기를 마치고 켜기 시작했다
   try {
     const got = await fetchTheme(name, wanted), { m } = got;
@@ -212,7 +271,7 @@ async function turnOn(name, boot = false) {
     await blend(async () => {
       turnOff();
       live = { name, ...await m.start({ made, options: options(), keep: boot ? undefined : hold(), from: button, lost: () => { turnOff(); toast('그래픽 연결이 끊겨 테마를 껐습니다.'); } }) };
-    });
+    }, boot);
     if (forced.matches || made.gl.isContextLost()) { turnOff(); throw new Error('켜는 동안 바뀜'); }
     setTheme(name);
     addTheme(name);
@@ -225,7 +284,7 @@ async function turnOn(name, boot = false) {
   }
   finish();
 }
-const finish = () => { const name = next; next = null; busy = ''; show(); if (name !== null) choose(name); };
+const finish = () => { const name = next; next = null; busy = ''; show(); step(); if (name !== null) choose(name); };
 const choose = async (name) => {
   if (busy && !fetching) { next = name === busy ? null : name; return undefined; }
   if (name) return turnOn(name);
@@ -242,8 +301,8 @@ export const themeOn = () => !!live || !!busy;
 export function startTheme() {
   if (!supported()) return;
   const allow = () => { button.hidden = forced.matches; if (forced.matches) { sheet.close(); giveUp(); turnOff(); } }; // 색을 직접 정한 화면(고대비)에서는 쓰지 않는다
-  button.addEventListener('click', () => { if (!redo.length) build(); show(); openTop(sheet); if (!live && !busy) wakeGL(); });
-  sheet.addEventListener('close', () => { if (!waiting) warm?.rest(); });
+  button.addEventListener('click', () => { if (!redo.length) { build(); if (!live) { list.classList.add('opening'); drawn().then(() => list.classList.remove('opening')); } } show(); openTop(sheet); step(); list.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' }); if (!live && !busy) wakeGL(); });
+  sheet.addEventListener('close', () => { step(); if (!waiting) warm?.rest(); });
   forced.addEventListener('change', allow);
   solid.addEventListener('change', () => { live?.set(options()); show(); });
   sharp.addEventListener('change', show);

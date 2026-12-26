@@ -6,5 +6,29 @@ const answer = () => {
   if (gl) { gl.clear(gl.COLOR_BUFFER_BIT); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } // 읽어 와야 그린 것이 끝날 때까지 기다린다
   postMessage(!!gl);
 };
-onmessage = answer; // 그래픽 쪽이 한가한지 다시 묻는다 (js/app/theme.js의 quiet)
+// 셰이더도 여기서 먼저 번역한다. 크롬은 번역한 것을 그래픽 연결끼리 나눠 쓰므로, 화면이 같은 글을 다시 맡기면 1초 걸릴 것이 0.1초에 끝난다.
+// 브라우저가 화면을 처음 그리느라 바쁜 동안에도 번역은 다른 줄에서 돌아, 그동안 기다리기만 하던 시간(1초쯤)이 없어진다. 잘못된 셰이더는 화면이 다시 번역하며 알린다
+const compile = async (gl, vertex, frags, tell) => {
+  const aside = gl.getExtension('KHR_parallel_shader_compile'), kept = [];
+  const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); return s; };
+  for (const text of Object.values(frags).sort((a, b) => String(b).length - String(a).length)) { // 긴 것부터 (js/theme/theme.js의 compile과 같게)
+    const p = gl.createProgram(), [v, f] = Array.isArray(text) ? text : [vertex, text];
+    gl.attachShader(p, shader(gl.VERTEX_SHADER, v)); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p);
+    kept.push(p);
+  }
+  for (let done = 0; aside && done < kept.length;) {
+    await new Promise((r) => setTimeout(r, 16));
+    done = kept.filter((p) => gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR)).length;
+    if (done < kept.length) tell(done / kept.length);
+  }
+  for (const p of kept) gl.getProgramParameter(p, gl.LINK_STATUS); // 물어봐야 크롬이 번역한 것을 기억해 둔다
+  tell(1);
+};
+onmessage = ({ data }) => { // 그래픽 쪽이 한가한지 다시 묻거나(js/app/theme.js의 quiet), 셰이더를 맡긴다
+  if (!data) { answer(); return; }
+  const { vertex, frags, later = {} } = data;
+  if (!gl) { postMessage({ part: 1 }); postMessage({ rest: true }); return; }
+  compile(gl, vertex, frags, (part) => postMessage({ part }));
+  compile(gl, vertex, later, (part) => { if (part === 1) postMessage({ rest: true }); });
+};
 answer();

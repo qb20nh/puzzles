@@ -141,6 +141,10 @@ html { scroll-padding-top: 72px; }
 .crediting .foot { max-width: 1240px; } /* 바닥글도 본문 폭에 맞춘다 */
 .credits .lead { margin-bottom: 14px; }
 .creditlist { margin: 0; columns: 3 300px; column-gap: 28px; }
+/* 처음 열 때 첫 장면에서 뺐다가 바로 다음 장면에 배치하는 것들: 한꺼번에 하면 느린 휴대폰이 0.1초 넘게 멈춘다 (js/app/main.js의 only, js/app/theme.js) */
+.opening :is(.status, .actions, .pad), .opening > .themeopt:nth-child(n+4) { content-visibility: hidden; contain-intrinsic-height: 45px; }
+.creditstage { position: absolute; inset-inline: 0; height: 0; overflow: hidden; visibility: hidden; contain: strict; } /* 보이기 전에 글자를 준비하는 곳 (js/app/menu.js) */
+.creditrow.yet { visibility: hidden; }
 .creditrow { break-inside: avoid; padding: 6px 0 7px; border-top: 1px solid var(--line); }
 .creditrow dt { font-weight: 800; font-size: var(--fs-ml); }
 .creditrow dd { margin: 1px 0 0; color: var(--muted); font-size: var(--fs-m); line-height: 1.45; }
@@ -223,6 +227,7 @@ dialog[open] + .shade { display: block; }
 }
 .sheetbody { display: contents; } /* 테마에서만 상자가 되어 이 안만 굴러간다 (theme.css) */
 .sheettitle { min-height: 1lh; margin: 0 0 6px; font-size: var(--fs-h3); letter-spacing: -0.02em; }
+.stagesheet:where(dialog) .sheettitle { margin-bottom: 14px; }
 .goal { margin: 0 0 16px; font-size: var(--fs-h2); font-weight: 700; line-height: 1.6; } /* 가장 먼저 읽을 한 문장. 규칙 글보다 먼저 뜨므로 창에서 가장 크게 */
 .sheet:where(dialog) h3 { margin: 14px 0 6px; font-size: var(--fs-m); }
 .rlist { margin: 0; padding-left: 1.2em; line-height: 1.6; font-size: var(--fs-m); }
@@ -247,6 +252,11 @@ dialog[open] + .shade { display: block; }
 .themenote { grid-row: 2; color: var(--muted); }
 .themestate { grid-area: 1 / 2 / span 2; align-self: center; font-weight: 700; }
 .themeopt[aria-pressed="true"] { outline: 2.5px solid var(--accent); outline-offset: -2.5px; border-color: transparent; }
+/* 받는 중인 테마: 움직이는 네모와, 끝난 몫만큼 차는 막대(--done, js/app/theme.js) */
+.themeopt[aria-busy] { position: relative; overflow: clip; }
+.themeopt[aria-busy]::after, .themewait::before { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: var(--accent); transform: scaleX(var(--done, 0)); transform-origin: 0 0; transition: transform .4s ease-out; }
+.waits { display: flex; align-items: center; }
+.waits::before { content: ""; width: .5em; height: .5em; margin-right: 1.7em; background: var(--accent); }
 .themeopt:focus-visible, .tone:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .tones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .tone { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: oklch(var(--pal-l) var(--pal-c) var(--tone)); cursor: pointer; }
@@ -254,6 +264,7 @@ dialog[open] + .shade { display: block; }
 .tone.many::before, .tone.many::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: oklch(var(--pal-l) var(--pal-c) 150); }
 .tone.many::after { inset: 10px; background: oklch(var(--pal-l) var(--pal-c) 258); }
 .tone[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
+@media (min-width: 480px) { .tones { display: grid; grid-template-columns: repeat(9, minmax(0, 44px)); gap: 8px; } .tone { width: auto; height: auto; aspect-ratio: 1; } } /* 아홉이 한 줄에 */
 .themeclear { margin-top: 12px; }
 :is(.tones, .themeclear)[hidden] { display: none; }
 .tick { position: absolute; top: 2px; right: 5px; font-size: var(--fs-s); line-height: 1.2; color: inherit; }
@@ -329,13 +340,28 @@ dialog[open] + .shade { display: block; }
 .loading.go::before { background: var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .loading.go::before { animation: hop 1.2s steps(3, jump-none) infinite; } }
 @keyframes hop { to { translate: 1.2em; } }
+/* 화면을 덮고 바꾸는 동안(js/app/theme.js의 blend): 금방 끝나면 보이지 않고, 길어지면 나타난다 */
+.coverword { animation: appear .2s .25s backwards; }
+/* 테마를 켜는 동안 맨 위의 막대와 글. 누르기는 아래로 지나간다. 단색 네모만 쓴다: 그러데이션이나 둥근 테두리를 넣으면 크롬이 그것을 처음 그리느라 0.4초 멈춰 그만큼 늦게 켜진다 */
+.themewait { position: fixed; inset: 0 0 auto; z-index: 100; height: 4px; pointer-events: none; }
+.themewait::before { inset: 0; }
+.themewait > span { position: absolute; top: 14px; right: 16px; padding: 6px 0; font-size: var(--fs-s); font-weight: 700; color: var(--ink); background: var(--paper); }
+.themewait > i { position: absolute; top: 0; left: 0; width: 48px; height: 100%; background: var(--ink); }
+.themewait.aside > :is(i, span), .themewait.aside::before { visibility: hidden; }
+@media (max-width: 520px), (max-height: 560px) { .playing .themewait > span { visibility: hidden; } } /* 판 위의 단추를 가리지 않게 막대만 */
+@media (prefers-reduced-motion: no-preference) {
+  .waits::before { animation: hop 1.2s steps(3, jump-none) infinite; }
+  .themewait > i { animation: glint 1.4s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .themewait > i { display: none; } .themeopt[aria-busy]::after, .themewait::before { transition: none; } }
+@keyframes glint { from { transform: translateX(-48px); } to { transform: translateX(100vw); } }
 /* 빈 판 뒤에서 만드는 새 판 (js/app/session.js의 behind): 같은 자리에 겹쳐 두되 보이지 않게 */
 #board.blank { display: grid; grid-template-columns: 100%; justify-items: center; align-items: start; }
 #board.blank > :is(svg, .boardph) { grid-area: 1 / 1; } /* * 로 적으면 판 안의 요소까지 모두 다시 계산한다 */
 #board.blank > .boardph { z-index: 1; }
 #board.blank > svg { opacity: 0; }
 #board.blank > svg:not([data-behind]) { display: none; }
-.boardph.tall { aspect-ratio: .78; }
+.boardph.tall { aspect-ratio: .81; }
 .padph { --key: 54px; --between: 8px; width: 100%; height: var(--key); } /* 단추 한 줄 높이와 줄 사이 (.key·.keypad와 같게) */
 .padph.two { height: calc(2 * var(--key) + var(--between)); }
 .padph.sum { height: 116px; } /* 셈 길 찾기의 목표 수 줄 */
@@ -442,7 +468,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .playhead { grid-column: 1; grid-row: 1; justify-self: end; width: var(--side); }
   /* 가운데: 판 자리는 모든 퍼즐이 같은 정사각형 (판이 세로로 길거나 화소에 맞춰 몇 px 줄어도 양쪽 칸은 움직이지 않는다) */
   #board { grid-column: 2; grid-row: 1; width: var(--board-box); height: var(--board-box); display: flex; justify-content: center; align-items: flex-start; }
-  #board .board, #board .board.wide, #board .board.tall { height: var(--board-box); width: auto; max-width: 100%; margin: 0; }
+  #board .board, #board .board.wide, #board .board.tall { height: var(--board-box); width: auto; max-width: 100%; margin: calc(var(--spill, 0) * -1 * var(--board-box)) 0 0; } /* --spill: 물이 튀는 자리. 판의 윗변을 양쪽 칸에 맞춘다 */
   /* 오른쪽 칸: 단추 → 숫자판 → 알림 (알림이 떠도 숫자판은 움직이지 않는다) */
   .playfoot { grid-column: 3; grid-row: 1; justify-self: start; width: var(--side); display: flex; flex-direction: column; }
   .playfoot .actions { order: 1; grid-auto-flow: row; grid-template-columns: 1fr 1fr; width: auto; margin: 0; }
@@ -461,6 +487,16 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 }
 @media (min-width: 960px) and (min-height: 600px) {
   :root { --board-h: min(calc(100svh - 100px), 720px); --side: clamp(230px, 22vw, 280px); --gap: 24px; }
+  /* 숫자판은 1 2 3이 한 줄. 긴 단추(지우기)는 마지막 줄의 남은 자리를 다 쓴다 */
+  .keypad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .key.wide:nth-child(3n + 1) { grid-column: span 3; }
+  .key.wide:nth-child(3n) { grid-column: span 1; }
+  /* 방향 단추는 키보드의 화살표 키처럼: ↑ 아래에 ← ↓ → */
+  .keypad.arrows { grid-template-areas: ". u ." "l d r"; }
+  .arrows .key:nth-child(1) { grid-area: l; }
+  .arrows .key:nth-child(2) { grid-area: u; }
+  .arrows .key:nth-child(3) { grid-area: d; }
+  .arrows .key:nth-child(4) { grid-area: r; }
 }
 /* 가로로 눕힌 휴대폰: 위 사이트 이름 줄이 없으므로 화면 높이 거의 전부, 양쪽은 촘촘하게 */
 @media (max-height: 560px) and (min-width: 600px) {
@@ -483,6 +519,15 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
   .key { min-height: 40px; font-size: var(--fs-xl); }
 }
 
+@media (min-width: 360px) and (max-width: 520px) { /* 휴대폰의 숫자판은 여섯 칸씩. 긴 단추(지우기)는 마지막 줄의 남은 자리를 다 쓴다 */
+  .keypad:not(.arrows) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .keypad.of6 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tkey:nth-last-child(4):first-child, .tkey:nth-last-child(4):first-child ~ .tkey { flex-basis: 40%; } /* 말 넷은 셋과 하나가 아니라 둘씩 */
+  .key.wide:nth-child(6n + 1),   .key.wide:nth-child(6n) { grid-column: 1 / -1; }
+  .key.wide:nth-child(6n + 2) { grid-column: 2 / -1; }
+  .key.wide:nth-child(6n + 3) { grid-column: 3 / -1; }
+  .key.wide:nth-child(6n + 4) { grid-column: 4 / -1; }
+}
 @media (max-width: 520px) {
   .top { padding: 10px 14px; }
   .play { padding: 8px 8px 32px; }
@@ -533,6 +578,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 @media (max-height: 560px) and (min-width: 600px) {
   .pad[data-for="sumpath"] { gap: 8px; }
   .stargets { gap: 6px; }
+  .stargets li:nth-last-child(5):first-child, .stargets li:nth-last-child(5):first-child ~ li { flex: 0 1 29%; } /* 다섯은 넷과 하나가 아니라 셋과 둘로 */
   .stargets li { min-width: 44px; padding: 4px 8px; font-size: var(--fs-ml); }
 }
 
@@ -678,6 +724,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 :where(.board) .kbed { fill: var(--pbed); }
 :where(.board) .kgrid { fill: none; stroke: color-mix(in srgb, var(--ink) var(--mix-kgrid), var(--pbed)); stroke-width: .3; }
 :where(.board) .kgoal { fill: none; stroke: var(--ink); stroke-width: .5; } /* 블록 색과 겹치지 않게 글자색. */ /* 점선은 klotski.js에서 모서리에 맞춰 정한다 */
+:where(.board) .kexit { fill: color-mix(in srgb, var(--c) calc(var(--mix-tint) * .6), var(--pbed)); stroke: none; }
 :where(.board) .kwall { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
 :where(.board) .kpiece { cursor: grab; }
 @media (prefers-reduced-motion: no-preference) { :where(.board) .kpiece { transition: transform .12s ease-out; } }
@@ -756,10 +803,12 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 :where(.board) .snum, :where(.board) .ssym { paint-order: stroke; stroke: var(--card); stroke-width: 1.4px; stroke-linejoin: round; }
 :where(.board) .snum { font-size: 6px; }
 :where(.board) .ssym { font-size: 6.6px; font-weight: 700; fill: var(--ink); }
-:where(.board) .spath { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } /* 반투명이면 겹친 곳에서 비슷한 색이 여럿 생긴다 */
+:where(.board) .spath { fill: none; stroke-width: 2.6; stroke-linecap: round; } /* 반투명이면 겹친 곳에서 비슷한 색이 여럿 생긴다 */
 /* 길의 끝점: 길 색 고리 (끝점은 길마다 달라야 해서 눈에 띄게) */
-:where(.board) .send { fill: none; stroke-width: .9; pointer-events: none; }
-:where(.board) .send.first { stroke-width: 1.4; } /* 고리 바깥이 칸 선·판 테두리에 닿지 않게 (반지름 3.6) */
+:where(.board) .send { fill: var(--card); stroke-width: .8; pointer-events: none; }
+:where(.board) .send.first { stroke-width: 1.4; } /* 고리 바깥이 칸 선·판 테두리에 닿지 않게 (반지름 3.8) */
+:where(.board) .inring { stroke: none; } /* 길이 지나는 칸은 선이 글자 둘레에서 끊긴다. 테두리까지 두르면 고리를 갉아먹는다 */
+:where(.board) .stag { fill: var(--card); stroke-width: .45; pointer-events: none; }
 :where(.board) .sval { font-size: 3px; font-weight: 800; fill: var(--ink); }
 :where(.board) .sval.err { fill: var(--bad); }
 

@@ -56,7 +56,6 @@
 .material .themefoot .actions .btn { min-height: 56px; }
 .material .themefoot #bundo { border-radius: 28px 8px 8px 28px; }
 .material .themefoot #breset { border-radius: 8px; }
-.material .themefoot #bundo[hidden] + #breset { border-radius: 28px 8px 8px 28px; } /* 스스로 무르기가 있는 퍼즐에는 '되돌리기'가 없다 */
 .material .themefoot #bnew { border-radius: 8px 28px 28px 8px; }
 .material .btn:disabled, .material :is(.playhead, .themefoot) :is(.stagestep, .btn):disabled { --fill: color-mix(in srgb, var(--ink) 10%, var(--paper)); opacity: 1; color: color-mix(in srgb, var(--ink) 38%, transparent); }
 
@@ -145,7 +144,6 @@
 .material :where(.board) .sblock { rx: 2px; }
 .material :where(.board) .kpiece .ksel { stroke: var(--ksel); }
 .material :where(.board) .qwall { stroke-linecap: round; stroke-width: .65; }
-.material :where(.board) .kS { --c: oklch(var(--pal-l) var(--pal-c) 145) !important; }
 .material :where(.board) .kpiece rect { rx: 3.2px; --pal-l: var(--block-l); }
 .material :where(.board) .tblock rect { rx: 3.2px; }
 .material :where(.board) .pipe { stroke-width: 2.3; }

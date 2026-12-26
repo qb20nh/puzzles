@@ -143,9 +143,12 @@ const scribble = (pad, loops, w, load, body, seed, over = 1, dense = 0, open = 1
   flush();
 };
 /** SVG 경로 → 꺾은선들 { pts, shut } */
-const paths = new Map();
+// 푼 것은 외워 둔다. 노노그램처럼 판과 칠한 모양마다 긴 경로가 새로 생기는 판이 있으므로, 글자 수로 한도를 두고 묶음 둘을 번갈아 쓴다: 새 묶음이 차면 헌 묶음을 버리고, 헌 묶음의 것은 다시 쓰일 때 새 묶음으로 옮긴다
+const PATHS = 30000; // 묶음 하나에 외우는 경로의 글자 수
+let paths = new Map(), older = new Map(), held = 0;
 const flat = (d) => {
-  let out = paths.get(d); if (out) return out; out = []; if (paths.size > 4000) paths.clear(); paths.set(d, out);
+  let out = paths.get(d); if (out) return out; out = older.get(d);
+  if (held > PATHS) { older = paths; paths = new Map(); held = 0; } const known = out; out ||= []; paths.set(d, out); held += d.length; if (known) return out;
   const all = d.match(/[a-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || []; let i = 0, x = 0, y = 0, sx = 0, sy = 0, cmd = '', cx = 0, cy = 0, now = /** @type {any} */ (null); const num = () => +all[i++], add = (p, q) => { if (!now) { now = { pts: [[x, y]], shut: false }; out.push(now); } now.pts.push([p, q]); x = p; y = q; };
   const curve = (ax, ay, bx, by, ex, ey) => { const x0 = x, y0 = y, n = Math.max(2, Math.min(12, Math.ceil((Math.hypot(ax - x0, ay - y0) + Math.hypot(bx - ax, by - ay) + Math.hypot(ex - bx, ey - by)) / 9))); for (let k = 1; k <= n; k++) { const t = k / n, m = 1 - t; add(m * m * m * x0 + 3 * m * m * t * ax + 3 * m * t * t * bx + t * t * t * ex, m * m * m * y0 + 3 * m * m * t * ay + 3 * m * t * t * by + t * t * t * ey); } };
   while (i < all.length) {
@@ -251,13 +254,13 @@ export const sketcher = ({ letters, rgb }) => {
       const dash = s.strokeDasharray === 'none' ? null : s.strokeDasharray.split(/[ ,]+/).map((n) => parseFloat(n) * k);
       if (square && !dash && w < 5 && clear > .98 && parts[0].pts[1][0] - parts[0].pts[0][0] > 12) { const [[ax, ay], , [bx, by]] = parts[0].pts; edge(true, ay, ax, bx, w, s.stroke); edge(true, by, ax, bx, w, s.stroke); edge(false, ax, ay, by, w, s.stroke); edge(false, bx, ay, by, w, s.stroke); if (pad.redo) { pad.close(); if (pad.last?.el === el) pad.after(pad.now + pad.redo * .8 + 120); } return; } // 이은 선은 나중에 한꺼번에 긋지만 시간은 칠보다 앞선다
       // 가로세로로만 가는 선(이은 길, 고리, 구역 벽)도 자리로 정하는 선으로: 한 토막을 잇거나 끊어도 나머지는 그대로다
-      if (tag === 'path' && !dash && clear > .98 && s.fill === 'none' && parts.every((p) => (p.shut ? [...p.pts, p.pts[0]] : p.pts).every(([a, b], i, l) => !i || (Math.abs(a - l[i - 1][0]) < .01 || Math.abs(b - l[i - 1][1]) < .01)))) {
+      if (tag === 'path' && !s.glyph && !dash && clear > .98 && s.fill === 'none' && parts.every((p) => (p.shut ? [...p.pts, p.pts[0]] : p.pts).every(([a, b], i, l) => !i || (Math.abs(a - l[i - 1][0]) < .01 || Math.abs(b - l[i - 1][1]) < .01)))) {
         for (const p of parts) { const l = p.shut ? [...p.pts, p.pts[0]] : p.pts; for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], [c, d] = l[i], flat = Math.abs(b - d) < .01; let runs = [flat ? [Math.min(a, c), Math.max(a, c)] : [Math.min(b, d), Math.max(b, d)]]; const at = flat ? b : a;
           for (const q of walls) { const [m, n, o, r] = flat ? [q[1], q[3], q[0], q[2]] : [q[0], q[2], q[1], q[3]]; if (at > m && at < n) runs = runs.flatMap(([g, h]) => [[g, Math.min(h, o)], [Math.max(g, r), h]]); }
           for (const [g, h] of runs) if (h - g > .5) edge(flat, at, g, h, w, s.stroke); } }
         return;
       }
-      pad.item(el, 's', size + s.stroke + w.toFixed(1), where, s.stroke, tag + w.toFixed(1)); for (const p of parts) outline(pad, p.pts, p.shut, w, s.stroke, clear, dash && [Math.max(dash[0], w * .7), Math.max(dash[1] ?? dash[0], w * 2)], scraped(rgb(s.stroke), clear) && el.matches(ETCHED));
+      pad.item(el, 's', size + s.stroke + w.toFixed(1), where, s.stroke, tag + w.toFixed(1)); for (const p of parts) outline(pad, p.pts, p.shut, w, s.stroke, clear, dash && [Math.max(dash[0], w * .7), Math.max(dash[1] ?? dash[0], w * 2)], scraped(rgb(s.stroke), clear) && el.matches(ETCHED), s.glyph ? Math.max(1.6, w) : 0); // 작은 그림은 글씨처럼 꾹 눌러 긋는다. 종이 결이 선만큼 굵어 모양이 뭉개진다
     }
   };
   /** HTML 상자 하나: 바탕, 테두리, 초점 테두리. 캔버스가 바탕을 그리던 단추는 색을 --fill, --rim, --hatch에서 읽는다 */

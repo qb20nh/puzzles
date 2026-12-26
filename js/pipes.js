@@ -169,6 +169,7 @@
   function mount(root, p, api) {
     const n = p.n, N = n * n, S = 10, M = 3.5; // 여백 3.5: 판 가장자리에서 새는 물방울이 판 밖으로 튈 자리
     const board = PZ.board(root, { rows: n, cols: n, cell: S, pad: M }), { svg } = board;
+    svg.style.setProperty('--spill', String((M - 1) / (n * S + 2 * M))); // 물방울 자리는 판 크기에 넣지 않는다 (style.css의 #board)
     let turns = new Array(N).fill(0);
     const tiles = [];
     // 집·수도꼭지 칸: 그 표시가 관 끝을 덮는다
@@ -193,7 +194,8 @@
     const houses = p.houses.map(([r, c]) => {
       isHouse[r * n + c] = 1;
       const x = M + c * S + S / 2, y = M + r * S + S / 2;
-      return PZ.el('path', { d: `M${x - 1.9},${y + 2.2}V${y - 0.2}H${x - 2.8}L${x},${y - 2.9}L${x + 2.8},${y - 0.2}H${x + 1.9}V${y + 2.2}Z`, class: 'phouse' }, svg);
+      // 처마는 옆에서 오는 관(굵기 1.7~2.1)보다 위에 둔다: 처마에 걸리면 관 끝이 깨진 조각처럼 보인다
+      return PZ.el('path', { d: `M${x - 2.1},${y + 2.3}V${y - 1.1}H${x - 3}L${x},${y - 3.7}L${x + 3},${y - 1.1}H${x + 2.1}V${y + 2.3}Z`, class: 'phouse' }, svg);
     });
     PZ.el('circle', { cx: M + p.src[1] * S + S / 2, cy: M + p.src[0] * S + S / 2, r: 2.4, class: 'psrc' }, svg);
     board.frame();

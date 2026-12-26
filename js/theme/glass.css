@@ -60,6 +60,7 @@
 .glass :is(.brand, .cardtitle, .titlebar h1, .sheettitle, .pagetitle) { font-weight: 700; letter-spacing: -.022em; }
 .glass .cardtitle { font-size: var(--fs-xl); }
 .glass :is(.back, .rulesbtn, .btn, .chip, .stagenow, .stageb, .stagetab, .retry) { font-weight: 600; }
+@media (min-width: 960px) { :root.glass.playing .top { max-width: 1328px; } } /* 푸는 화면은 양쪽 칸까지 넓다 */
 .glass :is(.top, .playhead, .themefoot, .foot) :is(button, a) { font-weight: 700; } /* 유리와 색 바탕 위에서는 뒤가 비치므로 한 단계 굵게 */
 .glass .toastx:focus-visible { outline-color: var(--ink); }
 .glass .donebig { font-weight: 800; }
@@ -82,6 +83,9 @@
 .glass :is(.btn, .back, .rulesbtn, .chip, .key, .stagestep, .stagenow, .stageb, .stagetab):is(:hover, :active, :not(:disabled):hover, :not(:disabled):active, :not(.on):hover) { filter: none; transform: none; }
 .glass :is(.stageb, .stagetab) { transition: transform .25s cubic-bezier(.2, 1.6, .4, 1); }
 .glass :is(.stageb, .stagetab):not(:disabled):active { transform: scale(.93); }
+.glass .themes { gap: 6px; }
+.glass .themeopt { border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, var(--card)); }
+.glass .themeopt:hover { background: color-mix(in srgb, var(--ink) 12%, var(--card)); }
 .glass .key, .glass .tray .tkey { border: 0; border-radius: 15px; font-weight: 500; font-size: 1.5rem; background: none; box-shadow: none; transition: none; }
 .glass .key.wide, .glass .tray .tkey { font-size: var(--fs-ml); font-weight: 600; }
 .glass :is(.key, .tkey, .retry):active { background: none; transform: none; }
@@ -126,7 +130,6 @@
 /* 미는 퍼즐: 살짝 떠 있는 조각 */
 .glass :where(.board) .kpiece .ksel { stroke: var(--ksel); }
 .glass :where(.board) .qwall { stroke-linecap: round; stroke-width: .65; }
-.glass :where(.board) .kS { --c: oklch(var(--pal-l) var(--pal-c) 145) !important; } /* 작은 블록: 올리브색 대신 초록 */
 .glass :where(.board) .kpiece rect { rx: 2.4px; --pal-l: var(--block-l); }
 .glass :where(.board) .tblock rect { rx: 2.4px; }
 .glass :where(.board) .pipe { stroke-width: 2.1; }

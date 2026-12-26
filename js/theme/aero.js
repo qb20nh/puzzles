@@ -3,7 +3,7 @@
 // 풍경은 그림 파일이 아니라 셰이더가 크기와 색이 바뀔 때 한 번만 그려 둔다(wall). 글은 풍경에 바로 얹지 않고 모두 유리 위에 두므로 풍경은 제 빛깔을 그대로 낸다.
 // 그 위에서 물이 반짝이고(live), 구름, 오로라, 바람개비, 풀, 나비, 물방울은 하나하나 따로 그린다(air).
 // 조작이 멈추면 바람이 몇 초에 걸쳐 잦아들어, 가만히 있으면 아무것도 그리지 않는다
-import { GLSL, SHAPE, smooth, clamp, ready as prepare, start as run } from './theme.js';
+import { GLSL, SHAPE, smooth, clamp, ready as prepare, shadersOf, start as run } from './theme.js';
 
 /** 글이 얹히는 유리의 밝기 한계 (0–1). 뒤의 풍경이 어떻든 밝은 유리는 lo보다 어둡지 않게, 어두운 유리는 hi보다 밝지 않게. tests/contrast.js가 이 값으로 잰다 */
 export const LIMITS = { light: { lo: .82, hi: 1 }, dark: { lo: 0, hi: .28 } };
@@ -64,7 +64,7 @@ ${MIRROR}  float blade = smoothstep(.775, .840, s.y) * smoothstep(1.04, .86, s.y
   if (lit) { vec2 v = w - sun; float far = length(v), a = atan(v.y, v.x), ray = (.5 + .5 * sin(a * 11. + tide * .16)) * (.5 + .5 * sin(a * 17. - tide * .13 + 2.)) + .35 * (.5 + .5 * sin(a * 29. + tide * .21)); // 구름 사이로 내리는 빛줄기
     c += (1. - c) * vec3(1., .97, .86) * ray * smoothstep(.02, .16, far) * exp(-far * 2.3) * .42;
   } else if (r.y < .60) {
-    float dark = smoothstep(.56, .34, r.y) * smoothstep(.046, .066, length(w - sun));
+    float dark = smoothstep(.56, .34, r.y) * smoothstep(.046, .066, length(w - sun)) * (1. - .7 * sea);
     for (int i = 0; i < times(2.); i++) { // 별: 크기와 빛깔(뜨거우면 푸르고 식으면 붉다)이 저마다 다르고, 따로따로 깜박인다. 밝은 별에는 빛살이 선다
       float cell = i == 0 ? .019 : .062, h, m, tw, size; vec2 g = w / cell + float(i) * 7.3, id = floor(g), v; h = any1(id + 1.); if (h < .52) continue; m = pow((h - .52) / .48, 3.); v = (fract(g) - .25 - .5 * vec2(any1(id + 5.), any1(id + 9.))) * cell;
       size = e * (i == 0 ? .62 + .50 * m : .80 + 1.10 * m); tw = .74 + .26 * sin(tide * (1.2 + 3. * h) + h * 90.); float d = length(v), beam = i == 0 ? 0. : m * (exp(-abs(v.x) / (e * .55) - abs(v.y) / (size * 3.6)) + exp(-abs(v.y) / (e * .55) - abs(v.x) / (size * 3.6))) * .55 * tw;
@@ -72,8 +72,9 @@ ${MIRROR}  float blade = smoothstep(.775, .840, s.y) * smoothstep(1.04, .86, s.y
     float turn = tide / 8., f = fract(turn) * 8., id = floor(turn), side = any1(vec2(id, 3.)) < .5 ? -1. : 1.; vec2 to = normalize(vec2(side, .34)), v = w - vec2((any1(vec2(id, 7.)) - .5) * k * .7 - side * .12, .04 + .14 * any1(vec2(id, 5.))) - to * f * .62; float tail = -dot(v, to); // 이따금 별똥별
     c += vec3(.86, .95, 1.) * step(0., tail) * smoothstep(.17, 0., tail) * exp(-abs(v.x * to.y - v.y * to.x) / (e * .75)) * smoothstep(0., .12, f) * smoothstep(.85, .45, f) * stir * dark;
   }
-  if (sea > 0.) { float lane = (s.x - sun.x - wave * .06) / (.035 + deep * .75), glint = smoothstep(.10, .34, wave) * exp(-lane * lane) + smoothstep(.34, .50, wave) * .30; vec3 body1 = lit ? mix(vec3(.10, .58, .74), vec3(.02, .38, .60), smoothstep(0., .13, deep)) : vec3(.01, .07, .16); // 가까운 물은 속빛이 비치고, 먼 물은 하늘을 되비춘다
+  if (sea > 0.) { float lane = (s.x - sun.x - wave * .06) / (.035 + deep * .75), glint = smoothstep(.10, .34, wave) * exp(-lane * lane) + smoothstep(.34, .50, wave) * (lit ? .30 : .12) * exp(-deep * 8.); vec3 body1 = lit ? mix(vec3(.10, .58, .74), vec3(.02, .38, .60), smoothstep(0., .13, deep)) : vec3(.01, .07, .16); // 가까운 물은 속빛이 비치고, 먼 물은 하늘을 되비춘다
     c = mix(c, body1, clamp((lit ? .16 : .12) + (lit ? 2.6 : 2.2) * deep - wave * .30, .06, .62)); c += (1. - min(c, 1.)) * (lit ? vec3(1., .99, .93) : vec3(.72, .88, 1.)) * (glint * (lit ? .95 : .60) + smoothstep(.0020, 0., deep) * (lit ? .45 : .16));
+    if (!lit) { vec3 lamp = vec3(0); for (int i = 0; i < times(8.); i++) lamp += max(texture(wall, vec2(look.x + wave * .008 + (float(i) - 3.5) * .0004, .632 - .0085 * float(i))).rgb - .30, 0.); c += (1. - c) * lamp * .30 * exp(-deep * 17.) * (.62 + 1.1 * wave) * smoothstep(0., .006, deep); } // 도시의 불빛은 잔물결에 세로로 길게 번진다
     c = mix(texture(wall, vec2(s.x / k + .5, s.y)).rgb, c, sea); }
   if (s.y > .52) { vec2 g = (s - vec2(tide * .010, -tide * .014)) / .11, id = floor(g), f = fract(g); float h = any1(id + 3.), h2 = any1(id + 41.); // 낮에는 볕에 뜬 꽃가루, 밤에는 숨 쉬듯 빛나는 반딧불
     if (h > .46) { float d = length(f - .5 - .20 * vec2(sin(tide * .5 + h * 40.), cos(tide * .4 + h2 * 40.))) * .11, seen = smoothstep(.52, .66, s.y);
@@ -87,12 +88,12 @@ void main() { o = vec4(airy > 0. ? live(at) : texture(wall, at / view).rgb, 1); 
 /** 오로라. 하늘과 따로 흐르는 겹이고, 호수에도 비친다. 풍경에서 떼어 두어야 번역이 나란히 되어 빨리 켜진다 */
 const polar = BREEZE(0) + `void main() {
   vec2 p = at; ${MIRROR.trimStart()}  if (r.y > .56) { o = vec4(0); return; }
-  vec3 veil = vec3(0); for (int i = 0; i < times(3.); i++) { // 오로라: 접힌 커튼. 커튼을 비스듬히 보는 자리(fold)일수록 겹쳐서 밝고, 아래 끝은 또렷하고 위로 갈수록 풀어지며 보랏빛이 된다
+  vec3 veil = vec3(0); for (int i = 0; i < times(3.); i++) { // 오로라: 접힌 커튼. 커튼을 비스듬히 보는 자리(fold)일수록 겹쳐서 밝고, 아래 끝은 빛줄기마다 들쭉날쭉하고 위로 갈수록 풀어지며 보랏빛이 된다
       float n = float(i), x = r.x * (1. + .22 * n) + n * 3.1, a1 = x * 3.1 + tide * .20 + n, a2 = x * 7.7 - tide * .31, u = x + .19 * sin(a1) + .062 * sin(a2), fold = 1. / (.42 + abs(1. + .589 * cos(a1) + .477 * cos(a2)));
-      float up = .315 + .062 * n + .055 * sin(x * 1.9 + tide * .11 + n * 2.) + .026 * sin(x * 5.3 - tide * .17 + n) - r.y, tall = .055 + .19 * noise(vec2(u * 6. + n * 9., tide * .13)), rays = .25 + 1.15 * noise(vec2(u * 34. + n * 5., tide * .22)) * (.45 + .9 * noise(vec2(u * 118., tide * .5 + n))); float t = max(up, 0.) / tall;
-      veil += (mix(mix(vec3(.10, 1., .50), vec3(.10, .72, .92), smoothstep(.2, 1.1, t)), vec3(.55, .25, 1.), smoothstep(.7, 2.4, t)) + vec3(.85, .10, .42) * exp(-pow((up - .004) / .007, 2.)) * .35) * rays * fold * smoothstep(-.004, .012, up) * exp(-t * 1.15) * (1. - .22 * n); }
-    veil = (1. - exp(-veil * .62)) * .80; veil *= smoothstep(.56, .46, r.y) * (1. - .45 * sea); // 밝아도 결이 뭉개지지 않게 눌러 담는다. 달은 훨씬 멀리 있으므로 오로라가 그 앞을 지나며 물들인다
-  o = vec4(veil, max(veil.g, max(veil.r, veil.b)));
+      float up = .315 + .062 * n + .055 * sin(x * 1.9 + tide * .11 + n * 2.) + .026 * sin(x * 5.3 - tide * .17 + n) + .045 * noise(vec2(u * 21. + n * 7., tide * .16)) - r.y, tall = .055 + .19 * noise(vec2(u * 6. + n * 9., tide * .13)), rays = .25 + 1.15 * noise(vec2(u * 34. + n * 5., tide * .22)) * (.45 + .9 * noise(vec2(u * 118., tide * .5 + n))); float t = max(up, 0.) / tall;
+      veil += (mix(mix(vec3(.10, 1., .50), vec3(.10, .72, .92), smoothstep(.2, 1.1, t)), vec3(.55, .25, 1.), smoothstep(.7, 2.4, t)) + vec3(.85, .10, .42) * exp(-pow((up - .004) / .007, 2.)) * .35) * rays * fold * smoothstep(-.006, .034, up) * exp(-t * 1.15) * (1. - .22 * n); }
+    veil = (1. - exp(-veil * .62)) * .80; veil *= smoothstep(.56, .46, r.y) * (s.y > .640 ? sea * (.48 - .34 * noise(vec2(p.x * 5. / view.y, p.y * 90. / view.y))) : 1.); // 밝아도 결이 뭉개지지 않게 눌러 담는다. 달보다 가까우므로 달 위에도 그대로 얹는다
+  o = vec4(veil, .30 * max(veil.g, max(veil.r, veil.b))); // 물감처럼 덮지 않고 빛으로 더한다
 }`;
 
 const bubble = GLSL + `in vec2 at; out vec4 o; uniform vec2 view, bend; uniform vec4 drop; uniform float day, tide, seed;
@@ -120,7 +121,7 @@ const butterfly = GLSL + `in vec2 at; out vec4 o; uniform vec4 fly; uniform floa
 void main() {
   vec2 v = (at - fly.xy) / fly.z; float ee = 1.3 / fly.z, sn = sin(pitch), cs = cos(pitch); bool lit = day > .5; o = vec4(0); v.x /= (face < 0. ? -1. : 1.) * max(abs(face), .16); v = vec2(cs * v.x - sn * v.y, cs * v.y + sn * v.x); // 이제 늘 오른쪽을 본다
   vec3 deep1 = kind < .5 ? vec3(.02, .16, .78) : kind < 1.5 ? vec3(.86, .27, .02) : vec3(.02, .44, .46), pale = kind < .5 ? vec3(.22, .86, 1.) : kind < 1.5 ? vec3(1., .74, .18) : vec3(.56, 1., .78);
-  float th = (1. - open) * 2.15, glow = 0.; vec4 back = vec4(0);
+  float th = (1. - open) * 2.15; vec4 back = vec4(0);
   for (int i = 0; i < int(pair); i++) { // 먼 날개부터. 조금 위에서 보므로 날개를 내리면 가까운 것은 몸 아래로, 먼 것은 몸 너머로 눕는다
     float near1 = float(i), lift = cos(th) + (near1 < .5 ? .30 : -.30) * sin(th); lift = (lift < 0. ? -1. : 1.) * max(abs(lift), .07);
     vec2 m = v - vec2(near1 < .5 ? .09 : .02, .37), w = vec2(-m.y / lift, -m.x - .10 * (1. - abs(lift))); // w: 몸에서 날개 끝 쪽, 꼬리 쪽
@@ -130,13 +131,13 @@ void main() {
     float shine = .5 + .5 * sin(2.4 * lift + near1 * .7 + a * 1.6 + rr * 2.6); vec3 c = mix(pale, deep1, smoothstep(.18, .88, t)); c = mix(c, pale + .12, shine * shine * .42 * smoothstep(.95, .4, t) * (1. - .5 * under)); // 보는 각도에 따라 빛깔이 옮겨 가는 비늘
     float vein = smoothstep(.10 + ee * 1.6, .02, abs(sin(own * (front ? 7.5 : 6.5))) * rr) * smoothstep(.28, .5, t), rim1 = smoothstep(front ? .76 : .80, front ? .90 : .92, t + .025 * cos(own * 30.)); c = mix(c, deep1 * .22, max(vein * .62, rim1)); c = mix(c, pale * .72 + .22, under * .24 * (1. - rim1));
     float dots1 = smoothstep(.36, .62, cos(own * (front ? 19. : 17.)) - abs(t - .93) * 9.); c = mix(c, vec3(.94, .98, 1.), dots1 * .92); if (!front) c = mix(c, kind > .5 && kind < 1.5 ? vec3(.15, .30, .80) : vec3(1., .52, .20), smoothstep(.055, .030, length(w - vec2(.34, .42)))); // 가장자리의 흰 점과 뒷날개의 눈 무늬
-    c *= (.82 + .18 * smoothstep(0., .30, rr)) * (near1 < .5 ? .66 : .92 + .08 * lift); if (!lit) c = c * .82 + .10 * pale * (.5 + .5 * near1);
-    back = back * (1. - in1 * .97) + vec4(clamp(c, 0., 1.), 1.) * in1 * .97; glow = max(glow, exp(-max(rr - edge, 0.) * 6. * max(abs(lift), .4)));
+    c *= (.82 + .18 * smoothstep(0., .30, rr)) * (near1 < .5 ? .66 : .92 + .08 * lift); if (!lit) c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, .55) * vec3(.34, .43, .56); // 밤에는 달빛만 받는다: 빛깔이 죽고 푸르스름하다
+    back = back * (1. - in1 * .97) + vec4(clamp(c, 0., 1.), 1.) * in1 * .97;
   }
-  float halo = lit ? 0. : glow * .30 * smoothstep(1.28, .80, length(v)); o = vec4(pale * .45 * halo, 0.) * (1. - back.a) + back;
+  o = back;
   // 몸: 털이 난 가슴, 뒤로 갈수록 가늘고 살짝 처지는 배, 눈이 있는 머리
   vec2 b = v - vec2(0., .37); float tail = clamp((.06 - b.x) / .50, 0., 1.), belly = abs(b.y - .10 * tail * tail - .01) - .060 * sqrt(max(1. - tail * tail, 0.)) * (1. - .30 * tail), body = min(b.x > .06 || b.x < -.44 ? 1. : belly, min((length((b - vec2(.13, .005)) / vec2(.150, .088)) - 1.) * .088, length(b - vec2(.31, -.030)) - .066));
-  vec3 fur = vec3(.05, .06, .10) + .24 * smoothstep(.02, -.07, b.y - .10 * tail * tail) + .06 * step(b.x, .04) * sin(b.x * 90.); fur = mix(fur, vec3(.85, .93, 1.), smoothstep(.020, .008, length(b - vec2(.335, -.050))) * .9); o = mix(o, vec4(clamp(fur, 0., 1.), 1.), smoothstep(ee, -ee, body));
+  vec3 fur = vec3(.05, .06, .10) + .24 * smoothstep(.02, -.07, b.y - .10 * tail * tail) + .06 * step(b.x, .04) * sin(b.x * 90.); fur = mix(fur, vec3(.85, .93, 1.), smoothstep(.020, .008, length(b - vec2(.335, -.050))) * .9); if (!lit) fur *= .45; o = mix(o, vec4(clamp(fur, 0., 1.), 1.), smoothstep(ee, -ee, body));
   // 더듬이 둘: 앞으로 뻗으며 위로 휘고 끝이 도톰하다. 대롱 같은 입은 말려 있다
   vec2 q = b - vec2(.35, -.075); float y1 = clamp(q.x / .40, 0., 1.), f3 = q.x > 0. && q.x < .40 ? min(abs(q.y + .34 * pow(y1, .75)), abs(q.y + .20 * pow(y1, .85))) * .72 - .009 : 1.; f3 = min(f3, min(length(q - vec2(.40, -.34)), length(q - vec2(.40, -.20))) - .024); f3 = min(f3, abs(length(b - vec2(.375, .030)) - .026) - .007);
   o = mix(o, vec4(.05, .06, .10, 1.), smoothstep(ee, -ee, f3) * .9);
@@ -145,17 +146,21 @@ void main() {
 /** 구름. 한 덩이씩 따로 그린다: 저마다 자리, 크기, 빠르기가 다르고(멀수록 작고 느리다), 겹겹의 결이 서로 다른 쪽으로 흘러 모양이 스스로 바뀐다. 뒤의 many벌은 호수에 비친 모습이다.
  * 하늘 그림 한 장을 밀거나 휘지 않는다 */
 const CLOUDS = 13;
-const cloud = [GLSL + `uniform vec2 view; uniform float up, tide, many, span; flat out vec4 lot; flat out vec3 kind; out vec2 at; // lot: 자리와 반폭, 반높이. kind: 씨앗, 갈래(0 새털, 1 먼 뭉게, 2 가까운 뭉게), 비친 것인지
+const cloud = [GLSL + `uniform vec2 view; uniform float up, tide, many, span; flat out vec4 lot; flat out vec3 kind, puff[11]; out vec2 at; // puff: 뭉게구름의 봉우리마다 [가로, 세로, 반지름] (화소마다 셈하지 않게 여기서 한 번만). lot: 자리와 반폭, 반높이. kind: 씨앗, 갈래(0 새털, 1 먼 뭉게, 2 가까운 뭉게), 비친 것인지
 float hash(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 void main() {
   float id = float(gl_InstanceID), n = mod(id, many), h = hash(n + 11.), h2 = hash(n + 47.), sort = n < 3. ? 0. : n < 7. ? 1. : 2., wide = sort < .5 ? .34 + .16 * h : sort < 1.5 ? .11 + .07 * h : .19 + .15 * h;
   float speed = sort < .5 ? .0016 + .0010 * h2 : sort < 1.5 ? .0030 + .0014 * h2 : .0062 + .0050 * h2; kind = vec3(n * 7.31 + 3., sort, step(many, id));
   lot = vec4((fract(n * .618 + .21 * h + .30 + tide * speed / span) - .5) * span, sort < .5 ? .07 + .15 * h2 : sort < 1.5 ? .36 + .09 * h2 : .10 + .20 * fract(n * .41), wide, wide * (sort < .5 ? .26 : .46));
+  for (int i = 0; i < 11; i++) { // 밑줄에 나란한 다섯, 솟은 큰 봉우리 셋, 그 위의 잔봉우리 셋
+    float p = float(i), h1 = hash(kind.x * 13. + p), h3 = hash(kind.x * 29. + p * 3.7 + 100.), x = i < 5 ? p * .30 - .60 + (h1 - .5) * .10 : (h1 - .5) * (i < 8 ? .70 : .95), dome = 1. - x * x;
+    puff[i] = i < 5 ? vec3(x, .13 - .04 * h1, .17 + .08 * h3 * dome + .04 * dome) : i < 8 ? vec3(x, .02 - .20 * h3 * dome, .14 + .10 * h3 * dome) : vec3(x, -.01 - .15 * h3 * dome * dome, .11);
+  }
   vec2 v = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., s = lot.xy + v * lot.zw;
   if (kind.z > .5) s = vec2(s.x + v.x * .04, clamp(.638 + (.638 - s.y) / 2.2 - v.y * .03, .638, .88)); // live의 물과 같은 비율로 뒤집힌다
   at = vec2(s.x * view.y + .5 * view.x, s.y * view.y); gl_Position = vec4(s.x * 2. * view.y / view.x, (1. - s.y * 2.) * up, 0, 1);
-}`, BREEZE(1) + `flat in vec4 lot; flat in vec3 kind;
-float heap(vec2 p) { float s = 0., a = .5; for (int i = 0; i < times(5.); i++) { float n = noise(p + tide * .030 * vec2(cos(float(i) * 2.4), sin(float(i) * 2.4))); s += a * (i == 0 ? n : abs(2. * n - 1.)); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .52; } return s; } // 둥근 혹과 깊은 골: 꽃양배추 같은 뭉게구름의 결
+}`, BREEZE(1) + `flat in vec4 lot; flat in vec3 kind, puff[11];
+float heap(vec2 p) { float s = 0., a = .5; for (int i = 0; i < times(5.); i++) { float n = noise(p + tide * .030 * vec2(cos(float(i) * 2.4), sin(float(i) * 2.4))); s += a * (i == 0 ? n : abs(2. * n - 1.)); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .47; } return s; } // 둥근 혹과 깊은 골: 꽃양배추 같은 뭉게구름의 결
 void main() {
   vec2 p = at; ${MIRROR.trimStart()}  o = vec4(0); if (kind.z > .5) { if (sea <= 0.) return; } else r = s;
   vec2 v = (r - lot.xy) / lot.z, u = (r - lot.xy) / lot.zw, beam = normalize(sun - lot.xy + vec2(0., -.12)); if (max(abs(u.x), abs(u.y)) > 1.) return;
@@ -163,9 +168,12 @@ void main() {
   float a, shade; vec3 c;
   if (thin) { a = smoothstep(-.02, .30, d.x + .10 - dot(u, u) * .34) * smoothstep(1., .55, length(u)) * .42; c = vec3(1.); }
   else {
-    float dome = 1. - length(vec2(u.x * 1.22, (u.y - .42) / 1.28)), body = min(dome * 1.15, (.66 - u.y) * 1.9) + d.x * 1.25; // 위는 부풀고 밑은 반듯하다
-    a = smoothstep(.02, kind.y < 1.5 ? .20 : .26, body) * smoothstep(1., .70, abs(u.x)) * smoothstep(-1., -.80, u.y); shade = clamp(.56 + (d.x - d.y) * 3.4 - u.y * .34 + (1. - smoothstep(0., .5, body)) * .22, 0., 1.);
-    c = mix(vec3(.60, .74, .89), vec3(1.), smoothstep(.05, .85, shade)); c = mix(c, vec3(1., .97, .89), exp(-length(r - sun) * 4.5) * .6); if (kind.y < 1.5) { c = mix(c, vec3(.80, .92, .99), .40); a *= .86; } a *= .97;
+    // 둥근 봉우리들을 부드럽게 붙인다. 봉우리마다 볕을 받는 쪽과 그늘진 쪽이 있고, 밑은 반듯하고 어둡다
+    vec3 lump[11] = vec3[11](${[...Array(11).keys()].map((i) => `puff[${i}]`)}); // 받은 배열을 바로 변수로 골라 읽으면 윈도우의 번역기가 한 번 실패하고 느리게 다시 한다
+    vec2 N = vec2(0), v2 = v + .16 * (vec2(noise(v * 4.5 + kind.x), noise(v * 4.5 + kind.x + 9.)) - .5); float S = 0.; for (int i = 0; i < times(11.); i++) { vec2 q = (v2 - lump[i].xy) / lump[i].z; float f = exp(4. * clamp(1. - dot(q, q), -9., 1.)); S += f; N += f * q; }
+    N /= S + 1e-9; float body = min(log(S + 1e-9) * .25 + d.x * 1.7, (.215 - mix(v.y, v2.y, .4)) * 7. + d.x * .8);
+    a = smoothstep(-.02, kind.y < 1.5 ? .34 : .40, body) * smoothstep(1., .86, abs(u.x)) * smoothstep(-1., -.84, u.y); shade = clamp(.60 + dot(N, beam) * .36 + (d.x - d.y) * 2.3 - smoothstep(-.10, .26, v.y) * .46 + (1. - smoothstep(0., .6, body)) * .20, 0., 1.);
+    c = mix(vec3(.55, .67, .83), vec3(1.), smoothstep(.04, .80, shade)); c = mix(c, vec3(1., .97, .89), exp(-length(r - sun) * 4.5) * .6); if (kind.y < 1.5) { c = mix(c, vec3(.80, .92, .99), .40); a *= .86; } a *= .97;
   }
   a *= smoothstep(.02, .07, r.y + .02) * smoothstep(.56, .47, r.y); if (kind.z > .5) a *= sea * .52 * smoothstep(.17, .02, deep);
   o = vec4(c * a, a);
@@ -218,21 +226,39 @@ const wall = LAND + `void main() {
   o = vec4(clamp(c, 0., 1.), 1);
 }`;
 
-/** 물가 너머의 산과 유리 도시, 하늘을 가로지르는 빛의 띠 */
+/** 물가 너머의 산과 낮 하늘을 가로지르는 빛의 띠. 도시(town)와 한 셰이더에 담으면 번역이 0.7초 더 걸린다 */
 const shore = LAND + `void main() {
   if (airy <= 0.) { o = vec4(0); return; }
   float k = view.x / view.y, e = 1. / view.y, SEA = .640; vec2 q = at / view, s = vec2((q.x - .5) * k, q.y), sun = SUN(k), r = s;
   bool lit = day > .5; vec4 c = vec4(0);
-  // 물가 너머의 산과 유리 도시. 멀수록 하늘빛에 잠긴다
-  float ridge = SEA - .035 - .055 * value(vec2(r.x * 3.2 + 2., 1.)) - .018 * value(vec2(r.x * 13., 4.)); over(c, mix(low1, high1, lit ? .42 : .30), smoothstep(-e, e, r.y - ridge) * (lit ? .62 : .8));
-  float col = floor(r.x / .017), inx = fract(r.x / .017), town = exp(-pow((r.x + .30 * k) / .15, 2.)) + .75 * exp(-pow((r.x - .36 * k) / .11, 2.)), tall = SEA - (.02 + .15 * hash(col + 3.)) * town * (.45 + .55 * hash(col + 40.)) - .006 * step(.5, hash(col)) * (1. - abs(inx - .5) * 2.);
-  if (town > .10) { float b = smoothstep(-e, e, r.y - tall) * step(.10, inx); vec3 glassy = lit ? mix(mix(high1, vec3(.62, .86, .98), .55), vec3(1.), smoothstep(.62, .20, abs(inx - .34)) * .72) : mix(high1, low1, .5) * (.7 + .5 * inx);
-    float win = step(.35, fract(inx * 4.)) * step(.35, fract(r.y / .0075)); if (!lit) glassy += vec3(1., .82, .45) * win * step(.52, hash2(vec2(floor(r.x / .00425), floor(r.y / .0075)))) * .85; else glassy = mix(glassy, high1, win * .16); over(c, glassy, b * (lit ? .74 : .92)); }
-  over(c, lit ? mix(low1, vec3(.10, .55, .74), .5) : low1 * .5, smoothstep(0., e, s.y - SEA)); // 물의 바탕 (비친 것은 live가 얹는다)
-  for (int i = 0; i < times(5.); i++) { // 하늘을 가로지르는 빛의 띠: 한쪽은 또렷하고 다른 쪽은 사라진다
-    float n = float(i), y0 = .50 + .11 * sin(s.x * 1.7 + 1.1 + n * .30) - .045 * n * cos(s.x * 1.1 + .4), d = s.y - y0; vec3 hue = lit ? mix(vec3(1.), vec3(.70, 1., .82), n * .16) : mix(vec3(.3, .8, 1.), vec3(.4, 1., .6), n * .22);
-    over(c, hue, (smoothstep(-e, e, d) * exp(-max(d, 0.) * 15.) * .20 + exp(-abs(d) / (1.3 * e)) * .42) * (lit ? 1. : .26));
+  if (lit) for (int i = 0; i < times(5.); i++) { // 낮 하늘을 가로지르는 빛의 띠: 한쪽은 또렷하고 다른 쪽은 사라진다
+    float n = float(i), y0 = .50 + .11 * sin(s.x * 1.7 + 1.1 + n * .30) - .045 * n * cos(s.x * 1.1 + .4), d = s.y - y0; vec3 hue = mix(vec3(1.), vec3(.70, 1., .82), n * .16);
+    over(c, hue, (smoothstep(-e, e, d) * exp(-max(d, 0.) * 15.) * .16 + exp(-abs(d) / (2.2 * e)) * .16));
   }
+  // 산은 멀수록 하늘빛에 잠긴다
+  float y = SEA - r.y; if (y > -.01) for (int i = 0; i < times(2.); i++) { // 산줄기 둘: 골짜기마다 그늘이 지고 발치는 안개에 잠긴다
+    float n = float(i), top = (.112 - .054 * n) * (.22 + .78 * smoothstep(.12, .88, value(vec2(r.x * (3.1 + 1.6 * n) + 2.3 + 9. * n, 1.)))) + (.050 - .016 * n) * (fbm(vec2(r.x * (8. + 5. * n), 4. + n)) - .5); vec2 z = vec2(r.x * 26. + y * 14. * sin(r.x * 9. + n * 2.), y * 40. + 7. * n); float fold = 0.; for (int j = 0; j < times(2.); j++) fold += (j == 0 ? 1. : -1.) * fbm(z - float(j) * vec2(.26, -.30));
+    over(c, mix(low1, lit ? mix(high1, vec3(.20, .42, .56), .55) : high1 * .8, (lit ? .40 : .55) + .16 * n) * (1. + (lit ? .30 : .4) * fold), smoothstep(-e, e, top - y) * mix(.30, .92, smoothstep(0., .05, y)));
+  }
+  o = c;
+}`;
+
+/** 물가의 유리 도시와 나무, 물의 바탕 */
+const town = LAND + `void main() {
+  if (airy <= 0.) { o = vec4(0); return; }
+  float k = view.x / view.y, e = 1. / view.y, SEA = .640; vec2 s = vec2((at.x / view.x - .5) * k, at.y / view.y), r = s;
+  bool lit = day > .5; vec4 c = vec4(0); float y = SEA - r.y;
+  if (y > 0. && y < .20) for (int i = 0; i < times(3.); i++) { // 도시: 뒤에서부터 세 줄. 낮은 집이 많고 높은 건물은 드물며, 폭과 지붕과 빛깔이 저마다 다르다
+    float n = float(i), W = .027 - .005 * n, x = r.x + 9. + .011 * n, id = floor(x / W), h1 = hash(id + 71. * n + 3.), h2 = hash(id * 1.7 + 37. * n + 40.), h3 = hash(id * 2.3 + 13. * n + 90.), cx = (id + .5) * W - 9. - .011 * n;
+    float wide = min(1., k * .8), town = exp(-pow((cx + .31 * k) / (.21 * wide), 2.)) + .85 * wide * exp(-pow((cx - .37 * k) / (.16 * wide), 2.)), H = town * (.012 + .026 * h1 + (.150 - .035 * n) * mix(.72, 1., wide) * pow(h2, 3.6)), w = W * (.27 + .21 * h3), u = x - (id + .5) * W;
+    float slim = H > .052 && y > H * (.62 + .2 * h1) ? .64 : 1., roof = H + (h3 > .72 ? .35 * u : h3 < .2 ? -abs(u) * .8 : 0.), b = smoothstep(e * .6, -e * .6, abs(u) - w * slim) * smoothstep(e * .6, -e * .6, y - roof); if (h1 > .45 && H > .062) b = max(b, smoothstep(e * .9, 0., abs(u) - .0003) * step(y, H + .012 + .020 * h1) * .8);
+    float face = smoothstep(-e, e, u - w * (h1 * .9 - .55)), wx = clamp(2.6 * e, .0019, .0030), wy = clamp(3.6 * e, .0030, .0046); vec2 g = vec2(u / wx + 40., y / wy), f = fract(g); float win = smoothstep(.12, .30, f.x) * smoothstep(.98, .80, f.x) * smoothstep(.20, .38, f.y) * smoothstep(1., .84, f.y); vec3 body;
+    if (lit) { body = h2 > .55 || h1 < .5 ? mix(vec3(.36, .60, .80), vec3(.70, .87, .95), h3) : mix(vec3(.90, .88, .84), vec3(.97), h3); body *= mix(.74, 1.08, face); body = mix(body, body * vec3(.70, .82, .92), win * .55); body = mix(body, vec3(1), exp(-pow((y - H * (.35 + .5 * h3)) / .016, 2.)) * face * .34); body = mix(body, low1, .46 - .13 * n + .30 * exp(-y / .012)); }
+    else { float on1 = hash2(floor(g) + id * 7. + n); body = mix(high1 * .55, low1, .20 + .16 * (2. - n)) * (.62 + .38 * face); body += mix(vec3(1., .70, .34), vec3(.86, .93, 1.), step(.72, h3) * .8 + .2 * on1) * win * step(.42 + .38 * h1, on1) * (.30 + .60 * hash2(floor(g).yx + 3.)) * (.65 + .15 * n); body += vec3(1., .62, .30) * .16 * exp(-y / .010); }
+    over(c, body, b * step(.06, town) * (lit ? .96 : 1.));
+  }
+  if (y > 0. && y < .03) { float park = .0045 + .0085 * value(vec2(r.x * 62., 3.)) + .003 * value(vec2(r.x * 190., 9.)), t1 = exp(-pow(r.x / (.62 * k), 6.)); over(c, lit ? mix(vec3(.16, .42, .34), low1, .34) * (.72 + .36 * value(r * vec2(230., 290.)) + .24 * value(r * vec2(520., 610.) + 5.)) : mix(vec3(.01, .05, .07), high1, .3), smoothstep(-e, e, park * t1 - y)); } // 물가의 나무
+  over(c, lit ? mix(low1, vec3(.10, .55, .74), .5) : low1 * .5, smoothstep(0., e, s.y - SEA)); // 물의 바탕 (비친 것은 live가 얹는다)
   o = c;
 }`;
 
@@ -298,7 +324,7 @@ void main() {
 }`];
 
 const frag = (SCENE) => ({
-  wall, shore, hills, live1: live(1), live0: live(0), polar, cloud, mill, grass, bubble, butterfly,
+  wall, shore, town, hills, live1: live(1), live0: live(0), polar, cloud, mill, grass, bubble, butterfly,
   page: SCENE + 'void main() { o = vec4(scene(at), 1); }',
   // 위아래 막대: 뒤가 흐리게 비치는 유리 띠. 안쪽 끝에 밝은 줄과 어두운 줄이 나란히 있다
   over: SCENE + LUMA + `uniform sampler2D softer; uniform vec2 edge, fade; uniform float sill; uniform vec3 pane1; uniform float clear;
@@ -459,7 +485,7 @@ const ORBS = [232, 145, 62, 200, 300, 105, 20], orbOf = (i) => ORBS[(i + (i >> 1
 
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'aero', panes, inside, field, air, frag, wall: true, layers: ['shore', 'hills'], live: (colors) => 'live' + colors.day, pop: .93, enter: 36, pace: { hot: 170, came: 220, left: 140, sheet: 190 },
+  name: 'aero', panes, inside, field, air, frag, wall: true, layers: ['shore', 'town', 'hills'], live: (colors) => 'live' + colors.day, pop: .93, enter: 36, pace: { hot: 170, came: 220, left: 140, sheet: 190 },
   drops: [['#board.blank > .boardph, #board:not(.blank) > .board', { mine: true }]],
   colors: (rgb, { solid, sharp }) => {
     const night = rgb('var(--ink)')[0] > .5, L = night ? LIMITS.dark : LIMITS.light, plain = solid || sharp; night1 = night;
@@ -498,5 +524,6 @@ const skin = {
     draw('gel', box(16 * dpr), { ...own, label: text, rect, r, on: see, body: p.ink || p.tint || colors.card, gloss: GLOSS[night ? 'dark' : 'light'], hot, down, off: p.off || 0, spot: [glow.x * dpr, glow.y * dpr] });
   },
 };
-export const ready = () => prepare(skin);
+export const ready = (work, idle) => prepare(skin, undefined, idle), shaders = () => shadersOf(skin);
 export const start = (how) => run(skin, how);
+ (how) => run(skin, how);

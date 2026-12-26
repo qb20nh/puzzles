@@ -39,6 +39,7 @@
 
 /* ---- 막대 ---- */
 :root.aero .top { inset: 0 0 auto; height: 52px; box-sizing: border-box; display: flex; align-items: center; max-width: none; padding: 0 max(18px, 50% - 430px); border: 0; background: none; }
+@media (min-width: 960px) { :root.aero.playing .top { padding-inline: max(18px, 50% - 648px); } } /* 푸는 화면은 양쪽 칸까지 넓다 */
 .aero .mark { width: 28px; height: 28px; border-radius: 6px; }
 
 /* ---- 단추 ---- 바탕과 번들거림은 캔버스가 그린다 */
@@ -126,7 +127,6 @@
 .aero :where(.board) .sblock { rx: 1.2px; }
 .aero :where(.board) .kpiece .ksel { stroke: var(--ksel); }
 .aero :where(.board) .qwall { stroke-width: .65; }
-.aero :where(.board) .kS { --c: oklch(var(--pal-l) var(--pal-c) 145) !important; }
 .aero :where(.board) .kpiece rect { rx: 1.6px; --pal-l: var(--block-l); }
 .aero :where(.board) .tblock rect { rx: 1.6px; }
 .aero :where(.board) .pipe { stroke-width: 2.1; }

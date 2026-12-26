@@ -56,12 +56,12 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
 
   // ---------- 손발 ----------
   const until = async (what, ms = 5000) => { for (let i = 0; i < ms / 25; i++) { if (await run(`!!(${what})`)) return true; await wait(25); } return false; };
-  /** 새로 연다. before: 앱이 돌기 전에 할 일 */
-  const load = async (hash, before = '') => {
+  /** 새로 연다. before: 앱이 돌기 전에 할 일, routed: 앱이 뜰 때까지 기다릴지 */
+  const load = async (hash, before = '', routed = true) => {
     await send('Page.navigate', { url: 'about:blank' });
     const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http')) { ${before} }` });
     await send('Page.navigate', { url: HOME + hash });
-    await until("window.T && document.documentElement?.classList.contains('routed')");
+    await until(routed ? "window.T && document.documentElement?.classList.contains('routed')" : "window.T && document.querySelector('.foot')");
     await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   };
   const ready = async () => { await until('!T.busy()'); await wait(80); };
@@ -121,10 +121,53 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       if (title !== want) return `규칙 창의 제목이 ${title} (바란 것 ${want})`;
       if (!goal || wait1) return '규칙이 비었거나 불러오는 중 표지가 남음';
     }],
+    ['앱이 오기 전에 카드를 누르고 되돌아갔다 다른 카드를 누른다: 누른 것이 바로 보이고, 앱이 오면 그 퍼즐이 열린다', async () => {
+      const sign = "document.querySelector('.boardph .loading, .rwait .loading')?.checkVisibility()", titleOf = (id) => `document.querySelector('.card[href*="${id}"] .cardtitle').textContent`;
+      await run("localStorage.removeItem('pz-rules-queens')");
+      swap = { 'js/app/main.js': undefined };
+      try {
+        await load('', '', false);
+        await run("document.querySelector('.card[href*=shikaku]').click()");
+        if (!(await until(`document.getElementById('ptitle').textContent === ${titleOf('shikaku')} && ${sign}`, 1500))) return '누른 퍼즐의 빈 판이 나오지 않음';
+        await run('history.back()');
+        if (!(await until("!document.getElementById('menu').hidden && document.getElementById('play').hidden && document.querySelector('.card').checkVisibility()", 1500))) return '목록으로 돌아가지 않음';
+        await run("document.querySelector('.card[href*=queens]').click()");
+        if (!(await until(`document.querySelector('#rulesdlg[open]') && ${sign}`, 1500))) return '처음 여는 퍼즐의 규칙 창이 나오지 않음';
+      } finally { swap = {}; for (const requestId of hung.splice(0)) await send('Fetch.continueRequest', { requestId }).catch(() => {}); }
+      if (!(await until("!T.busy() && document.querySelector('#board > svg') && !document.querySelector('.rwait')", 9000))) return '앱이 온 뒤 퍼즐이 열리지 않음';
+      if (!(await run(`document.getElementById('ptitle').textContent === ${titleOf('queens')} && document.getElementById('prules').childElementCount > 0`))) return '다른 퍼즐이 열림';
+    }],
+    ['앱이 오기 전에 만든 사람들 주소로 열었다: 기다리는 표지가 보이다가 글로 바뀐다', async () => {
+      swap = { 'js/app/main.js': undefined };
+      try {
+        await load('#credits', '', false);
+        if (!(await until("document.querySelector('#creditlist .loading')?.checkVisibility() && !document.getElementById('menu').checkVisibility()", 1500))) return '표지가 나오지 않음';
+      } finally { swap = {}; for (const requestId of hung.splice(0)) await send('Fetch.continueRequest', { requestId }).catch(() => {}); }
+      if (!(await until("document.querySelectorAll('.creditrow').length > 5 && !document.querySelector('#creditlist .loading')", 5000))) return '글로 바뀌지 않음';
+    }],
+    ['테마를 받는 동안: 창을 닫아도, 켠 채 다시 열어도 기다리는 표지가 보이고, 켜지면 사라진다', async () => {
+      const sign = "document.querySelector('.themewait')?.checkVisibility()", on = "document.documentElement.classList.contains('material')";
+      const free = async () => { swap = {}; for (const requestId of hung.splice(0)) await send('Fetch.continueRequest', { requestId }).catch(() => {}); };
+      try {
+        swap = { 'js/theme/material.js': undefined };
+        await load('');
+        await run("document.getElementById('btheme').click(); document.querySelector('[data-name=material]').click()");
+        if (!(await until("document.querySelector('[data-name=material][aria-busy=true] .waits')", 1500))) return '창의 항목에 표지가 없음';
+        await run("document.getElementById('themedlg').close()");
+        if (!(await until(sign, 1500))) return '창을 닫자 표지가 없음';
+        await free();
+        if (!(await until(`${on} && !(${sign})`, 9000))) return '켜진 뒤에도 표지가 남음';
+        swap = { 'js/theme/material.js': undefined };
+        await load('');
+        if (!(await until(sign, 2500))) return '켠 채 열 때 표지가 없음';
+        await free();
+        if (!(await until(`${on} && !(${sign})`, 9000))) return '켠 채 연 뒤에도 표지가 남음';
+      } finally { await free(); await run("localStorage.removeItem('pz-theme')"); }
+    }],
     ['브라우저를 막 열어 그래픽 쪽이 바쁘다: 한가해진 다음에 화면에서 WebGL을 연다 (일꾼이 죽어도 테마는 켜진다)', async () => {
       const spy = "window.GL = 0; { const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { if (a[0] === 'webgl2') window.GL ||= performance.now(); return f.apply(this, a); }; const W = Worker; window.Worker = class extends W { constructor(u) { super(u); if (/warm/.test(u)) this.addEventListener('message', (e) => { if (e.data === 'busy') window.BUSY = performance.now(); }); } }; }";
       // 첫 대답은 바로, 그다음 두 번은 0.4초씩 늦게: 일과 일 사이의 틈에 대답한 것과 같다
-      swap = { 'js/warm.js': "let n = 0; const a = () => { const k = ++n; setTimeout(() => postMessage(k === 2 || k === 3 ? 'busy' : 1), k === 2 || k === 3 ? 400 : 0); }; onmessage = a; a();" };
+      swap = { 'js/warm.js': "let n = 0; const a = () => { const k = ++n; setTimeout(() => postMessage(k === 2 || k === 3 ? 'busy' : 1), k === 2 || k === 3 ? 400 : 0); }; onmessage = ({ data }) => { if (data) { postMessage({ part: 1 }); postMessage({ rest: true }); } else a(); }; a();" };
       await run("localStorage.setItem('pz-theme', 'c64')");
       try {
         await load('', spy);
@@ -133,11 +176,15 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
         swap = { 'js/warm.js': 'throw 1' };
         await load('', spy);
         if (!(await until("document.documentElement.classList.contains('c64')", 9000))) return '일꾼이 죽자 테마가 켜지지 않음';
+        swap = { 'js/warm.js': undefined };
+        await load('');
+        if (!(await until("document.documentElement.classList.contains('c64')", 9000))) return '일꾼의 파일이 매달리자 테마가 켜지지 않음';
+        hung = [];
         await run('T.errors.length = 0');
       } finally { swap = {}; await run("localStorage.removeItem('pz-theme')"); }
     }],
     ['테마의 일꾼이 도화지를 만들지 못했다: 기본 화면이 남고, 다시 고르면 켜진다', async () => {
-      const pick = "document.querySelector('[data-name=crayon]').click()", idle = "!/받는 중/.test(document.getElementById('themes').textContent)";
+      const pick = "document.querySelector('[data-name=crayon]').click()", idle = "!/(받|켜)는 중/.test(document.getElementById('themes').textContent)";
       swap = { 'crayon-paper.js': 'throw 1' };
       try {
         await load('');
@@ -528,8 +575,8 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       swap = { 'js/theme/c64.js': undefined };
       await run("document.getElementById('btheme').click(); document.querySelector('[data-name=c64]').click()");
       await wait(300);
-      if (!(await run("/받는 중/.test(document.getElementById('themes').textContent)"))) return '(시험이 걸리지 않음)';
-      if (!(await until("!/받는 중/.test(document.getElementById('themes').textContent)", 2000))) return '계속 받는 중이라고 함';
+      if (!(await run("/(받|켜)는 중/.test(document.getElementById('themes').textContent)"))) return '(시험이 걸리지 않음)';
+      if (!(await until("!/(받|켜)는 중/.test(document.getElementById('themes').textContent)", 2000))) return '계속 받는 중이라고 함';
       swap = {};
     }],
     ...[['기본을', '', 'off'], ['다른 테마를', 'winui', 'winui']].map(([what, to, kept]) => /** @type {[string, () => Promise<string | void>]} */ ([`테마를 받는 동안 마음을 바꿔 ${what} 골랐다: 나중에 고른 것이 된다`, async () => {
@@ -543,7 +590,7 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
         await run(`document.querySelector('[data-name="${to}"]').click()`);
         if ((await state('c64')) === '받는 중…') return '그만둔 테마를 계속 받는 중이라고 함';
         if (to && !(await until(`document.documentElement.classList.contains('${to}')`, 9000))) return '나중에 고른 테마가 켜지지 않음';
-        await until("!/받는 중/.test(document.getElementById('themes').textContent)");
+        await until("!/(받|켜)는 중/.test(document.getElementById('themes').textContent)");
         // 매달렸던 것이 뒤늦게 온다
         swap = {};
         for (const requestId of hung.splice(0)) await send('Fetch.continueRequest', { requestId }).catch(() => {});
@@ -610,7 +657,7 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       await run(`T.n = 0; T.arm = true; { const P = WebGL2RenderingContext.prototype; for (const k of ['bindTexture', 'useProgram']) { const f = P[k]; P[k] = function (...a) { ${js} }; } } document.querySelector('[data-name=${name}]').click()`);
       await until("!T.arm", 9000);
       const armed = await run('T.arm');
-      await until("![...document.body.children].some((e) => e.style.zIndex === '99') && !/받는 중/.test(document.getElementById('themes').textContent)", 6000);
+      await until("![...document.body.children].some((e) => e.style.zIndex === '99') && !/(받|켜)는 중/.test(document.getElementById('themes').textContent)", 6000);
       await wait(600);
       const now = await run(shape);
       await run('T.errors.length = 0');

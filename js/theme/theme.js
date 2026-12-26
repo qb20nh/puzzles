@@ -49,10 +49,10 @@ export const GLSL = '#version 300 es\nprecision highp float;\n#define texture(s,
 const VERT = GLSL + `
 uniform vec4 box; uniform vec2 view; uniform float up; out vec2 at; // box: 그릴 자리(화소, 위에서부터)
 void main() { at = box.xy + box.zw * vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(at.x / view.x * 2. - 1., (1. - at.y / view.y * 2.) * up, 0, 1); }`;
-// 유리 뒤의 장면: 은은한 색 바탕 위에 내용. 화면을 옮기는 동안에는 앞 화면(prev)과 새 화면(page)이 함께 있다
-const sceneOf = (field, turn) => GLSL + `
+/** 화면이 바뀌는 동안의 내용: 앞 화면(prev)과 새 화면(page)이 함께 있다. 셰이더마다 이것을 셈하면 번역이 갑절로 걸리므로(유리는 0.8초), 'flat'만 이것을 한 번 그리고 나머지는 그 그림(seen)을 읽는다 */
+const change = (turn) => GLSL + `
 in vec2 at; out vec4 o;
-uniform vec2 view; uniform sampler2D page, prev; uniform vec4 go; uniform vec2 sink; uniform vec3 paper; uniform float px, dusty, beat0; uniform sampler2D dust;
+uniform vec2 view; uniform sampler2D page, prev; uniform vec4 go; uniform vec2 sink; uniform float px;
 vec4 one(sampler2D s, vec2 p) { return p.x < 0. || p.x > view.x || p.y < 0. || p.y > view.y ? vec4(0) : texture(s, p / view); }
 vec4 shaded(vec4 c, float d) { float s = .16 * exp(-d / (px * 26.)) * min(1., 4. * (1. - go.z)) * min(1., 6. * go.z); return c * (1. - s) + vec4(0, 0, 0, s); } // 위에 있는 화면이 아래 화면에 드리우는 그림자
 ${turn ? turn.glsl : ''}
@@ -64,6 +64,12 @@ vec4 content(vec2 p) { // sink: 새 화면과 앞 화면이 아래로 내려간 
   float d = p.x - (go.w < 1.5 ? go.x : go.y), k = smoothstep(-px, px, d);
   return go.w < 1.5 ? mix(shaded(b, max(-d, 0.)), a, k) : mix(shaded(a, max(-d, 0.)), b, k);
 }
+void main() { o = content(at); }`;
+// 유리 뒤의 장면: 은은한 색 바탕 위에 내용
+const sceneOf = (field) => GLSL + `
+in vec2 at; out vec4 o;
+uniform vec2 view; uniform sampler2D page, seen; uniform vec3 paper; uniform float px, dusty, beat0; uniform sampler2D dust;
+vec4 content(vec2 p) { return texture(seen, p / view); }
 ${field}
 float speck(int c) { ivec2 q = ivec2(gl_FragCoord.xy) + ivec2(7, 23) + ivec2(13, 5) * c; return texelFetch(dust, ivec2(q.x & 31, (q.y & 31) + 32 * ((int(beat0) + 8) & 15)), 0).r * 255. / 256. - .498; }
 // 물든 바탕(dusty)에는 여기서 잡음을 한 겹 넣고 내보낼 때(show) 또 한 겹 넣는다. 한 겹만 넣으면 8비트에 딱 맞는 자리만 잡음이 없어 고리처럼 보인다: 두 겹이면 어디서나 세기가 같다. 카드처럼 덮인 곳에는 들어가지 않는다
@@ -73,8 +79,8 @@ export const SHAPE = `
 const vec3 Y = vec3(.2126, .7152, .0722);
 // 둥근 네모까지의 거리. 큰 판과 아이콘은 모서리가 이어지듯 휜다 (원보다 조금 더 네모난 곡선)
 float box1(vec2 p, vec4 b, float r, float soft) { vec2 q = abs(p - b.xy - b.zw * .5) - b.zw * .5 + r, m = max(q, 0.); float n = mix(2., 2.6, soft); return pow(pow(m.x, n) + pow(m.y, n), 1. / n) + min(max(q.x, q.y), 0.) - r; }`;
-const shared = (SCENE) => ({
-  flat: SCENE + 'void main() { o = content(at); }', // 지금 보이는 내용을 그대로 떠 둔다 (다음 바뀜의 앞 모습)
+const shared = (SCENE, turn) => ({
+  flat: change(turn), // 지금 보이는 내용을 그대로 떠 둔다 (바뀌는 동안의 장면, 다음 바뀜의 앞 모습)
   // 화면에 내보내기. 16비트로 섞은 색을 8비트로 줄일 때 띠가 지지 않게 시공간 블루 노이즈로 반 단계 안쪽만 흔든다 (이미 8비트에 딱 맞는 색은 그대로다)
   show: GLSL + `in vec2 at; out vec4 o; uniform vec2 view; uniform sampler2D from, noise; uniform float beat;
     float n(ivec2 p, int c) { p += ivec2(11, 19) * c; return texelFetch(noise, ivec2(p.x & 31, (p.y & 31) + 32 * (int(beat) & 15)), 0).r * 255. / 256.; }
@@ -115,14 +121,21 @@ export const breath = () => new Promise((r) => { const go = () => setTimeout(r);
 export const rehearse = async (name) => {
   const host = document.createElement('div'); host.className = 'themeread ' + name; host.inert = true; host.setAttribute('aria-hidden', 'true');
   document.body.append(host); host.textContent = '가'; void host.offsetHeight; await document.fonts.ready; // 여기서 글꼴을 받기 시작한다
-  let from = performance.now();
+  let from = performance.now(), share = 8; // 한 장면에 일할 시간(ms)
   for (const el of document.querySelectorAll('.brand, main p, main h1, .card, .cards ~ *, .playhead, .actions, #pad, .foot')) {
     if (!el.checkVisibility()) continue;
     const copy = /** @type {HTMLElement} */ (el.cloneNode(true));
     for (const e of [copy, ...copy.querySelectorAll('[id]')]) e.removeAttribute('id');
     for (const e of copy.querySelectorAll('img, svg')) e.remove();
-    host.replaceChildren(copy); void host.offsetHeight;
-    if (performance.now() - from > 8) { await breath(); from = performance.now(); }
+    // 글 한 마디씩 넣는다: 글꼴을 처음 쓰는 글은 한 마디로도 느린 휴대폰에서 0.1초 가까이 걸린다
+    const words = /** @type {[Text, string][]} */ ([]), walk = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) { const t = /** @type {Text} */ (walk.currentNode); if (t.data.trim()) { words.push([t, t.data]); t.data = ''; } }
+    host.replaceChildren(copy);
+    for (const [t, said] of words) {
+      t.data = said; void host.offsetHeight;
+      const now = performance.now();
+      if (now - from > share) { await breath(); from = performance.now(); share = Math.min(Math.max(8, (from - now) / 2), 24); } // 장면이 느린 기기에서는 쉰 시간의 절반까지 일한다: 8ms로 묶으면 일보다 쉬는 시간이 길어 몇 초가 걸린다 (js/app/dom.js의 breathe처럼)
+    }
   }
   host.remove();
 };
@@ -137,10 +150,18 @@ export const compile = async (gl, vertex, frags) => {
     const [v, f] = Array.isArray(text) ? [shader(gl.VERTEX_SHADER, text[0]), text[1]] : [vert, text];
     gl.attachShader(p, v); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p);
     prog[name] = { p, at, own: Array.isArray(text) };
-    if (Object.keys(prog).length % 3 === 0) await breath(); // 한꺼번에 맡기면 그래픽 쪽이 앞부분을 읽느라 0.1~0.2초 화면을 못 내보낸다
+    if (Object.keys(prog).length % 6 === 0) await breath(); // 한꺼번에 맡기면 그래픽 쪽이 앞부분을 읽느라 0.1~0.2초 화면을 못 내보낸다
   }
-  for (let i = 0; aside && i < 400 && Object.values(prog).some(({ p }) => !gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR)); i++) await new Promise((r) => setTimeout(r, 16));
+  const all = Object.values(prog);
+  for (let i = 0, was = -1; aside && i < 400; i++) {
+    const done = all.filter(({ p }) => gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR)).length;
+    if (done !== was) document.dispatchEvent(new CustomEvent('pz-step', { detail: (was = done) / all.length })); // 기다리는 표지의 막대 (js/app/theme.js)
+    if (done === all.length) break;
+    await new Promise((r) => setTimeout(r, 16));
+  }
+  let from = performance.now();
   for (const [name, { p, at }] of Object.entries(prog)) { // 다 맡긴 뒤에 묻는다: 하나씩 물으면 번역을 차례로 기다리게 된다
+    if (performance.now() - from > 12) { await breath(); from = performance.now(); } // 물을 때마다 그래픽 쪽의 대답을 기다린다: 모두 이으면 느린 휴대폰에서 0.1초가 넘는다
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p) + gl.getShaderInfoLog(gl.getAttachedShaders(p)[1]));
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(p, i); at[u.name.replace('[0]', '')] = [gl.getUniformLocation(p, u.name), u.type]; }
   }
@@ -157,21 +178,24 @@ export const paper = (size) => {
 
 let noise = /** @type {Uint8Array | null} */ (null);
 /** 테마의 셰이더 전부 (공통 + 테마 것) */
-const fragsOf = (skin) => { const SCENE = sceneOf(skin.field, skin.turn); return { ...shared(SCENE), ...skin.frag(SCENE) }; };
-/** 켜기 전에 뒤에서 다 마쳐 둘 것: 노이즈(tests/noise.js)를 받고 셰이더를 번역한다. 다 된 다음에 화면을 넘겨받으므로 빈 화면이 비치지 않는다. 돌려주는 것을 start에 넘긴다. maps: 테마가 만든 되풀이되는 그림들 { 셰이더에서 쓸 이름: { size, data } } */
-export async function ready(skin, maps = Promise.resolve({})) {
+const fragsOf = (skin) => { const SCENE = sceneOf(skin.field); return { ...shared(SCENE, skin.turn), ...skin.frag(SCENE) }; };
+/** 일꾼(js/warm.js)이 먼저 번역해 둘 셰이더들. ready가 맡기는 것과 글자까지 같아야 다시 번역하지 않는다. later: 켠 다음에 와도 되는 것 (판의 조각) */
+export const shadersOf = (skin) => ({ vertex: VERT, frags: fragsOf(skin), later: skin.board ? skin.board.frag(sceneOf(skin.field)) : {} });
+/** 켜기 전에 뒤에서 다 마쳐 둘 것: 노이즈(tests/noise.js)를 받고 셰이더를 번역한다. 다 된 다음에 화면을 넘겨받으므로 빈 화면이 비치지 않는다. 돌려주는 것을 start에 넘긴다. idle: 그래픽 쪽이 한가해졌을 때. 그 값의 약속은 일꾼이 later까지 번역했을 때, maps: 테마가 만든 되풀이되는 그림들 { 셰이더에서 쓸 이름: { size, data } } */
+export async function ready(skin, maps = Promise.resolve({}), idle = Promise.resolve(/** @type {Promise<any>[]} */ ([]))) {
   const read = rehearse(skin.name);
   if (!noise) {
     const r = await fetch(new URL('noise.bin', import.meta.url)); if (!r.ok) throw new Error('noise.bin');
     noise = new Uint8Array(await r.arrayBuffer());
   }
+  const [rest] = await idle;
   // 그래픽 쪽의 대답을 기다려야 하는 것은 셰이더를 맡기기 전에 여기서 묻는다: 맡긴 뒤에 물으면 번역이 끝날 때까지 0.1초쯤 멈춘다
   const rule = ruler(); document.body.append(rule); const tallest = Math.max(innerHeight, rule.offsetHeight); rule.remove();
   const fit = devicePixelRatio || 1, { canvas, gl } = paper([innerWidth, tallest].map((v) => Math.round(v * fit))); await breath(); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
   const deepColor = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); await breath(); // 색을 16비트로 섞을 수 있는지
   const linking = compile(gl, VERT, fragsOf(skin)); linking.catch(() => {}); // 잘못되면 아래의 await가 알린다
-  // 판을 그리는 것은 나머지가 끝난 뒤에 번역한다. 목록에서 켤 때는 이것을 기다리지 않는다 (그사이 판을 열면 조각은 잠깐 브라우저가 그린 대로 보인다)
-  const pieced = linking.then((prog) => (skin.board ? compile(gl, VERT, skin.board.frag(sceneOf(skin.field, skin.turn))).then((p) => { Object.assign(prog, p); }) : undefined)); pieced.catch(() => {});
+  // 판을 그리는 것은 나머지가 끝난 뒤에 번역한다. 무거워서(유리는 1.8초) 이것을 기다리지 않고 켠다: 그사이 조각은 브라우저가 그린 대로 보이다가 서서히 바뀐다
+  const pieced = linking.then(async (prog) => (await rest, skin.board ? compile(gl, VERT, skin.board.frag(sceneOf(skin.field))).then((p) => { Object.assign(prog, p); }) : undefined)); pieced.catch(() => {});
   await breath();
   const [glass, lid] = ['themeglass', 'themelid'].map((name) => { const c = document.createElement('canvas'); c.className = name; c.setAttribute('aria-hidden', 'true'); c.width = canvas.width; c.height = canvas.height; return c; });
   const show = /** @type {CanvasRenderingContext2D} */ (glass.getContext('2d', { alpha: false })), cover = /** @type {CanvasRenderingContext2D} */ (lid.getContext('2d')); show.drawImage(canvas, 0, 0); show.globalAlpha = .01; show.beginPath(); show.roundRect(0, 0, 14, 80, 8); show.fill(); show.globalAlpha = 1; // 굴림 막대(drawBar)의 모양도 여기서 한 번 그려 준비해 둔다
@@ -184,7 +208,7 @@ export async function ready(skin, maps = Promise.resolve({})) {
   for (let i = 0; i < 256; i++) d.data[i * 4 + 3] = 255 * (1 - smooth(243, 255, i));
   x.putImageData(d, 0, 0); const veil0 = 'url("' + c.toDataURL() + '")';
   const prog = await linking;
-  if (document.documentElement.classList.contains('playing')) await pieced;
+  if (document.documentElement.classList.contains('playing')) await Promise.race([pieced, new Promise((r) => setTimeout(r, 120))]); // 거의 다 됐으면 처음부터 함께 보인다
   await read;
   const tiles = {};
   for (const [name, { size, data }] of Object.entries(await maps)) {
@@ -276,11 +300,11 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   const move = (to, el, before = null) => (to.moveBefore ? to.moveBefore(el, before) : to.insertBefore(el, before));
   // 내용은 접어 두었다가 다 옮긴 다음에 몇 개씩 펼친다: 배치와 처음 그리는 글자가 많아 한꺼번에 하면 0.3초 멈춘다. 초점이 있는 것은 접으면 초점을 잃으므로 그대로 둔다.
   // 높이는 옮기기 전에 잰다: 옮긴 뒤에 재면 배치를 한 번 더 한다. 화면 가운데에서 가까운 것부터 펼친다
-  const at0 = scrollY, wide0 = root.clientWidth, high0 = innerHeight, folds = /** @type {HTMLElement[]} */ ([...main.querySelectorAll('.cards > li, .cards ~ *, #pad'), foots, ...doc.querySelectorAll('.themeopt')]).filter((el) => el.checkVisibility() && !el.contains(doc.activeElement))
+  const at0 = scrollY, wide0 = root.clientWidth, high0 = innerHeight, folds = /** @type {HTMLElement[]} */ ([...[...main.querySelectorAll('.cards > li, #menu > :not(.cards), #pad'), doc.querySelector('.top'), foots, ...doc.querySelectorAll('.themeopt')].filter((el) => el.checkVisibility()), ...head.querySelectorAll('.titlebar > *, .stagenav > *, .statusinfo'), acts, cback]).filter((el) => !el.contains(doc.activeElement)) // 떠 있는 단추들은 지금 보이지 않아도 옮기는 순간 한꺼번에 배치된다
     .map((el) => { const q = el.getBoundingClientRect(); return { el, h: q.height, far: Math.abs(q.top + q.height / 2 - innerHeight / 2) }; }).sort((a, b) => a.far - b.far);
+  for (const { el, h } of folds) { el.style.containIntrinsicHeight = h + 'px'; el.style.contentVisibility = 'hidden'; }
   main.before(canvas); canvas.append(world); canvas.before(cbar); canvas.after(glass, floor, tall, probe, thumb, lid, rule); floor.append(foot);
   move(world, main); move(world, foots); move(doc.body, head, canvas); move(foot, acts); if (!skin.loose) move(cbar, cback);
-  for (const { el, h } of folds) { el.style.containIntrinsicHeight = h + 'px'; el.style.contentVisibility = 'hidden'; }
   const unfold = (n) => { for (const { el } of folds.splice(0, n)) { el.style.contentVisibility = ''; el.style.containIntrinsicHeight = ''; } };
   // 색도 함께 적는다: 나중에 적으면 모든 요소의 모양을 한 번 더 계산한다
   let ownVars = /** @type {string[]} */ ([]);
@@ -305,6 +329,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     skin.off?.(); gl.getExtension('WEBGL_lose_context')?.loseContext();
     scrollTo(0, y); doc.dispatchEvent(new Event('pz-look'));
   });
+  await breath(); // 옮긴 것의 배치와 테마 모양 입히기를 다른 장면으로 나눈다: 붙이면 느린 휴대폰이 0.2초 멈춘다
   writeVars(); root.classList.add('themed', skin.name); if (skin.grow) root.classList.add('themegrow'); // js/app/main.js: 규칙 창을 화면과 함께 연다
   for (const img of /** @type {NodeListOf<HTMLImageElement>} */ (world.querySelectorAll('img[loading=lazy]'))) img.loading = 'eager'; // 캔버스 안의 그림은 화면에 들어와도 브라우저가 알지 못해 늦게 받기(lazy)가 끝나지 않는다
   const bars = [doc.querySelector('.top'), head, foot, cbar];
@@ -322,7 +347,8 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   };
   let whole = target(), bent = target(), wall = target(), wall2 = target(), lively = target(), windy = true, walled = '', strip = 0; const page = target(), rich = target(), small = [target(), target(), target(), target()]; // 둘은 1/4, 둘은 1/8 크기
   let face = page; // 지금 화면의 내용: 브라우저가 그린 그대로(page)거나, 판을 테마의 재질로 그려 넣은 것(rich)
-  let prev = target(), spare = target(); const pull = spring(0, 0, .0004);
+  let prev = target(), spare = target(), sight = page; const mixed = target(); // sight: 지금 보이는 내용. 바뀌는 동안에는 앞 화면과 새 화면을 섞어 그려 둔 것(mixed)
+  const pull = spring(0, 0, .0004);
   const grain = tex(); // 노이즈 열여섯 장을 세로로 이어 둔 그림
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 32, 512, 0, gl.RED, gl.UNSIGNED_BYTE, noise); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   let go = [0, 0, 1, 0], sink = [0, 0];
@@ -331,7 +357,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   const pass = (name, to, box, values, [points, copies] = [4, 1]) => {
     const { p, at } = prog[name]; let unit = 0;
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H);
-    for (const [k, v] of Object.entries({ ...colors, ...made.tiles, box, up: to && to !== whole && to !== bent ? -1 : 1, view: [W, H], sill: high * dpr, px: dpr, page: face.t, prev: prev.t, dust: grain, beat0: draws, roll: scrolled * dpr, go, sink, soft: small[0].t, softer: small[2].t, aspect: wall.h ? wall.w / wall.h : 1, wall: skin.live ? lively.t : wall.t, ...skin.air?.values(), ...values })) {
+    for (const [k, v] of Object.entries({ ...colors, ...made.tiles, box, up: to && to !== whole && to !== bent ? -1 : 1, view: [W, H], sill: high * dpr, px: dpr, page: face.t, prev: prev.t, seen: sight.t, dust: grain, beat0: draws, roll: scrolled * dpr, go, sink, soft: small[0].t, softer: small[2].t, aspect: wall.h ? wall.w / wall.h : 1, wall: skin.live ? lively.t : wall.t, ...skin.air?.values(), ...values })) {
       const u = at[k]; if (!u) continue;
       if (u[1] === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(u[0], unit++); } else gl[SET[u[1]]](u[0], [].concat(v));
     }
@@ -363,7 +389,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   };
   const bits = skin.board?.start({ gl, rgb: (v) => rgb(v), calm: () => calm.matches }), sheetOf = () => (prog.bit && root.classList.contains('playing') ? doc.querySelector('#board:not(.blank) > .board') : null);
   undo.push(() => bits?.off());
-  if (bits) pieced.then(() => { if (!stop.signal.aborted) { root.classList.add('themebits'); bits.changed(); next(); } }, () => {}); // 번역하지 못하면 브라우저가 그린 판을 그대로 쓴다
+  if (bits) pieced.then(() => { if (!stop.signal.aborted) { if (sheetOf() && !trans) begin(0, 0, 260); root.classList.add('themebits'); bits.changed(); next(); } }, () => {}); // 번역하지 못하면 브라우저가 그린 판을 그대로 쓴다
   let hand = /** @type {any} */ (null); // 화면을 손수 그리는 테마 (skin.hand)
   let colors = /** @type {any} */ ({}), soak = /** @type {any} */ (null), version = 0;
   const cached = /** @type {Map<string, number[]>} */ (new Map());
@@ -541,6 +567,12 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   const near = (from, to, by) => (from < to ? Math.min(to, from + by) : Math.max(to, from - by));
   const tick = () => {
     frame = 0; if (stop.signal.aborted) return;
+    // 처음 그리기까지의 일을 장면마다 하나씩 한다: 붙이면 느린 휴대폰이 0.2초 멈춘다. 다 펼치기 전에 자리를 재면 접어 둔 것까지 한꺼번에 배치된다 (draw가 펼친다)
+    if (folds.length) { canvas.requestPaint(); return; }
+    if (laid < 3) {
+      if (laid === 2) canvas.requestPaint(); else if (!laid++) { measure(); for (const p of [...panes, ...keys.values()]) if (p.want) { p.on = 1; if (p.deep === 1) p.morph.x = 1; } breath().then(() => { laid = 2; wake(0); }); } // 처음부터 다 나타난 모습으로
+      return;
+    }
     const now = performance.now(), dt = now - last < 100 ? Math.min(34, now - last) : 16; last = now;
     let moving = now < until; const go1 = (v) => { moving = v || moving; };
     go1(follow(dt)); place();
@@ -713,8 +745,18 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     if (!bits.draw(board, (name, values, many) => pass(name, rich, [0, 0, W, H], { ...values, night: dark.matches ? 1 : 0, focus: colors.main }, /** @type {any} */ (many)), { dpr, card: [...colors.card, 1], main: colors.main, grid: rgb('var(--line)') })) return false;
     pass('copy', rich, [0, 0, W, H], { from: page.t }); return true;
   };
+  /** 브라우저가 그린 화면을 그림(page)으로 옮긴다 */
+  const pour = () => {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, page.t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // 반투명한 점은 알파를 곱하지 않은 채로 온다: 곱해 두지 않으면 그림자와 글자 둘레가 하얗게 뜬다
+    gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, world, { sx: 0, sy: scrolled, swidth: W / dpr, sheight: H / dpr, width: W, height: H });
+  };
+  let laid = 0; // 자리를 처음 재었는지 (1: 재었다, 2: 마지막으로 펼친 것을 옮길 차례, 3: 그려도 된다)
   const draw = (e) => {
     if (!W) return; // 아직 크기를 정하기 전
+    // 접어 둔 카드를 다 펼칠 때까지는 덮개에 가려 보이지 않으므로 그리지 않고 옮기기만 한다. 처음 나오는 글자와 그림이 많을수록 옮기기가 오래 멈춘다(한꺼번에 하면 느린 휴대폰에서 0.3초): 걸린 시간을 보며 몇 개씩 펼친다
+    if (folds.length) { const t = performance.now(); if (!hand) pour(); let n = 4; do { unfold(1); void world.offsetHeight; } while (--n && folds.length && performance.now() - t < 16); wake(0); return; }
+    if (laid < 3) { if (laid === 2) { if (!hand) pour(); laid = 3; wake(0); } return; }
     const changed = e.changedElements && e.changedElements.length;
     place(); hand?.begin();
     if (stale || changed || (hand && hand.again)) {
@@ -722,14 +764,13 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
       if (changed && armed > performance.now() && !trans) { armed = 0; begin(0, 0, 150); }
       if (hand) { gl.bindFramebuffer(gl.FRAMEBUFFER, page.f); gl.viewport(0, 0, W, H); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); hand.world({ W, H, dpr, scrolled }); }
       else {
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, page.t);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // 반투명한 점은 알파를 곱하지 않은 채로 온다: 곱해 두지 않으면 그림자와 글자 둘레가 하얗게 뜬다
-      gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, world, { sx: 0, sy: scrolled, swidth: W / dpr, sheight: H / dpr, width: W, height: H });
+      pour();
       }
       if (changed) { measureKeys(); bits?.changed(); } // 카드가 떠오르거나 눌려 작아지는 동안 아이콘도 함께
       face = bake() ? rich : page; filled = true;
     }
-    gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); sight = face;
+    if (go[2] < 1) { room(mixed, W, H, face === rich); pass('flat', mixed, [0, 0, W, H], {}); sight = mixed; }
     if (skin.wall) { const old = wall; if (!scenery()) next(); if (wall !== old) stale = windy = true; }
     if (skin.live && (windy || soak || lively.w !== W || lively.h !== H)) {
       windy = false; stale = true; room(lively, W, H, true); pass(skin.live(colors), lively, [0, 0, W, H], { wall: wall.t });
@@ -801,7 +842,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     for (const p of panes) if (p.deep && p.deep !== 1) { lay(p); if (hand && p.on > 0) hand.over(p.els[0], { W, H, dpr, box: shape(p).box, on: smooth(0, 1, p.on) }); }
     if (hand) { hand.again = hand.busy(); if (hand.again) wake(0); }
     for (const name of ['last', 'last2']) if (prog[name]) { room(bent, W, H, true); gl.disable(gl.BLEND); pass(name, bent, [0, 0, W, H], { from: whole.t, dim: dim * skin.dim(dark.matches), edge: hold.map((v) => v * dpr), fade }); [whole, bent] = [bent, whole]; }
-    gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); show.drawImage(canvas, 0, 0); drawBar(); lower(); if (folds.length) { unfold(3); wake(0); } else drawn(); // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다
+    gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); show.drawImage(canvas, 0, 0); drawBar(); lower(); drawn(); // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다
     draws++;
   };
   let near1 = 0;
@@ -989,10 +1030,9 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   for (const el of [world, head, foot, ...panes.flatMap((p) => p.els)]) if (el) sized.observe(el);
   undo.push(() => { seen.disconnect(); ready.disconnect(); sized.disconnect(); cancelAnimationFrame(frame); clearTimeout(thumbTimer); });
   was = viewOf(); wasHash = location.hash.slice(1);
-  readColors(); await breath(); size(); await breath(); measure(); size(); await breath();
+  await breath(); readColors(); await breath(); size(); await breath();
   let used = 0; for (const name of Object.keys(prog)) if (!prog[name].own) { if (used++ % 4 === 3) await breath(); for (const to of name === 'show' ? [null] : name === 'flat' ? [page] : [whole]) { gl.enable(gl.BLEND); pass(name, to, [0, 0, 1, 1], { from: small[0].t, body: colors.card, see: 1, dim: 0, pull: .01, noise: grain, step1: 1, beat: 0, rect: [0, 0, 1, 1], card: colors.card, light: [0, 1], label: [0, 0, 1], accent: [0, 0, 0, 0], glow: [0, 0, 1, 0] }); } } // 셰이더는 처음 쓸 때 준비하느라 멈칫한다: 켤 때 몇 개씩 여러 장면에 나눠 써 둔다
   if (skin.wall) while (!scenery()) await breath();
-  for (const p of sheets) if (p.want) { p.morph.x = 1; p.on = 1; }
   doc.dispatchEvent(new Event('pz-look')); // 판을 새 자리와 새 굵기에 맞춘다 (PZ.crisp)
   // 크롬도 오려 내기와 마스크를 처음 쓸 때 그래픽을 준비하느라 0.1초쯤 멈춘다. 창을 여는 순간이 아니라 켜는 순간에 하도록, 보이지 않게 한 번 써 둔다
   const drill = make('div', 'themedrill'), part = make('p', ''), veil = make('div', 'themeveil'), warmers = [drill, veil];

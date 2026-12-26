@@ -144,7 +144,6 @@
   };
   const COLORS = PZ.COLORS.slice(0, 4); // style.css의 선 색
   const NUMS = [1, 2, 3, 4].map(() => 'var(--on-ink)'); // 블록 번호 글자색 (색 없이도 블록과 목표 칸을 짝지을 수 있게 번호를 쓴다)
-  const ARROWS = [{ label: '↑', value: 0 }, { label: '→', value: 1 }, { label: '↓', value: 2 }, { label: '←', value: 3 }];
 
   function mount(root, p, api) {
     const { n, walls } = p, S = 10, M = 1;
@@ -199,7 +198,7 @@
       draw();
       api.changed();
     };
-    PZ.keypad(api.pad, [...ARROWS.map((a) => ({ ...a, name: PZ.ARROW_KEYS[a.value].to + ' 기울이기' })), { label: '한 수 무르기', value: 'undo', cls: 'wide' }], (v) => (v === 'undo' ? undo() : move(v)));
+    PZ.arrowPad(api.pad, '기울이기', move);
 
     // 판 위에서 쓸어 넘기기
     let swipe = null;
@@ -218,7 +217,7 @@
       // 지금 상태를 JSON으로 꺼내고 되살린다 (되돌리기·이어 풀기). load는 다시 그리기만 하고 changed는 부르지 않는다
       save: () => ({ pos, ...steps.save() }),
       load: (s) => { pos = s.pos; steps.load(s); draw(); },
-      ownUndo: true,
+      ownUndo: { can: () => steps.history.length > 0, undo },
       reset: () => { pos = start(); steps.clear(); draw(); api.changed(); },
       key: (e) => {
         if (e.key in KEYS) { move(KEYS[e.key]); e.preventDefault(); return true; }
@@ -227,7 +226,7 @@
       },
       check: () => {
         const ev = evaluate(p, pos);
-        return { done: ev.done, errors: 0, empty: 0, note: `${steps.history.length}수 · 적어도 ${p.min}수` };
+        return { done: ev.done, errors: 0, empty: 0, note: `${steps.history.length}수, 목표 ${p.min}수` };
       },
     };
   }
@@ -241,7 +240,7 @@
     ],
     howto: [
       '판을 쓸어 넘기거나, 화살표 단추나 화살표 키로 기울입니다.',
-      '"한 수 무르기"로 한 수씩 되돌립니다. 다시 기울여 바로 앞 자리로 돌아가도 한 수가 줄어듭니다.',
+      '"되돌리기"로 한 수씩 무릅니다. 다시 기울여 바로 앞 자리로 돌아가도 한 수가 줄어듭니다.',
     ],
     diffs: { easy: '6×6 · 블록 2개', normal: '7×7 · 블록 3개', hard: '8×8 · 블록 4개' },
     unique: false,

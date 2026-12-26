@@ -1,5 +1,5 @@
 // 규칙 창. 규칙은 판 위를 차지하지 않고 창으로 본다. 처음 여는 퍼즐이면 문제를 다 만든 뒤 저절로 한 번 연다
-import { $, richText, breathe, rest, openDialog, openTop } from './dom.js';
+import { $, richText, breathe, openDialog, openTop } from './dom.js';
 import { rulesShown, markRules } from './store.js';
 
 /** @typedef {import('../types').Puzzle} Puzzle */
@@ -67,8 +67,9 @@ export async function warm(parts, mine) {
       ctx.font = (i % 2 ? 'bold ' : '') + plain;
       // 브라우저는 낱말마다 잰 것을 기억하므로 낱말 사이에서만 끊는다
       for (const bit of part.replace(/<br>/g, ' ').match(/\S+/g) || []) {
-        // 서두를 때는 40ms마다만 비켜 준다: 낱말마다 비켜 주면 그때마다 느린 장면이 끼어든다
-        if (!mine || !hurry) { await breathe(); from = performance.now(); } else if (performance.now() - from > 40) { await rest(); from = performance.now(); }
+        // 서두를 때는 40ms마다만 비켜 준다: 낱말마다 비켜 주면 그때마다 느린 장면이 끼어든다.
+        // rest(scheduler.yield)로 쉬면 크롬이 이어지는 조각을 일꾼 띄우기보다 먼저 돌려, 문제 만들기가 이 글을 다 익힐 때까지 시작도 못 한다 (느린 휴대폰에서 1초 넘게)
+        if (!mine || !hurry) { await breathe(); from = performance.now(); } else if (performance.now() - from > 40) { await new Promise((r) => setTimeout(r)); from = performance.now(); }
         ctx.measureText(bit);
       }
     }

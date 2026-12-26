@@ -2,80 +2,41 @@
 
 빌드 과정이 없는 정적 웹 퍼즐 21종입니다. 사용자에게 보이는 글, 커밋 메시지, 코드 주석은 한국어로 씁니다.
 
-## 명령 (JS는 모두 bun)
+폴더의 지침은 [js/CLAUDE.md](js/CLAUDE.md)와 [tests/CLAUDE.md](tests/CLAUDE.md)에 있습니다. 다음 파일은 고치기 전에 해당 문서를 읽습니다.
 
-- `node`, `npm`, `npx`는 쓰지 않고 `bun`과 `bunx`를 씁니다. CI도 bun을 씁니다.
-- `bun run dev`: 개발 서버를 `http://localhost:8093`에서 띄웁니다. `.claude/launch.json`의 `puzzles`와 같습니다.
-- `bun run check`: 커밋 전에 꼭 돌립니다. README 표와 `index.html` 퍼즐 카드·첫 화면 CSS·첫 화면 스크립트 만들기(`tests/readme.js`), 타입 검사(`tsc`), 퍼즐 검사(`tests/check.js`), 명도 대비 검사(`tests/contrast.js`)를 차례로 돌립니다.
-- README는 늘 지금 상태에 맞게 고쳐 둡니다. 퍼즐 표와 퍼즐 수는 `tests/readme.js`가 `js/catalog.js`와 각 퍼즐의 `diffs`에서 만들므로 손으로 고치지 않습니다(CI가 `--check`로 확인). 그 밖의 설명(기능, 구조, 명령)은 바꿀 때마다 같은 커밋에서 같이 고칩니다.
-- 화면 쪽(`js/app/`, `js/common.js`, 퍼즐의 `mount`)을 고치면 `bun run monkey <퍼즐,…> 60`을 돌립니다. 진짜 크롬에서 마구 조작하며 오류·되돌리기·창·앞뒤로 가기·누수·망가진 저장값을 봅니다(`tests/monkey.js`). 크롬은 `tests/browser.js`로만 띄웁니다(빈 프로필로 띄우면 Windows 계정이 잠길 수 있고, 프로필 폴더를 매번 만들고 지우면 랜섬웨어 방지 프로그램이 경고합니다. 그래서 폴더 하나를 계속 쓰고, 저장값은 메모리에만 두는 격리된 탭에서 검사합니다).
-- 같은 곳을 고치면 `bun run race`도 돌립니다(1분쯤). 두 탭, 끊긴 연결, 깨진 파일, 막힌 저장소, 놓친 손 떼기처럼 드물게만 겹치는 일을 일부러 만듭니다(`tests/race.js`). 때가 어긋나 생기는 문제를 찾으면 고치기 전에 여기에 먼저 적어 일어나는지 봅니다.
-- 퍼즐 하나만 볼 때는 `bun tests/check.js <퍼즐> <횟수>`, 난이도를 잴 때는 `bun tests/difficulty.js`를 씁니다.
-- 스테이지 1~999는 `js/seeds/<퍼즐>.js`의 미리 고른 씨앗으로 만듭니다. 생성기를 고쳐 판이 바뀌면 그 퍼즐을 `bun tests/seeds.js grade`로 다시 재고 `pick`으로 다시 고른 뒤 `time`으로 모든 스테이지가 0.1초 안인지 봅니다. 시간은 Windows 절전 모드에 터보를 끈 채 잽니다 (몇 시간 걸릴 수 있음).
-- 생성기의 "답이 하나뿐인가" 확인은 `PZ.counter`/`PZ.uniq`로 감쌉니다 (앱은 표의 씨앗을 어림으로 빨리 만들고, 고를 때 어림이 끝까지 센 답과 다른 씨앗을 뺍니다). 만드는 데 오래 걸리는 값 하나는 퍼즐의 `hint`로 표에 적을 수 있습니다 (`PZ.hint`).
-- 시간이 오래 걸리는 측정은 한 번에 2개까지만 돌립니다.
+- `index.html`, `style.css`, 색, 아이콘: [docs/화면.md](docs/화면.md)
+- `js/theme/`, `js/app/theme.js`: [docs/테마.md](docs/테마.md)
 
-## 구조
+## 명령
 
-- `index.html`: CSP가 엄격합니다. `script-src 'self'`와 첫 화면 `<script>`(`js/boot.js`) 하나의 해시, `style-src 'self'`와 첫 화면 `<style>` 하나의 해시, Trusted Types `pz`를 씁니다. 해시를 더 늘리지 않습니다.
-  - 인라인 스크립트, `style=""` 속성, `innerHTML`은 쓰지 않습니다.
-  - 요소마다 다른 값은 JS에서 CSSOM(`el.style.setProperty('--c', …)`)으로 넘깁니다.
-  - 첫 화면 `<script>`는 `js/boot.js`에서 주석과 들여쓰기만 뺀 것입니다. `tests/readme.js`가 해시와 함께 적으므로 손으로 고치지 않습니다. `js/boot.js`의 주석은 `// `로만 씁니다.
-  - 첫 화면 `<style>`과 CSP의 해시는 `tests/critical.js`가 `style.css`에서 뽑은 것을 `tests/readme.js`가 적습니다. 손으로 고치지 않습니다. `style.css`나 첫 화면 마크업을 고치면 `bun run readme`를 돌립니다(CI가 `--check`로 확인).
-  - 좁은 화면의 첫 장면은 카드 앞 세 장만 그리고 나머지 글자는 `later` 애니메이션(`style.css`)으로 조금 뒤에 나눠 그립니다. 처음 보는 한글 글자마다 배치 시간이 들기 때문입니다. `content-visibility`를 카드 상자에 걸면 크롬이 레이아웃 이동으로 잘못 세므로 카드 안의 글에만 겁니다.
-  - 전체 `style.css`는 바닥글 뒤에 둡니다. 목록이 이 파일을 기다리지 않게 하기 위해서입니다.
-  - 퍼즐 카드는 `tests/readme.js`가 `js/catalog.js`에서 만들어 적습니다. 손으로 고치지 않습니다.
-  - `<head>`에 막는 스크립트(`async`·`defer`·`module`이 아닌 것)를 두지 않습니다. CSP가 `<meta>`에 있어 크롬이 뒤의 파일을 미리 찾지 못해 첫 화면이 한 번 더 오가는 만큼 늦어집니다.
-  - `js/app/`에 모듈을 더하거나 빼면 `modulepreload` 목록도 맞춥니다.
-- CSS 레이어: 모든 규칙은 `@layer` 안에 둡니다. 차례는 `base`(색과 모든 요소의 기본), `page`(화면, 단추, 창), `board`(판 안의 그림), `theme`(`js/theme/*.css`), `mark`(테마도 가리지 못하는 틀림 표시)이고, 뒤의 것이 선택자와 상관없이 이깁니다. `tests/check.js`가 레이어와 범위를 확인합니다.
-  - 레이어는 누가 이기는지만 정하고, 이름이 같은 다른 요소에 규칙이 걸리는 것은 막지 못합니다. 그래서 거는 범위도 좁힙니다. 판의 규칙은 테마에서도 `:where(.board) .cell`처럼 판 안으로, 창의 규칙은 `.done:where(dialog)`처럼 창으로 한정합니다(`:where`라 세기는 그대로).
-  - 판이 그리는 클래스에 `index.html`의 클래스 이름을 쓰지 않습니다. 다 푼 관에 완료 창의 테두리가 둘러진 적이 있습니다.
-  - 판의 상자(`.board`) 자체의 크기와 초점 테두리는 `page`에 둡니다. 어두운 화면의 값은 레이어마다 제 `@media`에 적습니다.
-  - 고른 것, 켜진 것처럼 상태를 알리는 기본 규칙도 테마의 약한 선택자에 집니다. 테마에 굵기나 색을 적을 때는 그 상태의 모양도 봅니다.
-- `js/common.js`: 공통 `PZ` 도우미입니다(색 팔레트, `PZ.crisp` 등).
-- `js/boot.js`: 퍼즐 주소로 바로 열 때 목록 대신 빈 판과 "불러오는 중" 표지를 보이고 퍼즐 파일을 미리 받는 작은 스크립트입니다. 처음 여는 퍼즐이면 규칙 창도 목표 한 줄만 넣어 바로 열고, 나머지는 `js/app/rules.js`의 `fillEarly`가 채웁니다. 첫 장면에는 그림자·그러데이션·도는 그림을 두지 않습니다(처음 그릴 때 0.4초쯤 더 듭니다). 목표 한 줄이 창에서 가장 큰 글이어야 합니다(LCP가 늦은 글로 옮겨 가지 않게). 목록에서 들어갈 때도 같은 빈 판을 씁니다(`pzBlank`). 모든 화면이 이것을 함께 받으므로 작게 둡니다. 숫자 입력 퍼즐 목록은 `js/catalog.js`의 `entry`와, 칸 수 표(`CELLS`)는 각 퍼즐의 실제 판과 같아야 합니다(`tests/check.js`가 확인).
-- 그리기와 배터리: 판은 `board.clear()`로 시작해 처음부터 다 그리듯 적습니다. 지난번과 똑같은 요소는 `PZ.redraw`가 그대로 두고 달라진 것만 바꿉니다.
-  - 그래서 `clear`를 쓰는 퍼즐은 그린 요소를 변수에 쥐고 있다가 고치지 않습니다. 그린 직후 판에서 요소를 찾을 때는 먼저 `board.flush()`를 부릅니다.
-  - 새 판은 빈 판 뒤에서 조각조각 놓습니다(`js/app/session.js`의 `behind`). 한 번에 놓는 양은 걸린 시간을 보고 정합니다. 긴 일을 나눌 때는 `js/app/dom.js`의 `breathe`로 쉽니다(`scheduler.yield`만 쓰면 조각들이 한 장면 안에 줄줄이 붙어 화면이 멈춥니다). `mount`는 나눌 수 없으므로 칸마다 요소를 만들지 말고 바탕 하나와 `PZ.cellLines`로 그려 짧게 둡니다.
-  - 창(`dialog`)은 `showModal()` 대신 `show()`와 가림막(`.shade`)으로 엽니다. `showModal()`과 판에 거는 `inert`는 판의 모든 요소를 다시 계산하게 해 느린 휴대폰이 멈춥니다. 여는 것은 모두 `js/app/dom.js`의 `openTop`으로 합니다(늘 하나만 떠 있게). 초점 가두기·Esc·바깥 누르기는 같은 파일의 `dialogs`가 맡습니다. 누르는 동안에는 창을 열지 않습니다(손을 뗄 때 브라우저가 닫습니다).
-  - 기본 화면의 창에도 `box-shadow`, 눈에 보이는 둥근 `border`, 둥글게 오려지는 스크롤 상자를 쓰지 않습니다. 셋이 겹치면 창을 처음 열 때 그래픽 쪽이 1초 넘게 멈춥니다(`longtask`에는 잡히지 않음). `style.css`의 `.sheet, .done`처럼 투명한 테두리, `outline`, `drop-shadow`로 같은 모양을 그립니다.
-  - 상태 줄에 늘 보이는 글은 360px 휴대폰에서 다 들어가게 짧게 적습니다. 기기의 글자를 키운 화면은 `style.css`의 '글자가 큰 화면'(rem 미디어 조건)이 맡습니다.
-  - 탭마다 기억하는 값은 `sessionStorage`를 바로 쓰지 않고 `js/app/store.js`의 `tabGet`·`tabSet`으로 다룹니다(저장소를 막은 브라우저에서는 읽기만 해도 오류가 납니다). 탭이 가려질 때 등 판을 바꾸지 않고 저장할 때는 `persist(false)`로 다른 탭이 적은 것을 지킵니다.
-  - 기다린 뒤(`await`)에는 아직 같은 판, 같은 퍼즐인지 다시 봅니다.
-  - 판을 통째로 바꾸기 전에는(되돌리기 등) `js/app/session.js`의 `settle`로 하던 끌기를 끝맺습니다.
-  - `:has()`는 쓰지 않습니다. 판에서 무엇이 바뀔 때마다 브라우저가 화면 전체의 모양을 다시 계산합니다. 지금 보이는 화면은 `<html>`의 `.playing`·`.crediting`, 빈 판은 `#board.blank`로 압니다.
-  - 끝없이 도는 애니메이션은 "불러오는 중" 표지와 판(`PZ.board`) 안에만 씁니다. 판 안의 것은 CSS에 `infinite`로 적기만 하면 `PZ.calm`이 저절로 맡아, 조작이 4초 없으면 멈춰 둔 채 1초에 다섯 번만 넘깁니다. `steps()`는 덜 바뀌어 보여도 일을 줄이지 못합니다. 매초 바뀌는 글자는 글자 마디의 내용(`data`)만 고칩니다.
-- `js/catalog.js`: 퍼즐 목록입니다.
-- `icons/all.svg`: 목록 카드의 아이콘을 모두 담은 한 파일입니다(카드는 `all.svg#svgView(viewBox(…))`, 주소는 `tests/icons.js`의 `iconOf`가 만듭니다). 따로 두면 느린 3G에서 앱 파일이 0.7초 늦어지고, 서비스 워커가 못 받은 것은 오프라인에서 비므로 나누지 않습니다. `tests/sheet.js`가 되풀이를 줄여 적고, 적는 차례는 `tests/pack.js`가 찾아 `tests/order.json`에 적습니다. 배포 서버가 보내는 크기(brotli, zstd)를 2,048바이트 안으로 지키되, 줄이려고 색이나 테두리를 바꾸지 않습니다. 서버의 압축은 bun의 기본값과 달라서 `tests/pack.js`의 설정으로 재고, 배포한 뒤 `curl -H "Accept-Encoding: zstd"`(와 `br`)로 확인합니다. `tests/icons.js`(모양 `ICONS`, 색 `PAINT`)를 고치고 `bun run readme`로 만듭니다. 기본 색은 `style.css`에서 읽습니다. 숫자 없이 도형만 쓰고 색상은 실제 판과 맞춥니다.
-- `js/app/*.js`: 화면을 담당하는 ES 모듈입니다.
-- `js/theme/`: 사용자가 테마 창에서 골라야만 받는 테마들입니다(HTML-in-Canvas, 크롬 157부터). 고르기, 받기, 켜고 끄기는 `js/app/theme.js`가 맡습니다. 기본 화면은 이 폴더를 받지 않아야 하고, 테마를 껐을 때 화면이 기본과 똑같아야 합니다.
-  - 고치기 전에 [docs/테마.md](docs/테마.md)를 읽고, 거기 적힌 것이 바뀌면 같은 커밋에서 고칩니다.
-  - 고치면 `THEME=<이름> bun run monkey <퍼즐,…> 60`도 돌립니다. `theme.js`나 `theme.css`를 고쳤으면 모든 테마로 돌립니다.
-- `js/<퍼즐>.js`: 퍼즐마다 생성기, 풀이기, 규칙 검사, 그리기를 담습니다.
-- `js/worker.js`: 문제를 화면과 따로 만드는 일꾼입니다.
-- `js/warm.js`: 테마 창을 열 때 그래픽 장치를 뒤에서 깨우는 일꾼입니다. 화면에서 WebGL을 처음 열면 0.3~1초 멈추기 때문입니다.
-- `sw.js`: 서비스 워커입니다. 저장할 첫 화면 파일은 `index.html`에서 읽으므로 따로 적는 목록이 없습니다.
-- `tests/site.js`: 배포할 사이트(`_site`)를 만듭니다. `js/`와 `style.css`를 버전 폴더 `v/<버전>/`에 넣고(주석·들여쓰기를 빼고 이름을 줄이며, `js/app/`은 `all.js` 하나로 묶음) `index.html`이 그쪽을 가리키게 합니다. 옛 파일과 새 파일의 주소가 달라 캐시가 섞이지 않습니다. 앞선 20개 버전도 남깁니다.
-  - 저장소는 이 과정 없이도 그대로 돌아야 합니다. 그래서 js 파일 주소는 `js/…`로 바로 쓰지 않고 `js/app/dom.js`의 `HOME`(`urlOf`, `scriptURL`)에서 만듭니다.
-  - 지금 버전의 사본을 `v/<버전>b/`에도 둡니다. 배포한 직후 Cloudflare가 새 파일 하나를 1분 넘게 붙들 때가 있고, 같은 주소는 다시 불러도 함께 매달립니다(물음표 뒤의 글자는 캐시가 무시함). 그래서 다시 시도하지 말고 주소가 다른 사본으로 옮깁니다: 앱이 뜨기 전은 `js/boot.js`의 `spare`, 그 뒤는 `useSpare`(`js/app/dom.js`)를 퍼즐 스크립트(`loader.js`)와 일꾼(`maker.js`의 `hurry`)이 씁니다.
-  - 매달린 스타일은 `window.stop()`으로 끊지 말고 `<link>`의 주소만 바꿉니다. 끊으면 그 뒤의 화면(창)을 읽지 못합니다.
-- `docs/접근성-점검표.md`: KWCAG 2.2 점검 기록입니다. 접근성에 영향이 있는 변경을 하면 같이 고칩니다.
-- 새 퍼즐은 **답이 하나뿐인지** 풀이기로 확인한 문제만 냅니다. 블록을 미는 퍼즐은 예외로, 풀 수 있는지와 최소 수를 봅니다. 정답은 미리 정한 답과 비교하지 않고 규칙으로 판정합니다.
+JS는 모두 `bun`과 `bunx`로 돌립니다(`node`, `npm`, `npx` 대신). CI도 같습니다.
+
+- `bun run dev`: 개발 서버(`http://localhost:8093`)
+- `bun run check`: 커밋 전에 늘 돌립니다. 만들어 적는 파일, 타입, 스테이지 진행, 퍼즐, 대비를 차례로 봅니다.
+- `bun tests/stages.js`: 스테이지 고르기와 진행의 논리만 브라우저 없이 봅니다(1초쯤).
+- `bun tests/check.js <퍼즐> <횟수>`: 퍼즐 하나만 봅니다.
+- `bun run readme`: `style.css`, `index.html`, `js/boot.js`, `js/catalog.js`, `tests/icons.js`를 고친 뒤 돌립니다.
+
+화면 쪽(`js/app/`, `js/common.js`, 퍼즐의 `mount`, `js/theme/`)을 고치면 다음도 돌립니다. CI는 돌리지 않습니다.
+
+- `bun run monkey <퍼즐,…> 60`: 마구 조작하며 오류와 누수를 찾습니다. 테마를 고쳤으면 `THEME=<이름>`을 붙이고, `theme.js`나 `theme.css`를 고쳤으면 모든 테마로 돌립니다.
+- `bun run race`: 두 탭, 끊긴 연결처럼 드물게만 겹치는 일을 만듭니다(1분쯤).
+- `bun run stall [테마]`: 느린 휴대폰에서 0.1초 넘게 멈추는 곳을 찾습니다. 다른 검사와 함께 돌리면 값이 부풀려지므로 혼자 돌립니다.
+
+오래 걸리는 측정은 한 번에 2개까지만 돌립니다.
+
+## 늘 지킬 것
+
+- 만들어 적는 부분은 원본을 고치고 `bun run readme`로 다시 만듭니다: README의 퍼즐 표와 퍼즐 수, `index.html`의 퍼즐 카드·첫 화면 `<style>`·첫 화면 `<script>`·CSP 해시, `icons/all.svg`.
+- README의 나머지 설명(기능, 구조, 명령)은 그것을 바꾸는 커밋에서 같이 고칩니다. 접근성에 영향이 있으면 [docs/접근성-점검표.md](docs/접근성-점검표.md)도 고칩니다.
+- CSP가 엄격합니다. 인라인 스크립트, `style=""`, `innerHTML` 대신 파일로 둔 스크립트와 DOM·CSSOM(`el.style.setProperty('--c', …)`)을 쓰고, 해시는 지금의 둘(`<script>` 하나, `<style>` 하나)로 둡니다.
+- 색은 `:root`의 기본 색 10가지를 섞어 만듭니다. 새 hex나 rgba를 더하지 않습니다.
+- 저장소는 빌드 없이 그대로 돌아야 합니다. `js/` 파일의 주소는 `js/app/dom.js`의 `urlOf`와 `scriptURL`로 만듭니다(배포하면 버전 폴더로 바뀝니다).
 - 마우스, 터치, 키보드로 모두 조작할 수 있어야 합니다.
+- 퍼즐은 답이 하나뿐인지 풀이기로 확인한 문제만 냅니다. 블록을 미는 퍼즐은 풀 수 있는지와 최소 수를 봅니다. 정답은 미리 정한 답과 비교하지 않고 규칙으로 판정합니다.
 - 이미 있는 게임을 그대로 베끼지 않습니다.
-
-## 색 (style.css)
-
-- 글자로 적는 색은 `:root`의 기본 색 10가지뿐입니다: `--paper --ink --muted --line --accent --good --bad --sel --card --on-ink`.
-  - 어두운 화면(`prefers-color-scheme: dark`)에서는 이 10가지와 아래 값들만 바꿉니다.
-- 나머지 판 색은 모두 `color-mix(in srgb, …)`로 기본 색을 섞어 만듭니다. 섞는 비율은 `--mix-*` 토큰으로 정합니다.
-- 서로 구별해야 하는 색(선, 구역, 조각, 블록)은 색상환 `PZ.HUES`(12가지)에서 고르고 `oklch(var(--pal-l) var(--pal-c) <색상>)`으로 씁니다.
-  - JS에서는 `PZ.COLORS[i]`를 `--c`로 넘기고, CSS 규칙에서 섞습니다.
-- 새 hex나 rgba 색을 더하지 않습니다.
-- 테마(`js/theme/<이름>.css`)는 기본 색 10가지를 제 값으로 다시 정합니다. 그 밖의 규칙은 같습니다. 캔버스가 칠하는 단추의 바탕색은 `--fill`로 적습니다. `bun run contrast`가 테마마다, 머티리얼은 색상마다 그 위의 글자까지 함께 봅니다.
-- 색을 바꾼 뒤에는 `bun run contrast`가 밝은 화면과 어두운 화면 둘 다 통과해야 합니다. 새 색 쌍이 생기면 `tests/contrast.js`에도 더합니다.
 
 ## 저장소와 배포
 
-- `qb20nh/puzzles`의 `main`에 푸시하면 GitHub Actions(`.github/workflows/static.yml`)가 GitHub Pages로 배포합니다. 주소는 https://apps.qb20nh.dev/puzzles/ 이고 Cloudflare를 거칩니다.
-- 작업 사본의 줄바꿈은 CRLF입니다(autocrlf). 문자열을 통째로 바꿔 고칠 때는 이 점을 감안합니다.
+- `main`에 푸시하면 GitHub Actions가 GitHub Pages로 배포합니다. 주소는 https://apps.qb20nh.dev/puzzles/ 이고 Cloudflare를 거칩니다.
+- 작업 사본의 줄바꿈은 CRLF입니다(autocrlf). 여러 줄을 문자열로 찾아 바꿀 때 감안합니다.

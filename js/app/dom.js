@@ -7,6 +7,8 @@ export const rest = () => {
   return s?.yield ? s.yield() : new Promise((r) => setTimeout(r));
 };
 let worked = 0, since = 0, share = 8; // 지난번 그린 뒤로 일한 시간, 지금 조각을 시작한 때, 한 장면에 일할 시간(ms)
+/** 한 장면이 그려질 때까지 (안 그리는 탭에서는 50ms만 기다린다) */
+export const drawn = () => new Promise((r) => { const late = setTimeout(r, 50); requestAnimationFrame(() => setTimeout(() => { clearTimeout(late); r(undefined); })); });
 /** 긴 일을 나눌 때: 화면이 다른 일(그리기, 누르기)을 할 틈을 준다 */
 export const breathe = async () => {
   // rest로 이은 조각은 브라우저가 그리기보다 먼저 돌려 한 장면 안에 줄줄이 붙는다. 그래서 share 넘게 일했으면 정말로 한 장면을 그리게 한다 (안 그리는 탭에서는 50ms만 기다린다)
@@ -16,7 +18,7 @@ export const breathe = async () => {
   if (document.hidden || worked <= share) await rest();
   else {
     worked = 0;
-    await new Promise((r) => { const late = setTimeout(r, 50); requestAnimationFrame(() => setTimeout(() => { clearTimeout(late); r(undefined); })); });
+    await drawn();
     share = Math.min(Math.max(8, (performance.now() - now) / 4), 40); // 그리기가 느린 기기에서는 기다린 시간의 1/4까지 일한다: 8ms로 묶으면 일이 거의 나아가지 않는다
   }
   since = performance.now();

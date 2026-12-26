@@ -1,7 +1,7 @@
 // 유리 테마. 사용자가 받겠다고 할 때만 받는다 (js/app/theme.js). 화면을 캔버스로 옮기고 움직이는 일은 공통 엔진(theme.js)이 맡고, 여기에는 유리의 모양만 있다: 뒤가 휘어 보이는 유리 한 장을 막대·단추·창 자리마다 그린다.
 // 애플 휴먼 인터페이스 지침의 Materials와 Motion을 따른다: 유리는 조작하는 것에만, 색은 주된 단추 하나에만 넣는다.
 import { ROLE, pieces, bounce } from './pieces.js';
-import { SHAPE, lerp, smooth, clamp, ready as prepare, start as run } from './theme.js';
+import { SHAPE, lerp, smooth, clamp, ready as prepare, shadersOf, start as run } from './theme.js';
 
 /** 바탕에 까는 색의 세기 */
 export const TINT = .3;
@@ -112,12 +112,12 @@ const bed = (i) => `mix(${BED.light[i].toFixed(2)}, ${BED.dark[i].toFixed(2)}, n
 /** 판의 재질: 두꺼운 색유리. 판은 뒤의 색이 비치는 유리 한 장, 칸은 거기에 얕게 판 자리, 조각은 볼록한 유리, 선은 유리관이다 */
 const board = pieces({
   ring: 9, round: 22, puck: 3.9, pop: bounce(.55, 17, 9),
-  r: { [ROLE.WELL]: 1.7, [ROLE.BLOCK]: 1.9, [ROLE.REGION]: 2, [ROLE.TILE]: 2.7, [ROLE.SHEET]: 2.4, [ROLE.MOVER]: 2.6, boxed: 2.6, 'bin v0': 2.7, 'seen v0': 2.7 },
+  r: { [ROLE.WELL]: 1.7, [ROLE.BLOCK]: 1.9, [ROLE.REGION]: 1, [ROLE.TILE]: 2.7, [ROLE.SHEET]: 2.4, [ROLE.MOVER]: 2.6, boxed: 2.6, 'bin v0': 2.7, 'seen v0': 2.7 },
   gap: { [ROLE.WELL]: .28, [ROLE.BLOCK]: .4, [ROLE.REGION]: .34, [ROLE.TILE]: .1, [ROLE.MOVER]: .45, boxed: 0, kgrid: 1, 'bin v0': .1, 'seen v0': .1 },
   look: `const vec2 SUN = vec2(-.503, -.864);
 float high() { return K.y == MOVER ? 1.7 : K.y == BLOCK ? .7 : 1.; }
 vec2 fall() { return shade1 > .5 ? -SUN * 2.2 * px * high() : vec2(0, 10. * px); }
-vec4 outer(float d) { float s = .16 * exp(-max(D2, 0.) / (px * 16.)) + .10 * exp(-max(d, 0.) / (px * 1.6)), line = halo * clamp(2. - abs(d - 3.5 * px) / px, 0., 1.); return vec4(mix(drop * s, focus, line), mix(s, 1., line)); }
+vec4 outer(float d) { float s = .16 * exp(-max(D2, 0.) / (px * 13.)) * smoothstep(42. * px, 20. * px, d) + .10 * exp(-max(d, 0.) / (px * 1.6)), line = halo * clamp(2. - abs(d - 3.5 * px) / px, 0., 1.); return vec4(mix(drop * s, focus, line), mix(s, 1., line)); }
 vec4 shadow() { // 색유리의 그림자에는 유리의 색이 비친다
   float r = K.y; if (r == PICK || r == FLAT || r == SHEET || r == REGION) return vec4(0);
   float up = high(), d = D2, a = (.30 * smoothstep(9. * px * up, -2. * px, d) + .14 * smoothstep(2.5 * px, -px, d)) * max(C.a, E.a > 0. ? .4 : 0.);
@@ -197,5 +197,5 @@ const skin = {
     });
   },
 };
-export const ready = () => prepare(skin);
+export const ready = (work, idle) => prepare(skin, undefined, idle), shaders = () => shadersOf(skin);
 export const start = (how) => run(skin, how);

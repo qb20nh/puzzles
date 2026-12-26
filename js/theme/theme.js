@@ -149,7 +149,7 @@ export const rehearse = async (name) => {
 
 /** 셰이더를 번역한다. 다 됐는지는 기다리지 않고 묻는다: 바로 결과를 물으면 번역이 끝날 때까지 화면이 멈춘다 @param {any} gl @param {string} vertex @param {Record<string, any>} frags [꼭짓점 셰이더, 셰이더]로 적으면 제 꼭짓점 셰이더를 쓴다 @returns {Promise<Record<string, { p: any, at: any, own?: boolean }>>} */
 export const compile = async (gl, vertex, frags) => {
-  const aside = gl.getExtension('KHR_parallel_shader_compile');
+  const aside = gl.getExtension('KHR_parallel_shader_compile'), most = Math.max(2, (navigator.hardwareConcurrency || 4) >> 1);
   const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); return s; };
   const vert = shader(gl.VERTEX_SHADER, vertex), prog = /** @type {Record<string, { p: any, at: any, own?: boolean }>} */ ({});
   for (const [name, text] of Object.entries(frags).sort((a, b) => String(b[1]).length - String(a[1]).length)) { // 긴 것부터: 번역하는 줄은 몇 개뿐이라 오래 걸리는 것이 뒤에 서면 그만큼 늦어진다
@@ -157,6 +157,7 @@ export const compile = async (gl, vertex, frags) => {
     const [v, f] = Array.isArray(text) ? [shader(gl.VERTEX_SHADER, text[0]), text[1]] : [vert, text];
     gl.attachShader(p, v); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p);
     prog[name] = { p, at, own: Array.isArray(text) };
+    if (aside) { const doing = () => Object.values(prog).filter(({ p }) => !gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR)).length; while (Object.keys(prog).length >= most && doing() >= most) await new Promise((r) => setTimeout(r, 8)); } // 코어의 절반만큼만 맡긴다 (js/warm.js와 같은 까닭)
     if (Object.keys(prog).length % 6 === 0) await breath(); // 한꺼번에 맡기면 그래픽 쪽이 앞부분을 읽느라 0.1~0.2초 화면을 못 내보낸다
   }
   const all = Object.values(prog);

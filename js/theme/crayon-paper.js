@@ -6,27 +6,28 @@
 const N = 1024;
 /** 늘 같은 도화지가 나오게 하는 난수 */
 const dice = (seed) => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-/** 줄마다 더한 값으로 네모꼴의 합을 빨리 구한다 @param {Float32Array} from @param {[number, number, number][]} rows [아래로 몇째 줄, 처음, 끝] */
-const gather = (/** @type {Float32Array} */ from, /** @type {[number, number, number][]} */ rows) => {
-  const out = new Float32Array(N * N), sum = new Float64Array(N * 2 + 1);
-  for (let y = 0; y < N; y++) { for (let x = 0; x < N * 2; x++) sum[x + 1] = sum[x] + from[y * N + (x & N - 1)]; for (const [dy, a, b] of rows) { const to = (y - dy + N & N - 1) * N; for (let x = 0; x < N; x++) { const s = x + a < 0 ? N : 0; out[to + x] += sum[x + b + s] - sum[x + a + s]; } } }
+/** 줄마다 더한 값으로 네모꼴의 합을 빨리 구한다. S칸마다 하나씩만 구한다 @param {Float32Array} from @param {[number, number, number][]} rows [아래로 몇째 줄, 처음, 끝] */
+const gather = (/** @type {Float32Array} */ from, /** @type {[number, number, number][]} */ rows, /** @type {number} */ S) => {
+  const n = N / S, out = new Float32Array(n * n), sum = new Float64Array(N * 2 + 1);
+  for (let y = 0; y < N; y++) { for (let x = 0; x < N * 2; x++) sum[x + 1] = sum[x] + from[y * N + (x & N - 1)]; for (const [dy, a, b] of rows) { const Y = y - dy + N & N - 1; if (Y % S) continue; const to = Y / S * n; for (let x = 0; x < n; x++) { const X = x * S, s = X + a < 0 ? N : 0; out[to + x] += sum[X + b + s] - sum[X + a + s]; } } }
   return out;
 };
-/** 둘레 13칸의 합. 두 번 하면 동그라미에 가깝다. 줄마다 더하고 빼며 가므로 넓어도 같은 시간이다 */
-const box = (/** @type {Float32Array} */ from) => {
+/** 둘레 2R+1칸의 합. 두 번 하면 동그라미에 가깝다. 줄마다 더하고 빼며 가므로 넓어도 같은 시간이다 */
+const box = (/** @type {Float32Array} */ from, /** @type {number} */ N, /** @type {number} */ R) => {
   const mid = new Float32Array(N * N), out = new Float32Array(N * N), M = N - 1;
-  for (let y = 0; y < N; y++) { const o = y * N; let s = 0; for (let x = -6; x <= 6; x++) s += from[o + (x & M)]; for (let x = 0; x < N; x++) { mid[o + x] = s; s += from[o + (x + 7 & M)] - from[o + (x - 6 & M)]; } }
-  const s = new Float32Array(N); for (let y = -6; y <= 6; y++) for (let x = 0, o = (y & M) * N; x < N; x++) s[x] += mid[o + x];
-  for (let y = 0; y < N; y++) { const o = y * N, add = (y + 7 & M) * N, off = (y - 6 & M) * N; for (let x = 0; x < N; x++) { out[o + x] = s[x]; s[x] += mid[add + x] - mid[off + x]; } }
+  for (let y = 0; y < N; y++) { const o = y * N; let s = 0; for (let x = -R; x <= R; x++) s += from[o + (x & M)]; for (let x = 0; x < N; x++) { mid[o + x] = s; s += from[o + (x + R + 1 & M)] - from[o + (x - R & M)]; } }
+  const s = new Float32Array(N); for (let y = -R; y <= R; y++) for (let x = 0, o = (y & M) * N; x < N; x++) s[x] += mid[o + x];
+  for (let y = 0; y < N; y++) { const o = y * N, add = (y + R + 1 & M) * N, off = (y - R & M) * N; for (let x = 0; x < N; x++) { out[o + x] = s[x]; s[x] += mid[add + x] - mid[off + x]; } }
   return out;
 };
 /** 평균 0, 표준편차 1로 */
 const level = (a) => { let s = 0, q = 0; for (const v of a) { s += v; q += v * v; } const m = s / a.length, d = Math.sqrt(q / a.length - m * m); for (let i = 0; i < a.length; i++) a[i] = (a[i] - m) / d; return a; };
-const make = () => {
-  const rand = dice(7), raw = new Float32Array(N * N).map(() => rand()), disk = (r) => Array.from({ length: 2 * Math.floor(r) + 1 }, (_, i) => { const y = i - Math.floor(r), w = Math.round(Math.sqrt(r * r - y * y)); return /** @type {[number, number, number]} */ ([y, -w, w + 1]); });
-  const big = level(gather(raw, disk(3.4))), small = level(gather(raw, disk(1.6))), high = level(big.map((v, i) => v + small[i] * .6)), area = 13 ** 4, bed = box(box(high)), out = new Uint8Array(N * N * 4);
-  for (let i = 0; i < N * N; i++) { out[i * 4] = 127.5 + high[i] * 31.9; out[i * 4 + 1] = 127.5 + bed[i] / area * 31.9; out[i * 4 + 3] = 255; }
-  const soft = cloud(rand, 64); for (let i = 0; i < N * N; i++) out[i * 4 + 2] = soft[i] * 255;
+/** 난수를 뽑는 데 40ms가 넘게 걸리면 느린 기기다: 결을 절반의 해상도로 만든다. CSS 화소 하나에 한 칸이라 결이 조금 부드러워지지만, 만드는 시간은 절반 아래로 준다 @param {number} [step] 몇 칸마다 하나씩 만들지 */
+const make = (step) => {
+  const from = performance.now(), rand = dice(7), raw = new Float32Array(N * N).map(() => rand()), S = step || (performance.now() - from > 40 ? 2 : 1), n = N / S, R = S === 2 ? 3 : 6, disk = (r) => Array.from({ length: 2 * Math.floor(r) + 1 }, (_, i) => { const y = i - Math.floor(r), w = Math.round(Math.sqrt(r * r - y * y)); return /** @type {[number, number, number]} */ ([y, -w, w + 1]); });
+  const big = level(gather(raw, disk(3.4), S)), small = level(gather(raw, disk(1.6), S)), high = level(big.map((v, i) => v + small[i] * .6)), area = (2 * R + 1) ** 4, bed = box(box(high, n, R), n, R), out = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) { out[i * 4] = 127.5 + high[i] * 31.9; out[i * 4 + 1] = 127.5 + bed[i] / area * 31.9; out[i * 4 + 3] = 255; }
+  const soft = cloud(rand, 64); for (let i = 0; i < n * n; i++) out[i * 4 + 2] = soft[(i / n | 0) * S * N + i % n * S] * 255;
   return out;
 };
 /** 이어지는 부드러운 잡음 (0~1). k: 한 변의 매듭 수 */
@@ -97,4 +98,4 @@ const wear = () => {
   return new Uint8Array(out.buffer);
 };
 if (typeof module !== 'undefined') module.exports = { make, wear, size: N };
-else self.onmessage = ({ data: which }) => { const data = which ? wear() : make(); /** @type {any} */ (self).postMessage({ size: N, data }, [data.buffer]); };
+else self.onmessage = ({ data: which }) => { const data = which ? wear() : make(); /** @type {any} */ (self).postMessage({ size: Math.sqrt(data.length / 4), data }, [data.buffer]); };

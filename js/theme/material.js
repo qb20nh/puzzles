@@ -102,7 +102,7 @@ vec4 paint(float d) {
 
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'material', panes, inside, field, frag, vars, cardVars, board, drops: [['#board.blank > .boardph', { ring: 8, body: 'band' }]], grow: true, rise: true, wave: true, bend: true, still: true,
+  name: 'material', heavy: 2, panes, inside, field, frag, vars, cardVars, board, drops: [['#board.blank > .boardph', { ring: 8, body: 'band' }]], grow: true, rise: true, wave: true, bend: true, still: true,
   colors: (rgb) => ({ slab: rgb('var(--slab)'), band: rgb('var(--band)'), low: rgb('var(--low)') }),
   press: { size: 0, px: 0, lean: 0 },
   springs: { press: [800, 34], open: [380, 31], close: [380, 39], view: [200, 22.6] }, // 공간 용수철 fast(잦아듦 .6)·default(.8)·slow(.8). 닫을 때는 튀지 않는다

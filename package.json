@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun tests/serve.js 8093",
     "typecheck": "bun --bun tsc -p .",
-    "test": "bun tests/stages.js && bun tests/check.js all 1",
+    "test": "bun tests/stages.js && bun tests/governor.js && bun tests/check.js all 1",
     "monkey": "bun tests/monkey.js",
     "race": "bun tests/race.js",
     "stall": "bun tests/stall.js",

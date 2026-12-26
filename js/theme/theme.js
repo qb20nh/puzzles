@@ -5,10 +5,12 @@
 // 무엇도 갑자기 나타나거나 사라지지 않는다: 화면은 밀려 오가고, 창은 누른 단추에서 자라나고, 판은 앞 모습에서 녹아들며 바뀐다.
 // 그동안에도 조작은 바로 듣는다 (진짜 요소는 이미 새 자리에 있고, 그림만 따라간다).
 // 배포한 사이트에서는 js/app/이 한 파일로 묶이므로 여기서 그쪽 모듈을 부르지 않는다
+import { scaler } from './scale.js';
 
 /** 테마 하나가 정하는 것
  * @typedef {object} Skin
  * @property {string} name  <html>에 붙는 클래스
+ * @property {number} heavy  무게: 한 장면을 화소 백만 개로 그리는 데 드는 셈(GFLOP). 느린 기기에서 처음 해상도를 정한다 (scale.js)
  * @property {any[]} panes  띄울 곳. css가 둘 이상이면 모두를 감싸는 한 장. deep: 1은 창, 그보다 작으면 알림. over: 어느 창 위에 있는지. main: 주된 단추, slide: 자리가 바뀌면 미끄러져 간다, twin: 화면을 바꿀 때 서로 이어지는 막대, thumb: 고른 것 표지, plate: 누를 수 없는 바탕 판
  * @property {{ step: (dt: number, now: any) => boolean, values: () => any, sprites?: () => any[], tap?: (x: number, y: number) => boolean }} [air]  풍경 속에서 떠다니는 것. step은 장면마다 움직이고 아직 움직이는지 돌려준다(조작이 멈추면 잦아들어야 한다). values는 셰이더에 넘길 값, sprites는 live 위에 하나씩 얹을 것 [셰이더, 네모, 값, [꼭짓점 수, 벌 수]] (제 꼭짓점 셰이더로 풀잎처럼 여럿을 한 번에 그릴 때만 넷째를 적는다), tap은 빈 곳을 눌렀을 때
  * @property {string} inside  캔버스 안에 있는 단추와 아이콘. 글자는 그려진 내용에서 가져와 얹는다
@@ -122,7 +124,9 @@ const shared = (SCENE, turn) => ({
 const MOVING = ['klotski', 'tilt', 'pipes'];
 
 /** 다음 장면까지 쉰다: 그 사이에 화면이 그려지고 누른 것도 받는다. 탭이 가려져 장면이 오지 않으면 기다리지 않는다 */
-export const breath = () => new Promise((r) => { const go = () => setTimeout(r); requestAnimationFrame(go); setTimeout(go, 80); });
+let shown0 = -1; // 마지막으로 장면을 내보낸 때
+/** 잠깐 쉰다. 앞 장면에서 40ms가 지났으면 다음 장면이 나갈 때까지, 아니면 차례만 넘긴다. 쉴 때마다 장면을 기다리면 장면 하나가 0.1초인 느린 휴대폰에서는 일보다 기다림이 길다 @param {boolean} [frame] 늘 다음 장면까지 */
+export const breath = (frame = false) => new Promise((r) => { if (!frame && performance.now() - shown0 < 40) { setTimeout(r); return; } const go = () => { shown0 = performance.now(); setTimeout(r); }; requestAnimationFrame(go); setTimeout(go, 80); });
 /** 지금 화면의 글을 새 글꼴로 보이지 않게 한 조각씩 배치해 본다. 처음 쓰는 글자는 배치가 느려서, 한꺼번에 바꾸면 0.2초쯤 멈춘다 @param {string} name */
 export const rehearse = async (name) => {
   const host = document.createElement('div'); host.className = 'themeread ' + name; host.inert = true; host.setAttribute('aria-hidden', 'true');
@@ -192,17 +196,17 @@ const fragsOf = (skin) => { const SCENE = sceneOf(skin.field), all = { ...shared
 const laterOf = (skin) => { const SCENE = sceneOf(skin.field), all = skin.frag(SCENE); return { ...Object.fromEntries((skin.apart?.() || []).map((name) => [name, all[name]])), ...skin.board?.frag(SCENE) }; };
 /** 일꾼(js/warm.js)이 먼저 번역해 둘 셰이더들. ready가 맡기는 것과 글자까지 같아야 다시 번역하지 않는다. later: 켠 다음에 와도 되는 것 */
 export const shadersOf = (skin) => ({ vertex: VERT, frags: fragsOf(skin), later: laterOf(skin) });
-/** 켜기 전에 뒤에서 다 마쳐 둘 것: 노이즈(tests/noise.js)를 받고 셰이더를 번역한다. 다 된 다음에 화면을 넘겨받으므로 빈 화면이 비치지 않는다. 돌려주는 것을 start에 넘긴다. idle: 그래픽 쪽이 한가해졌을 때. 그 값의 함수는 일꾼에게 later를 맡기고 다 됐을 때 끝나는 약속을 준다, maps: 테마가 만든 되풀이되는 그림들 { 셰이더에서 쓸 이름: { size, data } } */
-export async function ready(skin, maps = Promise.resolve({}), idle = Promise.resolve(/** @type {(() => Promise<any>)[]} */ ([]))) {
+/** 켜기 전에 뒤에서 다 마쳐 둘 것: 노이즈(tests/noise.js)를 받고 셰이더를 번역한다. 다 된 다음에 화면을 넘겨받으므로 빈 화면이 비치지 않는다. 돌려주는 것을 start에 넘긴다. idle: 그래픽 쪽이 한가해졌을 때. 그 값은 [일꾼에게 later를 맡기고 다 됐을 때 끝나는 약속을 주는 함수, 그래픽 장치의 빠르기], maps: 테마가 만든 되풀이되는 그림들 { 셰이더에서 쓸 이름: { size, data } } */
+export async function ready(skin, maps = Promise.resolve({}), idle = Promise.resolve(/** @type {any[]} */ ([]))) {
   const read = rehearse(skin.name);
   if (!noise) {
     const r = await fetch(new URL('noise.bin', import.meta.url)); if (!r.ok) throw new Error('noise.bin');
     noise = new Uint8Array(await r.arrayBuffer());
   }
-  const [rest] = await idle;
+  const [rest, speed] = await idle;
   // 그래픽 쪽의 대답을 기다려야 하는 것은 셰이더를 맡기기 전에 여기서 묻는다: 맡긴 뒤에 물으면 번역이 끝날 때까지 0.1초쯤 멈춘다
   const rule = ruler(); document.body.append(rule); const tallest = Math.max(innerHeight, rule.offsetHeight); rule.remove();
-  const fit = devicePixelRatio || 1, { canvas, gl } = paper([innerWidth, tallest].map((v) => Math.round(v * fit))); await breath(); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
+  const full = devicePixelRatio || 1, pilot = scaler({ speed, dots: innerWidth * tallest * full * full, heavy: skin.heavy, scenery: !!skin.wall }), fit = full * pilot.page, { canvas, gl } = paper([innerWidth, tallest].map((v) => Math.round(v * fit))); await breath(); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
   const deepColor = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); await breath(); // 색을 16비트로 섞을 수 있는지
   const later = laterOf(skin), linking = compile(gl, VERT, fragsOf(skin)); linking.catch(() => {}); // 잘못되면 아래의 await가 알린다
   // 판을 그리는 것과 skin.apart는 나머지가 끝난 뒤에 번역한다. 무거워서(유리는 1.8초) 이것을 기다리지 않고 켠다: 그사이 조각은 브라우저가 그린 대로 보이다가 서서히 바뀐다
@@ -227,7 +231,7 @@ export async function ready(skin, maps = Promise.resolve({}), idle = Promise.res
     const t = tiles[name] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
   }
-  return { tiles, canvas, glass, show, lid, cover, gl, prog, pieced, deepColor, dot, veil0 };
+  return { tiles, pilot, canvas, glass, show, lid, cover, gl, prog, pieced, deepColor, dot, veil0 };
 }
 
 /** 용수철: 놓으면 살짝 지나쳤다가 돌아온다 */
@@ -367,6 +371,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   let whole = target(), bent = target(), wall = target(), wall2 = target(), lively = target(), windy = true, walled = '', strip = 0; const page = target(), rich = target(), small = [target(), target(), target(), target()]; // 둘은 1/4, 둘은 1/8 크기
   let face = page; // 지금 화면의 내용: 브라우저가 그린 그대로(page)거나, 판을 테마의 재질로 그려 넣은 것(rich)
   let prev = target(), spare = target(), sight = page; const mixed = target(); // sight: 지금 보이는 내용. 바뀌는 동안에는 앞 화면과 새 화면을 섞어 그려 둔 것(mixed)
+  const { pilot } = made, sky = (v) => Math.max(1, Math.round(v / pilot.page * pilot.sky)); // 배율은 scale.js가 정한다
   const pull = spring(0, 0, .0004);
   const grain = tex(); // 노이즈 열여섯 장을 세로로 이어 둔 그림
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 32, 512, 0, gl.RED, gl.UNSIGNED_BYTE, noise); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -384,16 +389,16 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   };
 
   /** 풍경(skin.wall)을 가로띠로 나눠 조금씩 그린다: 한 번에 그리면 느린 기기가 멈춘다. 다 그릴 때까지는 앞의 풍경을 쓴다. 다 되었으면 참 */
-  const STRIPS = 12; let job = /** @type {any} */ (null); // 그리고 있는 풍경: 크기와 색
+  const STRIPS = 12; let cuts = STRIPS, job = /** @type {any} */ (null); // 그리고 있는 풍경: 크기와 색
   for (const s of [wall, wall2]) { gl.bindTexture(gl.TEXTURE_2D, s.t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT); } // 창이 넓어지는 동안 앞의 풍경 바깥은 뒤집어 잇는다
   const scenery = () => {
-    const paint = JSON.stringify(colors), key = [W, H, paint].join(); if (strip >= STRIPS && walled === key) return true;
-    if (!job || strip >= STRIPS || job.paint !== paint) { job = { w: W, h: H, paint }; walled = key; strip = 0; } // 크기만 바뀌었으면 그리던 것을 마저 그린다: 창을 끄는 내내 처음부터 다시 하면 끝나지 않는다
-    const { w, h } = job, y = Math.floor(h * strip / STRIPS), values = { wall: grain, view: [w, h] }; room(wall2, w, h, true); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, w, Math.ceil(h * (strip + 1) / STRIPS) - y);
+    const paint = JSON.stringify(colors), key = [sky(W), sky(H), paint].join(); if (strip >= cuts && walled === key) return true;
+    if (!job || strip >= cuts || job.paint !== paint) { job = { w: W, h: H, paint, tw: sky(W), th: sky(H) }; cuts = Math.ceil(STRIPS * sky(W) * sky(H) / W / H); /* 화소가 적으면 그만큼 적게 나눈다 */ walled = key; strip = 0; } // 크기만 바뀌었으면 그리던 것을 마저 그린다: 창을 끄는 내내 처음부터 다시 하면 끝나지 않는다
+    const { w, h, tw, th } = job, y = Math.floor(th * strip / cuts), values = { wall: grain, view: [w, h] }; room(wall2, tw, th, true); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, tw, Math.ceil(th * (strip + 1) / cuts) - y);
     pass('wall', wall2, [0, 0, w, h], values);
     if (skin.layers) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); for (const name of skin.layers) pass(name, wall2, [0, 0, w, h], values); }
     gl.disable(gl.SCISSOR_TEST);
-    if (++strip < STRIPS) return false;
+    if (++strip < cuts) return false;
     [wall, wall2] = [wall2, wall]; return walled === key;
   };
 
@@ -444,7 +449,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     scrolled = y; stale = true; canvas.updateElementGeometry(world, { canvasTransform: new DOMMatrix([1, 0, 0, 1, 0, -y]) });
   };
   const size = () => {
-    const d = devicePixelRatio || 1, w = root.clientWidth, h = innerHeight, tallest = Math.max(h, rule.offsetHeight);
+    const d = (devicePixelRatio || 1) * pilot.page, w = root.clientWidth, h = innerHeight, tallest = Math.max(h, rule.offsetHeight);
     if (!W || d !== dpr || w !== wide || tallest !== full) {
       dpr = d; wide = w; full = tallest; W = Math.round(w * d); H = Math.round(full * d); for (const c of [canvas, glass, lid]) c.style.height = H / d + 'px'; high = sill1 = seenNow(); glide = false; floor.style.height = high + 'px'; if (canvas.width !== W) canvas.width = W; if (canvas.height !== H) canvas.height = H; for (const c of [glass, lid]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } // 같은 크기라도 다시 적으면 그래픽 쪽의 대답을 기다린다
      
@@ -581,6 +586,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   let until = 0, last = 0, frame = 0, remeasure = true, draws = 0, hold = [0, 0];
   /** ms 동안 이어서 그린다 (0이면 한 번) */
   const wake = (ms) => { until = Math.max(until, performance.now() + ms); remeasure = true; next(); };
+  let flowing = false, spent = 0; // 움직임이 이어지는 중인지, 앞 장면부터 스크립트가 일한 시간
   const next = () => { if (!frame && !stop.signal.aborted) frame = requestAnimationFrame(tick); };
   const pace = skin.pace || { hot: 160, came: 220, left: skin.grow ? 100 : 220, sheet: 200 };
   /** 떠 있는 것이 나타나고 사라지는 정도. 화면이 녹아들며 바뀌는 동안에는 내용(셰이더의 content)과 같은 정도로 */
@@ -594,7 +600,12 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
       if (laid === 2) canvas.requestPaint(); else if (!laid++) { measure(); for (const p of [...panes, ...keys.values()]) if (p.want) { p.on = 1; if (p.deep === 1) p.morph.x = 1; } breath().then(() => { laid = 2; wake(0); }); } // 처음부터 다 나타난 모습으로
       return;
     }
-    const now = performance.now(), dt = now - last < 100 ? Math.min(34, now - last) : 16; last = now;
+    if (laid === 4) { again = true; return; } // 앞 장면이 나간 다음에 잇는다
+    const now = performance.now(), gap = now - last;
+    if (flowing && pilot.skip(gap)) { next(); return; }
+    const tuned = flowing && gap < 3000 && !doc.hidden && pilot.frame(gap, spent, now); spent = 0;
+    if (tuned || (pilot.page * (devicePixelRatio || 1) !== dpr && W)) { if (!trans && !held && !pressed) size(); stale = windy = true; } // 하늘은 바로, 글이 있는 화면은 바뀜과 끌기가 끝난 다음에 바꾼다
+    const dt = gap < 100 ? Math.min(34, gap) : 16; last = now;
     let moving = now < until; const go1 = (v) => { moving = v || moving; };
     go1(follow(dt)); place();
     const barUp = thumb.classList.contains('show') ? 1 : 0, barWide = held || thumb.matches(':hover') ? 10 : 7;
@@ -638,10 +649,10 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
       trans.far1 = q.bottom <= 0 || q.top >= high; trans.card = !trans.far1 ? [q.left, q.top, q.width, q.height] : [wide * .06, high * .06, wide * .88, high * .88];
     }
     if (pull.x || pull.to) { pull.to = 0; go1(pull.step(dt, 300, 30)); }
-    if (skin.air && skin.air.step(dt, { wide, high: full, dpr, scrolled, view: viewOf(), mouse, idle: now - touched, calm: calm.matches, cheer: !!doc.querySelector('#done[open]') })) moving = blurry = windy = true;
+    if (skin.air && skin.air.step(dt, { wide, high: full, dpr, scrolled, view: viewOf(), mouse, idle: now - touched, calm: calm.matches || pilot.still, cheer: !!doc.querySelector('#done[open]') })) moving = blurry = windy = true;
     if (bits && bits.step(dt)) moving = stale = true;
     dress();
-    canvas.requestPaint();
+    canvas.requestPaint(); flowing = moving; spent += performance.now() - now;
     if (moving) next();
   };
   /** 커지는 상자 안에 있는 창 */
@@ -788,13 +799,21 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     const box = (k, m) => [(x - m * k) * dpr, (y - m * k) * dpr, (w + 2 * m * k) * dpr, (h + 2 * m * k) * dpr];
     pass('print', whole, box(w / rest[2], 40), { from: s.to.t, rest: rest.map((v) => v * dpr), rect: box(1, 0), on: smooth(0, 1, p.on) }); return true;
   };
-  let laid = 0; // 자리를 처음 재었는지 (1: 재었다, 2: 마지막으로 펼친 것을 옮길 차례, 3: 그려도 된다)
+  /** 그래픽 쪽에 맡긴 일이 끝나면 끝난다. 끝나기 전에 화면으로 옮기면(show.drawImage) 그동안 멈춘다: 첫 장면은 느린 휴대폰에서 0.3초였다 */
+  const settled = async () => {
+    const began = performance.now(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    for (; sync && !stop.signal.aborted && performance.now() - began < 1000 && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED;) await new Promise((r) => setTimeout(r, 8));
+    gl.deleteSync(sync); return performance.now() - began;
+  };
+  let slowed = 0, again = false, missed = false; // 느린 장면이 남은 수, 기다리는 동안 그릴 일이 생겼는지, 그것이 내용이 바뀐 것인지
+  let unfolded = 0, laid = 0; // 자리를 처음 재었는지 (1: 재었다, 2: 마지막으로 펼친 것을 옮길 차례, 3: 그려도 된다, 4: 첫 장면을 맡기고 그래픽 쪽이 끝내기를 기다린다, 5: 화면에 나갔다)
   const draw = (e) => {
     if (!W) return; // 아직 크기를 정하기 전
     // 접어 둔 카드를 다 펼칠 때까지는 덮개에 가려 보이지 않으므로 그리지 않고 옮기기만 한다. 처음 나오는 글자와 그림이 많을수록 옮기기가 오래 멈춘다(한꺼번에 하면 느린 휴대폰에서 0.3초): 걸린 시간을 보며 몇 개씩 펼친다
-    if (folds.length) { const t = performance.now(); if (!hand) pour(); let n = 4; do { unfold(1); void world.offsetHeight; } while (--n && folds.length && performance.now() - t < 16); wake(0); return; }
+    if (folds.length) { const t = performance.now(); if (!hand) pour(); const share = clamp((t - unfolded) / 3, 16, 40); let n = 8; do { unfold(1); void world.offsetHeight; } while (--n && folds.length && performance.now() - t < share); unfolded = performance.now(); wake(0); return; } // 장면이 느린 기기에서는 한 장면에 더 펼친다
+    if (laid === 4) { missed ||= !!e.changedElements?.length; again = true; return; }
     if (laid < 3) { if (laid === 2) { if (!hand) pour(); laid = 3; wake(0); } return; }
-    const changed = e.changedElements && e.changedElements.length;
+    const began = performance.now(), changed = missed || e.changedElements && e.changedElements.length; missed = false;
     place(); hand?.begin();
     if (stale || changed || (hand && hand.again)) {
       // 누른 뒤에 판이 바뀌었으면 앞 모습에서 짧게 녹아든다
@@ -809,8 +828,8 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); sight = face;
     if (go[2] < 1) { room(mixed, W, H, face === rich); pass('flat', mixed, [0, 0, W, H], {}); sight = mixed; }
     if (skin.wall) { const old = wall; if (!scenery()) next(); if (wall !== old) stale = windy = true; }
-    if (skin.live && prog[skin.live(colors)] && (windy || soak || lively.w !== W || lively.h !== H)) {
-      windy = false; stale = true; room(lively, W, H, true); pass(skin.live(colors), lively, [0, 0, W, H], { wall: wall.t });
+    if (skin.live && prog[skin.live(colors)] && (windy || soak || lively.w !== sky(W) || lively.h !== sky(H))) {
+      windy = false; stale = true; room(lively, sky(W), sky(H), true); pass(skin.live(colors), lively, [0, 0, W, H], { wall: wall.t });
       if (colors.airy > 0 && skin.air?.sprites) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); for (const [name, box, values, many] of skin.air.sprites()) if (prog[name]) pass(name, lively, box, values, many); gl.disable(gl.BLEND); }
     }
     if (typeof skin.still === 'function' ? skin.still(panes) : skin.still) { stale = false; blurry = true; }
@@ -881,8 +900,10 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     for (const p of panes) if (p.deep && p.deep !== 1 && !(p.on > .003 && print(p, lay))) { lay(p); if (hand && p.on > 0) hand.over(p.els[0], { W, H, dpr, box: shape(p).box, on: smooth(0, 1, p.on) }); }
     if (hand) { hand.again = hand.busy(); if (hand.again) wake(0); }
     for (const name of ['last', 'last2']) if (prog[name]) { room(bent, W, H, true); gl.disable(gl.BLEND); pass(name, bent, [0, 0, W, H], { from: whole.t, dim: dim * skin.dim(dark.matches), edge: hold.map((v) => v * dpr), fade }); [whole, bent] = [bent, whole]; }
-    gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); show.drawImage(canvas, 0, 0); drawBar(); lower(); drawn(); // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다
-    draws++;
+    const out = () => { gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); const t = performance.now(); show.drawImage(canvas, 0, 0); if (performance.now() - t > 40) slowed = 30; drawBar(); lower(); drawn(); };
+    if (laid === 5 && !slowed) out(); else { again = laid !== 5; slowed = Math.max(0, slowed - 1); laid = 4; const size1 = whole.w + 'x' + whole.h, sheet = whole; settled().then((ms) => { if (stop.signal.aborted) return; if (ms > 40) slowed = 30; laid = 5; if (whole === sheet && size1 === W + 'x' + H) out(); else { stale = true; again = true; } if (again) wake(0); }); } // 화면으로 옮기다 0.04초 넘게 멈춘 기기에서는 다 그려진 다음에 옮긴다: 그동안에도 누른 것을 받는다
+    // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다
+    draws++; spent += performance.now() - began;
   };
   let near1 = 0;
   // 작은 유리는 뒤가 반대로 어둡거나 밝아지면 글자색까지 뒤집는다. 뒤의 밝기는 줄인 그림에서 기다리지 않고 읽는다 (바로 읽으면 화면이 멈칫한다)
@@ -1075,7 +1096,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   if (skin.wall) for (let many = 1, done = false, from = performance.now(); ;) {
     for (let i = 0; i < many && !done; i++) done = scenery();
     if (done) break;
-    await breath(); const now = performance.now(); many = now - from < 24 ? many + 1 : 1; from = now;
+    await breath(true); const now = performance.now(); many = now - from < 24 ? many + 1 : 1; from = now;
   }
   doc.dispatchEvent(new Event('pz-look')); // 판을 새 자리와 새 굵기에 맞춘다 (PZ.crisp)
   // 크롬도 오려 내기와 마스크를 처음 쓸 때 그래픽을 준비하느라 0.1초쯤 멈춘다. 창을 여는 순간이 아니라 켜는 순간에 하도록, 보이지 않게 한 번 써 둔다

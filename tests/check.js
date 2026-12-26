@@ -38,7 +38,7 @@ if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join
   const zip = (f) => require('zlib').brotliCompressSync(fs.readFileSync(at(f)), { params: { [require('zlib').constants.BROTLI_PARAM_QUALITY]: 4 } }).length;
   const src = fs.readFileSync(at('js/app/theme.js'), 'utf8'), flat = (f) => fs.statSync(at('js/theme/' + f)).size;
   const size = (what, bytes, said) => { const kb = bytes / 1024; if (!(Math.abs(kb - said) <= 1.5)) { console.log(`${what}의 크기는 ${kb.toFixed(1)}KB인데 ${said}KB라고 적혀 있습니다 (js/app/theme.js)`); fail++; } };
-  size('테마 공통 파일', zip('js/theme/theme.js') + zip('js/theme/theme.css') + flat('noise.bin'), +(/SHARED = (\d+)/.exec(src) || [])[1]);
+  size('테마 공통 파일', zip('js/theme/theme.js') + zip('js/theme/scale.js') + zip('js/theme/theme.css') + flat('noise.bin'), +(/SHARED = (\d+)/.exec(src) || [])[1]);
   size('판의 조각 파일', zip('js/theme/pieces.js'), +(/BITS = (\d+)/.exec(src) || [])[1]);
   const kinds = [...src.matchAll(/^  (\w+): \{ title: '([^']+)'.*kb: (\d+) \}/gm)];
   for (const [, name, title, kb] of kinds) size(title + ' 테마', fs.readdirSync(at('js/theme')).filter((f) => f.startsWith(name)).reduce((sum, f) => sum + (f.endsWith('.woff2') ? flat(f) : zip('js/theme/' + f)), 0), +kb);

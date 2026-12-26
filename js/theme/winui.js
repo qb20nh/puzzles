@@ -76,7 +76,7 @@ vec4 paint(float d) {
 
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'winui', panes, inside, field, frag, pop: 1.05, enter: 40, pace: { hot: 83, came: 167, left: 83, sheet: 83 },
+  name: 'winui', heavy: 1.6, panes, inside, field, frag, pop: 1.05, enter: 40, pace: { hot: 83, came: 167, left: 83, sheet: 83 },
   board, drops: [['#board.blank > .boardph', { ring: 8, body: 'card', near: [0, .5, 9, .06] }]],
   still: (all) => !all.some((p) => (p.hang || (p.deep && p.deep !== 1)) && (p.on > 0 || p.want)), // 비치는 판이 떠 있을 때만 뒤를 흐린다
   colors: (rgb, { solid, sharp }) => ({ slab: rgb('var(--slab)'), mica: rgb('var(--mica)'), main: rgb('var(--main)'), soaked: solid || sharp ? 0 : .045, dusty: solid || sharp ? 0 : 1, rule: [...rgb('var(--tone)'), .09] }),

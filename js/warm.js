@@ -28,6 +28,19 @@ const compile = async (gl, vertex, frags, tell) => {
   for (const p of kept) gl.getProgramParameter(p, gl.LINK_STATUS); // 물어봐야 크롬이 번역한 것을 기억해 둔다
   tell(1);
 };
+/** 그래픽 장치의 빠르기(GFLOPS, 어림). 느린 휴대폰에서 해상도를 낮출지 정한다 (js/theme/scale.js). 곱하고 더하기를 1억 번 하는 네모를 그려, 다 됐다는 대답이 올 때까지를 재고, 한 점만 그렸을 때의 시간(대답이 오가는 시간)을 뺀다.
+    세 번 가운데 가장 빠른 것을 쓴다: 쉬던 장치는 처음에 느리고, 다른 일과 겹치기도 한다 */
+const speedOf = () => {
+  const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, '#version 300 es\nprecision highp float;' + text); gl.compileShader(s); return s; }, p = gl.createProgram(), t = gl.createTexture(), f = gl.createFramebuffer(), N = 128, LOOPS = 384;
+  gl.attachShader(p, shader(gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., 0, 1); }'));
+  gl.attachShader(p, shader(gl.FRAGMENT_SHADER, `uniform float k; out vec4 o; void main() { vec4 a = gl_FragCoord * .001 + k, b = a.yzwx; for (int i = 0; i < ${LOOPS}; i++) { a = a * b + k; b = b * a + k; } o = a + b; }`));
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return 0;
+  gl.useProgram(p); gl.uniform1f(gl.getUniformLocation(p, 'k'), .3); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, N, N); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  const draw = (size) => { const from = performance.now(); gl.viewport(0, 0, size, size); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - from; };
+  draw(1); const least = (size) => Math.min(draw(size), draw(size), draw(size)), best = least(N) - least(1); // 한 점을 먼저 그려 셰이더를 준비시킨다
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(t); gl.deleteProgram(p);
+  return 16 * N * N * LOOPS / 1e6 / Math.max(best, .02);
+};
 let later = () => {};
 onmessage = ({ data }) => { // 그래픽 쪽이 한가한지 다시 묻거나(js/app/theme.js의 quiet), 셰이더를 맡기거나, 미뤄 둔 것(later)을 시작하라고 한다
   if (!data) { answer(); return; }
@@ -35,6 +48,6 @@ onmessage = ({ data }) => { // 그래픽 쪽이 한가한지 다시 묻거나(js
   const { vertex, frags, later: after = {} } = data;
   later = () => (gl ? compile(gl, vertex, after, (part) => { if (part === 1) postMessage({ rest: true }); }) : postMessage({ rest: true }));
   if (!gl) { postMessage({ part: 1 }); return; }
-  compile(gl, vertex, frags, (part) => postMessage({ part }));
+  compile(gl, vertex, frags, (part) => { if (part === 1) { const speed = speedOf(); postMessage({ part, speed }); } else postMessage({ part }); });
 };
 answer();

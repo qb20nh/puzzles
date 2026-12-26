@@ -67,6 +67,7 @@ bun run dev                   # http://localhost:8093
 ```
 bun run check                 # 커밋 전에: 아래의 readme, typecheck, 스테이지 진행, 퍼즐, 대비 검사를 모두
 bun tests/stages.js           # 스테이지 고르기와 진행의 논리만 (브라우저 없이)
+bun tests/governor.js         # 테마의 해상도 조절을 여러 기기로 흉내 내어 봄 (브라우저 없이)
 bun run readme                # README의 퍼즐 표, index.html의 카드와 첫 화면 CSS를 다시 만듦
 bun run typecheck             # 타입
 bun tests/check.js hashi 10   # 한 퍼즐만 10번 (all이면 모두)
@@ -94,7 +95,7 @@ CI는 `check`만 돌립니다. 화면 쪽(`js/app/`, `js/common.js`, `js/theme/`
 | `js/warm.js` | 테마를 켤 때 멈추지 않게 그래픽 장치를 깨우고 셰이더를 번역해 두는 일꾼 |
 | `js/boot.js` | 앱이 오기 전에 빈 판과 "불러오는 중"을 먼저 보이는 스크립트. `index.html`에 들어갑니다 |
 | `js/app/` | 화면: 목록, 푸는 판, 스테이지 고르기, 저장 |
-| `js/theme/` | 테마. `theme.js`가 공통 엔진이고 레트로(`c64.js`)만 따로 그립니다 |
+| `js/theme/` | 테마. `theme.js`가 공통 엔진, `scale.js`가 해상도 조절이고 레트로(`c64.js`)만 따로 그립니다 |
 | `sw.js` | 오프라인용 서비스 워커 |
 | `icons/all.svg` | 목록 아이콘. `tests/icons.js`에서 만드므로 손으로 고치지 않습니다 |
 

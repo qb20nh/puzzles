@@ -136,7 +136,7 @@ const scenery = ({ pad, kit, rgb, w, h, world, night, of }) => {
 };
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'crayon', panes, loose: true, inside: '.themenone', field, frag, turn, still: true, pop: .93, pace: { hot: 190, came: 220, left: 140, sheet: 130 },
+  name: 'crayon', heavy: 4.2, panes, loose: true, inside: '.themenone', field, frag, turn, still: true, pop: .93, pace: { hot: 190, came: 220, left: 140, sheet: 130 },
   colors: (rgb) => ({ wash: rgb('var(--wash)'), dusty: 0 }),
   press: { size: -.05, px: -4, lean: 0 },
   springs: { press: [900, 30], open: [420, 24], close: [900, 60], view: [420, 41] }, // 창은 종이를 탁 붙이듯 조금 튄다

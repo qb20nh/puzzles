@@ -14,7 +14,7 @@ const THEMES = {
   aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, parts: [], kb: 29 },
 };
 const BITS = 10; // 판의 조각을 그리는 파일(js/theme/pieces.js)의 크기(KB). bits가 있는 테마들이 함께 쓴다
-const SHARED = 59; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
+const SHARED = 64; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 수와 kb는 tests/check.js가 확인한다
 /** 머티리얼 테마의 색. 값은 색상(oklch)이고 0보다 작으면 퍼즐마다 다르다 */
 const TONES = { 파랑: 258, 청록: 200, 초록: 150, 노랑: 95, 주황: 55, 빨강: 25, 분홍: 350, 보라: 300, '퍼즐마다 다르게': -1 };
 
@@ -115,7 +115,7 @@ const styles = (name) => new Promise((resolve, reject) => {
 const ahead = (name) => {
   const t = THEMES[name], list = [...t.parts]; let came = 0;
   if (name !== 'c64') list.push('noise.bin');
-  list.push('theme.js');
+  list.push('theme.js', 'scale.js');
   if (t.bits) list.push('pieces.js');
   if (t.font && !windows) list.push('glass.woff2');
   for (const file of list) {
@@ -132,28 +132,28 @@ const painted = () => new Promise((resolve) => {
   setTimeout(resolve, 6000);
   try { new PerformanceObserver((_, o) => { o.disconnect(); resolve(0); }).observe({ type: 'paint', buffered: true }); } catch (e) { resolve(0); }
 });
-let warm = /** @type {{ awake: Promise<any>, quiet: (wanted: () => boolean) => Promise<void>, compile: (shaders: any, tell: (part: number) => void) => Promise<(() => Promise<any>)[]>, rest: () => void } | null} */ (null);
+let warm = /** @type {{ awake: Promise<any>, quiet: (wanted: () => boolean) => Promise<void>, compile: (shaders: any, tell: (part: number) => void) => Promise<any[]>, rest: () => void } | null} */ (null);
 /** 그래픽 장치를 뒤에서 깨운다 (까닭은 js/warm.js에). 테마 창을 열 때 시작해, 고를 때는 끝나 있게 한다. 깨우지 못해도 화면에서 여는 것이 느릴 뿐이므로 알리지 않는다 */
 const wakeGL = () => {
   if (warm) return warm;
   let w = /** @type {Worker | null} */ (null);
-  let answered = (_) => {}, parts = (_) => {}, dead = () => {}, all = () => {}, last = /** @type {Promise<any>} */ (Promise.resolve());
+  let answered = (_) => {}, parts = (/** @type {number} */ _, /** @type {number} */ __) => {}, dead = () => {}, all = () => {}, last = /** @type {Promise<any>} */ (Promise.resolve());
   const awake = new Promise((resolve) => {
     const hang = setTimeout(() => { w?.terminate(); w = null; resolve(0); dead(); all(); }, 4000); // 일꾼의 파일이 매달렸다: 기다리지 않고 화면이 스스로 한다
     answered = (v) => { clearTimeout(hang); resolve(v); };
     try {
       w = new Worker(scriptURL('js/warm.js'));
-      w.onmessage = ({ data }) => { if (data?.part) parts(data.part); else if (data?.rest) all(); else answered(data?.took || 0); };
+      w.onmessage = ({ data }) => { if (data?.part) parts(data.part, data.speed); else if (data?.rest) all(); else answered(data?.took || 0); };
       w.onerror = () => { w = null; answered(0); dead(); all(); };
     } catch (e) { resolve(0); }
   });
-  /** 셰이더를 뒤에서 먼저 번역해 둔다. 너무 오래 걸리면 그냥 넘어간다: 화면이 스스로 번역한다. 돌려주는 것은 나중에 와도 되는 것(later)을 시작하는 함수다: 저절로 시작하면 quiet가 그것까지 기다리고, 화면이 WebGL을 열다가 멈춘다 */
+  /** 셰이더를 뒤에서 먼저 번역해 둔다. 너무 오래 걸리면 그냥 넘어간다: 화면이 스스로 번역한다. 돌려주는 것은 [나중에 와도 되는 것(later)을 시작하는 함수, 그래픽 장치의 빠르기]다. 함수로 주는 까닭: 저절로 시작하면 quiet가 그것까지 기다리고, 화면이 WebGL을 열다가 멈춘다 */
   const compile = (shaders, tell) => (last = new Promise((resolve) => {
-    const rest = [() => (last = new Promise((r) => { all = () => r(undefined); setTimeout(all, 8000); if (w) w.postMessage('later'); else all(); }))];
+    const rest = /** @type {any[]} */ ([() => (last = new Promise((r) => { all = () => r(undefined); setTimeout(all, 8000); if (w) w.postMessage('later'); else all(); }))]);
     if (!w) { resolve(rest); return; }
     const late = setTimeout(() => resolve(rest), 8000);
     dead = () => { clearTimeout(late); resolve(rest); };
-    parts = (part) => { tell(part); if (part === 1) dead(); };
+    parts = (part, speed) => { tell(part); if (part === 1) { rest[1] = speed; dead(); } };
     w.postMessage(shaders);
   }));
   /** 그래픽 쪽이 한가해질 때까지 기다린다. 브라우저를 막 열면 화면을 처음 그릴 셰이더를 준비하느라 1~2초 동안 0.2~0.7초짜리 일이 줄줄이 이어진다.

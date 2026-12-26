@@ -172,7 +172,7 @@ const glint = (brand, { dpr, colors, turn }) => {
 
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'glass', panes, inside, field, frag, drops, board, glint, off: () => { lit?.remove(); lit = null; },
+  name: 'glass', heavy: 3.2, panes, inside, field, frag, drops, board, glint, off: () => { lit?.remove(); lit = null; },
   colors: (rgb, { solid, sharp, options }) => { // options.clear: 사용자가 고른 것, 없으면 기기의 설정 (js/app/theme.js)
     const hue = (h) => rgb('oklch(var(--field-l) var(--field-c) ' + h + ')');
     return { hue: [...hue(285), ...hue(195), ...hue(45)], tint: sharp ? 0 : TINT, dusty: sharp ? 0 : 1, fill: sharp ? 1 : options.clear ? 0 : .9 };

@@ -248,7 +248,7 @@ dropOldSaves();
 window.addEventListener('hashchange', route);
 route();
 booted = true;
-startTheme();
+const themed = startTheme();
 settled.then(readyCards);
 warmUp(!!session.current());
 
@@ -262,7 +262,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const conn = /** @type {any} */ (navigator).connection;
   const saving = !!(conn && conn.saveData), slowNet = !!(conn && /2g|3g/.test(conn.effectiveType || ''));
   const loaded = new Promise((r) => { if (document.readyState === 'complete') r(undefined); else window.addEventListener('load', r); });
-  Promise.all([loaded, settled]).then(() => {
+  Promise.all([loaded, settled, themed]).then(() => {
     navigator.serviceWorker.register(scriptURL('sw.js')).then(() => navigator.serviceWorker.ready).then((reg) => {
       // 씨앗 표는 작으므로(모두 85KB) 받아 두고, 빠른 연결이면 남은 퍼즐 파일도 조용히 받아 두어 어느 퍼즐이든 바로, 오프라인에서도 열리게 한다.
       // 데이터 절약 모드에서는 아무것도 미리 받지 않는다 (열어 본 퍼즐만 저장된다)

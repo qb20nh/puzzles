@@ -3,8 +3,9 @@
 const gl = new OffscreenCanvas(4, 4).getContext('webgl2', { alpha: false, antialias: false, depth: false });
 gl?.getExtension('EXT_color_buffer_float');
 const answer = () => {
+  const from = performance.now();
   if (gl) { gl.clear(gl.COLOR_BUFFER_BIT); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } // 읽어 와야 그린 것이 끝날 때까지 기다린다
-  postMessage(!!gl);
+  postMessage({ took: performance.now() - from }); // 그래픽 쪽이 대답하기까지의 시간. 화면 쪽에서 재면 화면이 바쁜 것까지 들어간다
 };
 // 셰이더도 여기서 먼저 번역한다. 크롬은 번역한 것을 그래픽 연결끼리 나눠 쓰므로, 화면이 같은 글을 다시 맡기면 1초 걸릴 것이 0.1초에 끝난다.
 // 브라우저가 화면을 처음 그리느라 바쁜 동안에도 번역은 다른 줄에서 돌아, 그동안 기다리기만 하던 시간(1초쯤)이 없어진다. 잘못된 셰이더는 화면이 다시 번역하며 알린다
@@ -27,10 +28,13 @@ const compile = async (gl, vertex, frags, tell) => {
   for (const p of kept) gl.getProgramParameter(p, gl.LINK_STATUS); // 물어봐야 크롬이 번역한 것을 기억해 둔다
   tell(1);
 };
-onmessage = ({ data }) => { // 그래픽 쪽이 한가한지 다시 묻거나(js/app/theme.js의 quiet), 셰이더를 맡긴다
+let later = () => {};
+onmessage = ({ data }) => { // 그래픽 쪽이 한가한지 다시 묻거나(js/app/theme.js의 quiet), 셰이더를 맡기거나, 미뤄 둔 것(later)을 시작하라고 한다
   if (!data) { answer(); return; }
-  const { vertex, frags, later = {} } = data;
-  if (!gl) { postMessage({ part: 1 }); postMessage({ rest: true }); return; }
-  compile(gl, vertex, frags, (part) => postMessage({ part })).then(() => compile(gl, vertex, later, (part) => { if (part === 1) postMessage({ rest: true }); })); // 켠 다음에 와도 되는 것(later)은 뒤에
+  if (data === 'later') { later(); return; }
+  const { vertex, frags, later: after = {} } = data;
+  later = () => (gl ? compile(gl, vertex, after, (part) => { if (part === 1) postMessage({ rest: true }); }) : postMessage({ rest: true }));
+  if (!gl) { postMessage({ part: 1 }); return; }
+  compile(gl, vertex, frags, (part) => postMessage({ part }));
 };
 answer();

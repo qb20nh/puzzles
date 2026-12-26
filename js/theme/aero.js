@@ -485,7 +485,7 @@ const ORBS = [232, 145, 62, 200, 300, 105, 20], orbOf = (i) => ORBS[(i + (i >> 1
 
 /** @type {import('./theme.js').Skin} */
 const skin = {
-  name: 'aero', panes, inside, field, air, frag, wall: true, layers: ['shore', 'town', 'hills'], live: (colors) => 'live' + colors.day, pop: .93, enter: 36, pace: { hot: 170, came: 220, left: 140, sheet: 190 },
+  name: 'aero', panes, inside, field, air, frag, wall: true, layers: ['shore', 'town', 'hills'], live: (colors) => 'live' + colors.day, apart: () => ['cloud', 'polar', 'mill', 'grass', 'butterfly', 'bubble', matchMedia('(prefers-color-scheme: dark)').matches ? 'live1' : 'live0'], pop: .93, enter: 36, pace: { hot: 170, came: 220, left: 140, sheet: 190 },
   drops: [['#board.blank > .boardph, #board:not(.blank) > .board', { mine: true }]],
   colors: (rgb, { solid, sharp }) => {
     const night = rgb('var(--ink)')[0] > .5, L = night ? LIMITS.dark : LIMITS.light, plain = solid || sharp; night1 = night;

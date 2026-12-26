@@ -15,6 +15,7 @@
  * @property {string[]} [layers]  wall 위에 차례로 겹칠 셰이더의 이름. 복잡한 풍경은 겹으로 나눠야 번역이 동시에 되어 빨리 켜진다
  * @property {boolean} [wall]  셰이더 wall로 그린 풍경을 크기나 색이 바뀔 때 한 번만 그려 두고, field에서 wall로 읽는다 (그리기 무거운 바탕)
  * @property {(colors: any) => string} [live]  wall을 읽어 움직이는 풍경을 그리는 셰이더의 이름 (색에 따라 다른 것을 쓸 수 있다). air가 움직일 때만 한 번 그려 두고, field는 그것을 wall로 읽는다 (여러 셰이더에 넣으면 번역이 그만큼 길어진다)
+ * @property {() => string[]} [apart] 뒤로 미뤄 번역할 셰이더의 이름들: 풍경 위에 얹는 것(air.sprites)과 지금은 쓰지 않는 것(낮에는 밤의 하늘)
  * @property {string} field  바탕을 칠하는 GLSL: vec3 field(vec2 p)
  * @property {(scene: string) => Record<string, string | string[]>} frag  셰이더 ([꼭짓점 셰이더, 셰이더]로 적으면 제 꼭짓점 셰이더를 쓴다). page(내용을 화면에 까는 것)는 꼭 있어야 한다. over가 있으면 내용과 카드 위, 떠 있는 단추 아래에 덧그린다 (제자리에 있는 막대 바탕). last가 있으면 다 그린 화면(from)을 마지막에 한 번 거른다 (last2, last3이 있으면 앞의 결과를 이어서)
  * @property {(rgb: (css: string) => number[], state: { solid: boolean, sharp: boolean, options: any }) => any} colors  셰이더에 넘길 색
@@ -186,11 +187,13 @@ export const paper = (size) => {
 
 let noise = /** @type {Uint8Array | null} */ (null);
 /** 테마의 셰이더 전부 (공통 + 테마 것) */
-const fragsOf = (skin) => { const SCENE = sceneOf(skin.field); return { ...shared(SCENE, skin.turn), ...skin.frag(SCENE) }; };
-/** 일꾼(js/warm.js)이 먼저 번역해 둘 셰이더들. ready가 맡기는 것과 글자까지 같아야 다시 번역하지 않는다. later: 켠 다음에 와도 되는 것 (판의 조각) */
-export const shadersOf = (skin) => ({ vertex: VERT, frags: fragsOf(skin), later: skin.board ? skin.board.frag(sceneOf(skin.field)) : {} });
-/** 켜기 전에 뒤에서 다 마쳐 둘 것: 노이즈(tests/noise.js)를 받고 셰이더를 번역한다. 다 된 다음에 화면을 넘겨받으므로 빈 화면이 비치지 않는다. 돌려주는 것을 start에 넘긴다. idle: 그래픽 쪽이 한가해졌을 때. 그 값의 약속은 일꾼이 later까지 번역했을 때, maps: 테마가 만든 되풀이되는 그림들 { 셰이더에서 쓸 이름: { size, data } } */
-export async function ready(skin, maps = Promise.resolve({}), idle = Promise.resolve(/** @type {Promise<any>[]} */ ([]))) {
+const fragsOf = (skin) => { const SCENE = sceneOf(skin.field), all = { ...shared(SCENE, skin.turn), ...skin.frag(SCENE) }; for (const name of skin.apart?.() || []) delete all[name]; return all; };
+/** 켠 다음에 번역해도 되는 것: 판의 조각과 skin.apart */
+const laterOf = (skin) => { const SCENE = sceneOf(skin.field), all = skin.frag(SCENE); return { ...Object.fromEntries((skin.apart?.() || []).map((name) => [name, all[name]])), ...skin.board?.frag(SCENE) }; };
+/** 일꾼(js/warm.js)이 먼저 번역해 둘 셰이더들. ready가 맡기는 것과 글자까지 같아야 다시 번역하지 않는다. later: 켠 다음에 와도 되는 것 */
+export const shadersOf = (skin) => ({ vertex: VERT, frags: fragsOf(skin), later: laterOf(skin) });
+/** 켜기 전에 뒤에서 다 마쳐 둘 것: 노이즈(tests/noise.js)를 받고 셰이더를 번역한다. 다 된 다음에 화면을 넘겨받으므로 빈 화면이 비치지 않는다. 돌려주는 것을 start에 넘긴다. idle: 그래픽 쪽이 한가해졌을 때. 그 값의 함수는 일꾼에게 later를 맡기고 다 됐을 때 끝나는 약속을 준다, maps: 테마가 만든 되풀이되는 그림들 { 셰이더에서 쓸 이름: { size, data } } */
+export async function ready(skin, maps = Promise.resolve({}), idle = Promise.resolve(/** @type {(() => Promise<any>)[]} */ ([]))) {
   const read = rehearse(skin.name);
   if (!noise) {
     const r = await fetch(new URL('noise.bin', import.meta.url)); if (!r.ok) throw new Error('noise.bin');
@@ -201,9 +204,9 @@ export async function ready(skin, maps = Promise.resolve({}), idle = Promise.res
   const rule = ruler(); document.body.append(rule); const tallest = Math.max(innerHeight, rule.offsetHeight); rule.remove();
   const fit = devicePixelRatio || 1, { canvas, gl } = paper([innerWidth, tallest].map((v) => Math.round(v * fit))); await breath(); // 켜면 굴림 막대가 자리를 차지하지 않으므로 창의 폭 그대로다
   const deepColor = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); await breath(); // 색을 16비트로 섞을 수 있는지
-  const linking = compile(gl, VERT, fragsOf(skin)); linking.catch(() => {}); // 잘못되면 아래의 await가 알린다
-  // 판을 그리는 것은 나머지가 끝난 뒤에 번역한다. 무거워서(유리는 1.8초) 이것을 기다리지 않고 켠다: 그사이 조각은 브라우저가 그린 대로 보이다가 서서히 바뀐다
-  const pieced = linking.then(async (prog) => (await rest, skin.board ? compile(gl, VERT, skin.board.frag(sceneOf(skin.field))).then((p) => { Object.assign(prog, p); }) : undefined)); pieced.catch(() => {});
+  const later = laterOf(skin), linking = compile(gl, VERT, fragsOf(skin)); linking.catch(() => {}); // 잘못되면 아래의 await가 알린다
+  // 판을 그리는 것과 skin.apart는 나머지가 끝난 뒤에 번역한다. 무거워서(유리는 1.8초) 이것을 기다리지 않고 켠다: 그사이 조각은 브라우저가 그린 대로 보이다가 서서히 바뀐다
+  const pieced = linking.then(async (prog) => (Object.keys(later).length && await rest?.(), Object.keys(later).length ? compile(gl, VERT, later).then((p) => { Object.assign(prog, p); }) : undefined)); pieced.catch(() => {});
   await breath();
   const [glass, lid] = ['themeglass', 'themelid'].map((name) => { const c = document.createElement('canvas'); c.className = name; c.setAttribute('aria-hidden', 'true'); c.width = canvas.width; c.height = canvas.height; return c; });
   const show = /** @type {CanvasRenderingContext2D} */ (glass.getContext('2d', { alpha: false })), cover = /** @type {CanvasRenderingContext2D} */ (lid.getContext('2d')); show.drawImage(canvas, 0, 0); show.globalAlpha = .01; show.beginPath(); show.roundRect(0, 0, 14, 80, 8); show.fill(); show.globalAlpha = 1; // 굴림 막대(drawBar)의 모양도 여기서 한 번 그려 준비해 둔다
@@ -216,7 +219,8 @@ export async function ready(skin, maps = Promise.resolve({}), idle = Promise.res
   for (let i = 0; i < 256; i++) d.data[i * 4 + 3] = 255 * (1 - smooth(243, 255, i));
   x.putImageData(d, 0, 0); const veil0 = 'url("' + c.toDataURL() + '")';
   const prog = await linking;
-  if (document.documentElement.classList.contains('playing')) await Promise.race([pieced, new Promise((r) => setTimeout(r, 120))]); // 거의 다 됐으면 처음부터 함께 보인다
+  if ((skin.apart?.() || []).some((name) => !(name in later))) await pieced; // 그사이 밤낮이 바뀌어 미룬 것이 필요해졌다
+  if (skin.board && document.documentElement.classList.contains('playing')) await Promise.race([pieced, new Promise((r) => setTimeout(r, 120))]); // 거의 다 됐으면 처음부터 함께 보인다
   await read;
   const tiles = {};
   for (const [name, { size, data }] of Object.entries(await maps)) {
@@ -406,6 +410,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   const bits = skin.board?.start({ gl, rgb: (v) => rgb(v), calm: () => calm.matches }), sheetOf = () => (prog.bit && root.classList.contains('playing') ? doc.querySelector('#board:not(.blank) > .board') : null);
   undo.push(() => bits?.off());
   if (bits) pieced.then(() => { if (!stop.signal.aborted) { if (sheetOf() && !trans) begin(0, 0, 260); root.classList.add('themebits'); bits.changed(); next(); } }, () => {}); // 번역하지 못하면 브라우저가 그린 판을 그대로 쓴다
+  else if (skin.apart) pieced.then(() => { if (!stop.signal.aborted) { windy = true; wake(0); } }, () => {}); // 번역이 끝나기 전에 밤낮이 바뀌었으면 그동안 앞의 하늘을 두었다가 이제 바꾼다
   let hand = /** @type {any} */ (null); // 화면을 손수 그리는 테마 (skin.hand)
   let colors = /** @type {any} */ ({}), soak = /** @type {any} */ (null), version = 0;
   const cached = /** @type {Map<string, number[]>} */ (new Map());
@@ -804,9 +809,9 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); sight = face;
     if (go[2] < 1) { room(mixed, W, H, face === rich); pass('flat', mixed, [0, 0, W, H], {}); sight = mixed; }
     if (skin.wall) { const old = wall; if (!scenery()) next(); if (wall !== old) stale = windy = true; }
-    if (skin.live && (windy || soak || lively.w !== W || lively.h !== H)) {
+    if (skin.live && prog[skin.live(colors)] && (windy || soak || lively.w !== W || lively.h !== H)) {
       windy = false; stale = true; room(lively, W, H, true); pass(skin.live(colors), lively, [0, 0, W, H], { wall: wall.t });
-      if (colors.airy > 0 && skin.air?.sprites) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); for (const [name, box, values, many] of skin.air.sprites()) pass(name, lively, box, values, many); gl.disable(gl.BLEND); }
+      if (colors.airy > 0 && skin.air?.sprites) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); for (const [name, box, values, many] of skin.air.sprites()) if (prog[name]) pass(name, lively, box, values, many); gl.disable(gl.BLEND); }
     }
     if (typeof skin.still === 'function' ? skin.still(panes) : skin.still) { stale = false; blurry = true; }
     else if (stale || changed || go[2] < 1 || blurry) {
@@ -1066,7 +1071,12 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   was = viewOf(); wasHash = location.hash.slice(1);
   await breath(); readColors(); await breath(); size(); await breath();
   let used = 0; for (const name of Object.keys(prog)) if (!prog[name].own) { if (used++ % 4 === 3) await breath(); for (const to of name === 'show' ? [null] : name === 'flat' ? [page] : [whole]) { gl.enable(gl.BLEND); pass(name, to, [0, 0, 1, 1], { from: small[0].t, body: colors.card, see: 1, dim: 0, pull: .01, noise: grain, step1: 1, beat: 0, rect: [0, 0, 1, 1], card: colors.card, light: [0, 1], label: [0, 0, 1], accent: [0, 0, 0, 0], glow: [0, 0, 1, 0] }); } } // 셰이더는 처음 쓸 때 준비하느라 멈칫한다: 켤 때 몇 개씩 여러 장면에 나눠 써 둔다
-  if (skin.wall) while (!scenery()) await breath();
+  // 풍경은 장면마다 한 띠씩 그리되, 장면이 제때 나오면(그래픽 쪽이 한가하면) 한 띠씩 늘린다: 늘 한 띠면 빠른 기기도 0.2초를 기다린다
+  if (skin.wall) for (let many = 1, done = false, from = performance.now(); ;) {
+    for (let i = 0; i < many && !done; i++) done = scenery();
+    if (done) break;
+    await breath(); const now = performance.now(); many = now - from < 24 ? many + 1 : 1; from = now;
+  }
   doc.dispatchEvent(new Event('pz-look')); // 판을 새 자리와 새 굵기에 맞춘다 (PZ.crisp)
   // 크롬도 오려 내기와 마스크를 처음 쓸 때 그래픽을 준비하느라 0.1초쯤 멈춘다. 창을 여는 순간이 아니라 켜는 순간에 하도록, 보이지 않게 한 번 써 둔다
   const drill = make('div', 'themedrill'), part = make('p', ''), veil = make('div', 'themeveil'), warmers = [drill, veil];
@@ -1083,6 +1093,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   doc.fonts.ready.then(() => { if (!stop.signal.aborted) { hand?.forget(); stale = true; wake(100); } });
 
   await Promise.race([first, new Promise((r) => setTimeout(r, doc.hidden ? 0 : 1200))]);
+  if (skin.apart) await Promise.race([pieced.catch(() => {}), new Promise((r) => setTimeout(r, 300))]); // 풍경 위에 얹는 것은 켜는 동안 뒤에서 번역해, 대개 여기서는 이미 와 있다
   unfold(99); fitTall(); place();
   if (keep) keep(); else if (Math.abs(scrollY - at0) > 1) scrollTo(0, at0);
   size(); measure();

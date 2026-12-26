@@ -269,8 +269,7 @@ dialog[open] + .shade { display: block; }
 .tone.many::after { inset: 10px; background: oklch(var(--pal-l) var(--pal-c) 258); }
 .tone[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
 @media (min-width: 480px) { .tones { display: grid; grid-template-columns: repeat(9, minmax(0, 44px)); gap: 8px; } .tone { width: auto; height: auto; aspect-ratio: 1; } } /* 아홉이 한 줄에 */
-.themeclear { margin-top: 12px; }
-:is(.tones, .themeclear)[hidden] { display: none; }
+.tones[hidden] { display: none; }
 .tick { position: absolute; top: 2px; right: 5px; font-size: var(--fs-s); line-height: 1.2; color: inherit; }
 @media (max-width: 520px) and (min-height: 561px) { /* 휴대폰: 엄지가 닿는 아래에서 올라온다 */
   .stagesheet { width: 100%; max-width: none; margin-bottom: 0; border-width: var(--r-l) 0 0; border-radius: var(--r-l) var(--r-l) 0 0; outline-offset: 0; filter: none; padding: 4px 16px max(16px, env(safe-area-inset-bottom)); } /* 줄은 바깥에 그어 위쪽만 보인다 */
@@ -611,7 +610,7 @@ button, a, .pad { touch-action: manipulation; } /* 빠르게 두 번 눌러도 �
 :where(.board) .cell.bare { stroke: none; } /* 칸 선을 PZ.cellLines로 따로 그리는 판 */
 :where(.board) .cell.sel { fill: var(--sel); }
 :where(.board) .frame { fill: none; stroke: var(--ink); stroke-width: .9; pointer-events: none; }
-:where(.board) .corners { display: none; } /* 모서리가 둥근 테마에서만 (js/theme/glass.css) */
+:where(.board) .corners { display: none; } /* 모서리가 둥근 테마에서만 (js/theme/material.css) */
 :where(.board) .num { font-size: 6px; font-weight: 700; }
 :where(.board) .num.small { font-size: 4.6px; }
 :where(.board) .num.given { fill: var(--ink); font-weight: 800; }

@@ -108,7 +108,6 @@ const skin = {
   springs: { press: [800, 34], open: [380, 31], close: [380, 39], view: [200, 22.6] }, // 공간 용수철 fast(잦아듦 .6)·default(.8)·slow(.8). 닫을 때는 튀지 않는다
   dim: () => .32,
   edge: (scrolled) => scrolled > 0,
-  flip: () => false,
   read(rgb, p, el) {
     const s = getComputedStyle(el), h = p.box[3], round = (v) => Math.min(v, h / 2);
     p.rr = rounds(s).map(round);

@@ -44,7 +44,6 @@
 
 | 테마 | 모습 |
 | --- | --- |
-| 투명 | 뒤가 휘어 비치는 유리. 판은 색유리로 만듭니다. |
 | 추상 | 구글 [머티리얼 3 익스프레시브](https://m3.material.io). 고른 색 하나로 화면 전체를 물들입니다. |
 | 모던 | 마이크로소프트 [WinUI 3](https://github.com/microsoft/microsoft-ui-xaml). 윈도우 11 앱처럼 생겼습니다. |
 | 레트로 | 사무실 책상 위 브라운관에 물린 코모도어 64. 열여섯 색과 낮은 해상도로 그립니다. 어두운 화면에서는 방의 불이 꺼집니다. |
@@ -74,7 +73,7 @@ bun tests/check.js hashi 10   # 한 퍼즐만 10번 (all이면 모두)
 bun run contrast              # 글자와 그림의 대비 (APCA)
 bun run monkey                # 크롬에서 마구 조작하며 오류와 메모리 누수를 찾음 (10분쯤)
 bun run monkey pipes 300 7    # 한 퍼즐만 300번, 씨앗 7로
-THEME=glass bun run monkey    # 테마를 켠 채 (glass, material, winui, c64, crayon, aero)
+THEME=material bun run monkey # 테마를 켠 채 (material, winui, c64, crayon, aero)
 bun run race                  # 드물게만 겹치는 일을 일부러 겹쳐 봄: 두 탭, 끊긴 연결, 막힌 저장소 등 (1분쯤)
 bun run stall                 # 느린 휴대폰처럼 늦춰 모든 화면을 열며 0.1초 넘게 멈추는 곳을 찾고, 새 브라우저에서 테마를 골라 켜 봄 (10분쯤, 개발 서버를 띄운 채)
 bun run stall c64 hashi       # 한 테마와 한 퍼즐만 (-는 기본 화면)
@@ -126,7 +125,7 @@ bun tests/seeds.js time hashi                # 모든 스테이지가 0.1초 안
 
 | 테마 | 원본 글꼴 |
 | --- | --- |
-| 투명, 모던과 맑음(윈도우 밖) | [Pretendard](https://github.com/orioncactus/pretendard) v1.3.9 |
+| 모던과 맑음(윈도우 밖) | [Pretendard](https://github.com/orioncactus/pretendard) v1.3.9 |
 | 추상 | [Google Sans Flex](https://github.com/google/fonts/tree/main/ofl/googlesansflex), [Noto Sans KR](https://github.com/google/fonts/tree/main/ofl/notosanskr) |
 | 레트로 | [Neo둥근모](https://github.com/neodgm/neodgm) v1.601 |
 | 크레용의 한글 (넷을 섞음) | [학교안심 돌담](https://www.sandollcloud.com/free-font/18148/Hakgyoansim-Doldam), [학교안심 나들이](https://www.sandollcloud.com/free-font/21057/Hakgyoansim-Nadeuri), [KCC도담도담체](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13209184&menuNo=200023), [Gamja Flower](https://github.com/google/fonts/tree/main/ofl/gamjaflower) |

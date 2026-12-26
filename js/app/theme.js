@@ -1,12 +1,11 @@
 // 테마 고르기 (js/theme/): 사용자가 고를 때만 받아서 켠다. 이 모듈은 고르는 창과 설정만 맡고, 공통 엔진은 js/theme/theme.js다.
 // HTML-in-Canvas(크롬 157부터)가 없는 브라우저에서는 단추를 보이지 않는다
 import { $, HOME, scriptURL, useSpare, openTop, drawn } from './dom.js';
-import { themeOf, setTheme, themesGot, addTheme, glassClear, setGlassClear, tone, setTone } from './store.js';
+import { themeOf, setTheme, themesGot, addTheme, tone, setTone } from './store.js';
 import { toast } from './toast.js';
 
-/** 테마 목록. kb: 이 테마만의 크기. font: 윈도우가 아닌 기기에서 함께 받는 글꼴(유리 테마의 것). 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 parts: 이 테마의 파일이 뒤늦게 부르는 파일들 (ahead). jobs: 일꾼이 만들 것들 [파일, 넘길 값] (work). @type {Record<string, { title: string, note: string, font?: number, bits?: boolean, kb: number, parts: string[], jobs?: [string, any][] }>} */
+/** 테마 목록. kb: 이 테마만의 크기. font: 윈도우가 아닌 기기에서 함께 받는 글꼴(sans.woff2). 테마를 더할 때는 여기에 한 줄, js/theme/에 <이름>.js와 <이름>.css를 더한다 parts: 이 테마의 파일이 뒤늦게 부르는 파일들 (ahead). jobs: 일꾼이 만들 것들 [파일, 넘길 값] (work). @type {Record<string, { title: string, note: string, font?: number, bits?: boolean, kb: number, parts: string[], jobs?: [string, any][] }>} */
 const THEMES = {
-  glass: { title: '투명', note: '뒤가 비치고 휘어 보이는 단추', bits: true, parts: ['glass.woff2'], kb: 93 },
   material: { title: '추상', note: '둥글고 말랑한 도형과 부드러운 색', bits: true, parts: ['material.woff2', 'material-latin.woff2'], kb: 96 },
   winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, bits: true, parts: [], kb: 11 },
   c64: { title: '레트로', note: '사무실에 놓인 브라운관 모니터', parts: ['c64.woff2', 'c64-small.woff2'], kb: 40 },
@@ -19,7 +18,7 @@ const SHARED = 64; // 처음 한 번만 받는 공통 파일의 크기(KB). 이 
 const TONES = { 파랑: 258, 청록: 200, 초록: 150, 노랑: 95, 주황: 55, 빨강: 25, 분홍: 350, 보라: 300, '퍼즐마다 다르게': -1 };
 
 const button = $('btheme'), sheet = /** @type {HTMLDialogElement} */ ($('themedlg')), list = $('themes');
-const forced = matchMedia('(forced-colors: active)'), solid = matchMedia('(prefers-reduced-transparency: reduce)'), sharp = matchMedia('(prefers-contrast: more)');
+const forced = matchMedia('(forced-colors: active)');
 /** 켜져 있는 테마. open: 덮은 막이 걷히기 시작할 때, close: 끄기 전에 하는 연출 (브라운관을 켜고 끄는 c64) @type {{ name: string, off(): void, set(options: any): void, open?: () => Promise<any>, close?: () => Promise<any> } | null} */
 let live = null;
 let busy = '';
@@ -36,9 +35,7 @@ const supported = () => {
   c.setAttribute('content', 'drawable'); // 옛 크롬의 시험판은 메서드만 있고 이 속성을 모른다
   return c.content === 'drawable' && 'texElementSubImage2D' in WebGL2RenderingContext.prototype;
 };
-/** 고른 적이 없으면 기기의 설정(투명 효과 끄기)을 따른다 */
-const clearNow = () => glassClear() ?? !solid.matches;
-const options = () => ({ clear: clearNow(), tone: tone() });
+const options = () => ({ tone: tone() });
 
 // ---------- 고르는 창 ----------
 /** @type {(() => void)[]} */
@@ -78,14 +75,12 @@ function build() {
       const mine = !!busy && busy === name;
       if (mine) b.setAttribute('aria-busy', 'true'); else { b.removeAttribute('aria-busy'); b.style.removeProperty('--done'); }
       state.classList.toggle('waits', mine);
-      state.textContent = mine ? waitText() : on ? '켜짐' : !t || got.includes(name) ? '' : `받기 ${t.kb + (windows || got.includes('glass') ? 0 : t.font || 0) + (got.length ? 0 : SHARED) + (t.bits && !got.some((n) => THEMES[n]?.bits) ? BITS : 0)}KB`;
+      state.textContent = mine ? waitText() : on ? '켜짐' : !t || got.includes(name) ? '' : `받기 ${t.kb + (windows || got.some((n) => THEMES[n]?.font) ? 0 : t.font || 0) + (got.length ? 0 : SHARED) + (t.bits && !got.some((n) => THEMES[n]?.bits) ? BITS : 0)}KB`;
     });
     list.append(b);
   };
   pick('', '기본', '기본 HTML 스타일');
   for (const [name, t] of Object.entries(THEMES)) pick(name, t.title, t.note);
-  const clear = /** @type {HTMLButtonElement} */ (make('button', 'btn themeclear')); clear.type = 'button';
-  clear.addEventListener('click', () => { setGlassClear(!clearNow()); live?.set(options()); show(); });
   const tones = make('div', 'tones'); tones.setAttribute('role', 'group'); tones.setAttribute('aria-label', '테마 색');
   for (const [name, hue] of Object.entries(TONES)) {
     const b = /** @type {HTMLButtonElement} */ (make('button', 'tone' + (hue < 0 ? ' many' : ''))); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.style.setProperty('--tone', String(hue));
@@ -93,12 +88,8 @@ function build() {
     redo.push(() => b.setAttribute('aria-pressed', String(tone() === hue)));
     tones.append(b);
   }
-  redo.push(() => {
-    clear.hidden = live?.name !== 'glass' || sharp.matches; // 대비를 높인 화면에서는 늘 불투명하다
-    clear.textContent = clearNow() ? '단추를 불투명하게' : '단추를 투명하게';
-    tones.hidden = live?.name !== 'material';
-  });
-  list.after(tones, clear);
+  redo.push(() => { tones.hidden = live?.name !== 'material'; });
+  list.after(tones);
 }
 const show = () => { for (const f of redo) f(); };
 
@@ -117,7 +108,7 @@ const ahead = (name) => {
   if (name !== 'c64') list.push('noise.bin');
   list.push('theme.js', 'scale.js');
   if (t.bits) list.push('pieces.js');
-  if (t.font && !windows) list.push('glass.woff2');
+  if (t.font && !windows) list.push('sans.woff2');
   for (const file of list) {
     const link = document.createElement('link'), js = file.endsWith('.js');
     link.rel = js ? 'modulepreload' : 'preload'; link.href = HOME + 'js/theme/' + file; link.crossOrigin = 'anonymous';
@@ -306,8 +297,6 @@ export async function startTheme() {
   button.addEventListener('click', () => { if (!redo.length) { build(); if (!live) { list.classList.add('opening'); drawn().then(() => list.classList.remove('opening')); } } show(); openTop(sheet); step(); list.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' }); if (!live && !busy) wakeGL(); });
   sheet.addEventListener('close', () => { step(); if (!waiting) warm?.rest(); });
   forced.addEventListener('change', allow);
-  solid.addEventListener('change', () => { live?.set(options()); show(); });
-  sharp.addEventListener('change', show);
   allow();
   const name = themeOf();
   if (name && Object.hasOwn(THEMES, name)) await turnOn(name, true);

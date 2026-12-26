@@ -31,7 +31,7 @@ if (!boot || boot[1] !== PZ.catalog.filter((c) => c.entry).map((c) => c.id).join
 // 테마: 글꼴에 사이트가 쓰는 글자가 다 있는지, 고르는 창에 적은 크기가 맞는지
 {
   const fs = require('fs'), path = require('path'), at = (f) => path.join(__dirname, '..', f), { letters: used, inside } = require('./font.js'), letters = used(), MARKS = Object.keys(require('../js/theme/crayon-draw.js').MARKS);
-  for (const files of [['glass.woff2'], ['material.woff2', 'material-latin.woff2'], ['c64.woff2'], ['crayon.woff2'], ['crayon.bin']]) { // 글꼴마다 따로 본다
+  for (const files of [['sans.woff2'], ['material.woff2', 'material-latin.woff2'], ['c64.woff2'], ['crayon.woff2'], ['crayon.bin']]) { // 글꼴마다 따로 본다
     const all = new Set(files.flatMap((f) => [...inside(f), ...(f === 'crayon.bin' ? [' ', ...MARKS] : [])])), lost = letters.filter((c) => !all.has(c));
     if (lost.length) { console.log(`${files[0]}에 없는 글자: ${lost.join('')} (bun tests/${files[0] === 'crayon.bin' ? 'strokes' : 'font'}.js로 다시 만드십시오)`); fail++; }
   }

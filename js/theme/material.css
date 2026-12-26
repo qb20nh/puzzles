@@ -12,7 +12,7 @@
   --paper: oklch(.982 .008 var(--h)); --card: oklch(.998 .002 var(--h)); --ink: oklch(.2 .015 var(--h)); --muted: oklch(.35 .025 var(--h)); --line: oklch(.825 .025 var(--h));
   --accent: oklch(.44 var(--c-day) var(--h)); --on-ink: oklch(.995 .003 var(--h)); --good: #1e7a34; --bad: #b2000d; --sel: oklch(.93 var(--c-soft) var(--h));
   --low: oklch(.953 .018 var(--h)); --band: oklch(.94 .024 var(--h)); --tonal: oklch(.905 .042 var(--h)); --pc: oklch(.905 var(--c-soft) var(--h));
-  --ter: oklch(.9 .06 calc(var(--h) + 75)); --drop: var(--ink); --flip: var(--ink); --slab: oklch(.88 .05 var(--h));
+  --ter: oklch(.9 .06 calc(var(--h) + 75)); --drop: var(--ink); --slab: oklch(.88 .05 var(--h));
   --pal-l: .62; --pal-c: .16; --mix-region: 42%;
   --lit: oklch(.985 .07 100); --unlit: color-mix(in oklab, var(--ink) 24%, var(--card)); --block-l: .71; --ksel: var(--on-ink);
   --mix-piece: 21%; --bin-up: .155; --mix-pipe: 32.5%; --pipe-dl: .22; --mix-drag: 28%; --kedge: var(--wall); --wall: color-mix(in oklab, var(--ink) 83%, var(--card)); --mix-quiet: 26%;

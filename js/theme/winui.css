@@ -2,8 +2,8 @@
    원본(microsoft-ui-xaml)의 색은 반투명한 흰색과 검은색이다. 여기서는 바탕(#f3f3f3, #202020)에 얹었을 때의 값을 적는다: 글자 대비를 잴 수 있고 겹쳐 그려도 색이 달라지지 않는다.
    --fill: 바탕, --over: 마우스를 올렸을 때, --down: 눌렀을 때, --rim: 테두리 [옅은 쪽, 짙은 쪽, 짙은 쪽이 아래면 1], --tone: 테두리 색, --veil: 0이면 올렸을 때만 바탕이 생긴다, --glass: 뒤가 비치는 판(아크릴) */
 @layer theme {
-/* 윈도우에서는 시스템 글꼴(Segoe UI Variable과 맑은 고딕). 사용권 때문에 사이트에 담을 수 없어, 그 밖의 기기에서는 유리 테마와 같은 글꼴을 받는다 */
-@font-face { font-family: "Simsim Sans"; src: url(glass.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+/* 윈도우에서는 시스템 글꼴(Segoe UI Variable과 맑은 고딕). 사용권 때문에 사이트에 담을 수 없어, 그 밖의 기기에서는 sans.woff2를 받는다 */
+@font-face { font-family: "Simsim Sans"; src: url(sans.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
 :is(:root, .themeread).winui { font-family: "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Segoe UI Symbol", "Simsim Sans", sans-serif; }
 
 /* ---- 색 ---- 강조색은 윈도우의 기본 파랑 #0078d4에서 나온 것. --main: 채움 (밝은 화면은 Dark1, 어두운 화면은 Light2), --accent: 글자와 선 (Dark2, Light3)

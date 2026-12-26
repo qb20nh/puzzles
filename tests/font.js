@@ -138,7 +138,7 @@ if (require.main === module) (async () => {
   const letters = exports.letters();
   const wght = { min: 400, max: 900 }, own = (c) => c <= '~' || '©°·×–‘’…−'.includes(c), latin = letters.filter(own), rest = letters.filter((c) => !own(c)); // 문장부호도 로마자 쪽 것을 쓴다: 한글 글꼴의 가운뎃점과 줄임표는 자리가 넓다 (material.css의 unicode-range와 같게)
   for (const [from, to, text, variationAxes, names] of /** @type {[string, string, string[], any, string[][]][]} */ ([
-    ['PretendardVariable.woff2', 'glass.woff2', letters, { wght }, [['Pretendard', 'SimsimSans']]],
+    ['PretendardVariable.woff2', 'sans.woff2', letters, { wght }, [['Pretendard', 'SimsimSans']]],
     ['GoogleSansFlex.ttf', 'material-latin.woff2', latin, { wght, ROND: { min: 0, max: 100 }, opsz: 18, slnt: 0, wdth: 100 }, [['Google Sans Flex', 'Simsim Sans Flex'], ['GoogleSansFlex', 'SimsimSansFlex']]],
     ['NotoSansKR.ttf', 'material.woff2', [...rest, '×'], { wght }, []],
     ['Gaegu-Bold.ttf', 'crayon.woff2', letters, undefined, [['Gaegu', 'Simsi']]],
@@ -149,7 +149,7 @@ if (require.main === module) (async () => {
     for (const [x, y] of names) rename(cut, x, y);
     const em = split(cut).head.readUInt16BE(18);
     const wide = Object.fromEntries(Object.entries(require('../js/theme/crayon-draw.js').MARKS).map(([c, all]) => [c, { wide: Math.round((Math.max(...all.flat().map((p) => p[0])) + .12) * em), boxes: [] }])); // 획으로 긋는 기호의 폭: 오른쪽 끝에서 글자 사이만큼 더
-    const full = to === 'crayon.woff2' ? hollow(grow(cut, wide), require('./hand.js').widths(src, letters)) : to === 'c64.woff2' ? grow(cut, pixels()) : to === 'glass.woff2' || to === 'material.woff2' ? grow(cut, { '✕': '×' }) : cut; // 닫기 표는 곱하기 표의 모양을 빌린다
+    const full = to === 'crayon.woff2' ? hollow(grow(cut, wide), require('./hand.js').widths(src, letters)) : to === 'c64.woff2' ? grow(cut, pixels()) : to === 'sans.woff2' || to === 'material.woff2' ? grow(cut, { '✕': '×' }) : cut; // 닫기 표는 곱하기 표의 모양을 빌린다
     const out = await need('fontverter').convert(full, 'woff2');
     fs.writeFileSync(path.join(root, 'js/theme', to), out);
     console.log(`${to}: 글자 ${text.length}개, ${out.length}바이트`);

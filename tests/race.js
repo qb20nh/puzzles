@@ -522,9 +522,34 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       if (!(await until("document.getElementById('rulesdlg').open"))) return '(규칙 창이 열리지 않음)';
       if (!(await run("document.getElementById('toast').matches(':popover-open')"))) return '알림을 읽기 전에 닫힘';
     }],
+    ['이제 없는 테마를 켜 둔 채 다시 왔다: 기본 화면이 나오고 다른 테마를 고를 수 있다', async () => {
+      await load('', "localStorage.setItem('pz-theme', 'glass'); localStorage.setItem('pz-themes', '[\"glass\"]');");
+      await wait(500);
+      if (await run("document.documentElement.classList.contains('themed') || !!document.querySelector('.themewait') || document.getElementById('toast').matches(':popover-open')")) return '없는 테마를 켜려고 함';
+      await run("document.getElementById('btheme').click()");
+      if ((await run("document.querySelector('#themes [aria-pressed=true]').dataset.name")) !== '') return '기본이 고른 것으로 보이지 않음';
+      await run("document.querySelector('[data-name=winui]').click()");
+      if (!(await until("document.documentElement.classList.contains('winui') && ![...document.body.children].some((e) => e.style.zIndex === '99')", 9000))) return '다른 테마가 켜지지 않음';
+    }],
+    ['마우스를 쓰는 좁은 창에서 테마 창을 연 채 모던에서 추상으로 바꿨다: 닫기 단추의 바탕이 글자와 같은 자리에 있다', async () => {
+      await send('Emulation.setTouchEmulationEnabled', { enabled: false }); // 터치 화면에서는 다른 일로 다시 재어 드러나지 않는다
+      await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 1, mobile: true });
+      try {
+        await load('');
+        await run("document.getElementById('btheme').click()");
+        for (const name of ['winui', 'material']) {
+          await run(`document.querySelector('[data-name=${name}]').click()`);
+          if (!(await until(`document.documentElement.classList.contains('${name}') && ![...document.body.children].some((e) => e.style.zIndex === '99')`, 9000))) return '(테마가 켜지지 않음)';
+          await wait(600);
+        }
+        // 단추의 왼쪽 가운데에서 위아래로 재어, 창의 색과 다른 곳이 단추의 바탕이다
+        const off = await run("(() => { const c = document.querySelector('.themelid'), q = document.querySelector('#themedlg .sheetactions .btn').getBoundingClientRect(), k = c.width / c.clientWidth, x = Math.round((q.left + 40) * k), g = c.getContext('2d'), at = (y) => g.getImageData(x, Math.round(y * k), 1, 1).data.join(), body = at(q.top + q.height / 2), under = at(q.top - 8); return body === under ? '바탕이 없음' : at(q.top + 4) !== body || at(q.bottom - 4) !== body ? '바탕이 어긋남' : ''; })()");
+        if (off) return off;
+      } finally { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 823, deviceScaleFactor: 1.75, mobile: true }); }
+    }],
     ['테마를 켠 채 열린 창 위에 알림이 떴다: 알림에 제 바탕이 있다', async () => {
-      await load('', "localStorage.setItem('pz-theme', 'glass');");
-      if (!(await until("document.documentElement.classList.contains('glass') && ![...document.body.children].some((e) => e.style.zIndex === '99')", 9000))) return '(테마가 켜지지 않음)';
+      await load('', "localStorage.setItem('pz-theme', 'winui');");
+      if (!(await until("document.documentElement.classList.contains('winui') && ![...document.body.children].some((e) => e.style.zIndex === '99')", 9000))) return '(테마가 켜지지 않음)';
       swap = { 'js/theme/material.js': null };
       await run("document.getElementById('btheme').click(); document.querySelector('[data-name=material]').click()");
       if (!(await until("document.getElementById('toast').matches(':popover-open')"))) return '(시험이 걸리지 않음)';
@@ -612,7 +637,7 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       } finally { await run("localStorage.removeItem('pz-theme')"); }
     }])),
     // 휴대폰은 굴릴 때 주소창과 아래 막대가 접히고 펴지며 창의 높이가 바뀐다. 두 높이(100svh, 100lvh)는 흉내로는 창의 높이와 함께 흔들리므로 767px과 823px로 못박는다
-    ...['glass', 'material', 'winui', 'crayon', 'aero', 'c64'].map((name) => /** @type {[string, () => Promise<string | void>]} */ ([`테마(${name})에서 휴대폰의 막대가 접히고 펴짐: 화면을 비우지 않고, 창과 판의 크기가 그대로고, ${name === 'c64' ? '손가락으로 굴려도 막대가 움직이지 않는다' : '단추 줄이 막대와 함께 움직인다'}`, async () => {
+    ...['material', 'winui', 'crayon', 'aero', 'c64'].map((name) => /** @type {[string, () => Promise<string | void>]} */ ([`테마(${name})에서 휴대폰의 막대가 접히고 펴짐: 화면을 비우지 않고, 창과 판의 크기가 그대로고, ${name === 'c64' ? '손가락으로 굴려도 막대가 움직이지 않는다' : '단추 줄이 막대와 함께 움직인다'}`, async () => {
       const LOW = 767, TALL = 823, high = (h) => send('Emulation.setDeviceMetricsOverride', { width: 412, height: h, deviceScaleFactor: 1.75, mobile: true }).then(() => send('Emulation.setSmallViewportHeightDifferenceOverride', { difference: h - LOW }));
       try {
         await high(LOW); await run(`localStorage.setItem('pz-theme', '${name}')`);
@@ -645,7 +670,7 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
         }
       } finally { await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 823, deviceScaleFactor: 1.75, mobile: true }); await send('Emulation.setSmallViewportHeightDifferenceOverride', { difference: 0 }); }
     }])),
-    ...['glass', 'crayon', 'c64'].flatMap((name) => /** @type {[string, () => Promise<string | void>][]} */ ([
+    ...['winui', 'crayon', 'c64'].flatMap((name) => /** @type {[string, () => Promise<string | void>][]} */ ([
       ['오류가 남', "f.call(this, ...a); if (T.arm && document.documentElement.matches('.themed, .c64') && ++T.n > 3) { T.arm = false; throw new Error('일부러'); }"],
       ['그래픽 연결이 끊김', "f.call(this, ...a); if (T.arm && document.documentElement.matches('.themed, .c64') && ++T.n > 3) { T.arm = false; this.getExtension('WEBGL_lose_context').loseContext(); }"],
     ]).map(([what, js]) => /** @type {[string, () => Promise<string | void>]} */ ([`테마(${name})를 켜는 도중 ${what}: 기본 화면이 그대로 남는다`, async () => {

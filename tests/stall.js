@@ -8,7 +8,7 @@ const SLOW = 3.4; // 이 PC보다 몇 배 느린 휴대폰으로 볼지 (저사�
 const LIMIT = 100; // 한 번에 멈춰도 되는 시간(ms)
 const FIRST = 150; // 테마를 켠 채 처음 열 때만: 글꼴을 처음 쓰는 글 한 마디, 화면에서 그래픽 장치 열기는 브라우저의 호출 하나라 나눌 수 없다
 const FRESH = 5; // 새 브라우저에서 테마를 골라 켜 보는 번수. 그래픽 쪽과 때가 겹칠 때만 멈추므로 여러 번 본다
-const NAMES = ['-', 'glass', 'material', 'winui', 'c64', 'crayon', 'aero'];
+const NAMES = ['-', 'material', 'winui', 'c64', 'crayon', 'aero'];
 const [which = 'all', puzzle = 'queens'] = process.argv.slice(2), HOME = process.env.HOME_URL || 'http://localhost:8093/';
 const names = which === 'all' ? NAMES : which.split(',');
 if (names.some((n) => !NAMES.includes(n))) { console.error('그런 테마가 없습니다: ' + which); process.exit(1); }

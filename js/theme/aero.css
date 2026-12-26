@@ -1,8 +1,8 @@
 /* 프루티거 에어로 테마의 색·글꼴·모양 (aero.js). 화면 짜임은 theme.css가 맡는다.
    --fill: 단추와 판의 바탕. 번들거림은 aero.js가 그 위에 그린다. --sky, --haze, --hill, --grass, --tip: 풍경의 색 (하늘 위와 아래, 먼 언덕, 풀밭, 볕) */
 @layer theme {
-/* 윈도우에서는 시스템 글꼴(Segoe UI와 맑은 고딕). 사용권 때문에 사이트에 담을 수 없어, 그 밖의 기기에서는 유리 테마와 같은 글꼴을 받는다 */
-@font-face { font-family: "Simsim Sans"; src: url(glass.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+/* 윈도우에서는 시스템 글꼴(Segoe UI와 맑은 고딕). 사용권 때문에 사이트에 담을 수 없어, 그 밖의 기기에서는 sans.woff2를 받는다 */
+@font-face { font-family: "Simsim Sans"; src: url(sans.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
 :is(:root, .themeread).aero { font-family: "Segoe UI", "Malgun Gothic", "Segoe UI Symbol", "Simsim Sans", sans-serif; }
 
 :root.aero {

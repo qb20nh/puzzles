@@ -9,6 +9,7 @@ const zstd = (s) => zlib.zstdCompressSync(Buffer.from(s), { params }).length;
 // bun의 brotli는 서버 것보다 100바이트쯤 작게 나온다. 견주는 데만 쓴다
 const brotli = (s) => zlib.brotliCompressSync(Buffer.from(s), { params: { [c.BROTLI_PARAM_QUALITY]: 3 } }).length;
 
+module.exports = { zstd };
 if (require.main === module) {
   const [secs = 50, seed0 = 1, heat = 1.5, weight = 0, out = path.join(__dirname, 'order.json')] = process.argv.slice(2);
   let seed = +seed0 * 7919;

@@ -7,6 +7,7 @@ const vm = require('vm');
 const crypto = require('crypto');
 const { critical } = require('./critical.js');
 const { icons, iconOf } = require('./icons.js');
+const { zstd } = require('./pack.js');
 
 const root = path.join(__dirname, '..');
 const dir = path.join(root, 'js');
@@ -45,6 +46,7 @@ fs.mkdirSync(path.dirname(sheet), { recursive: true });
 if (fs.existsSync(sheet) && fs.readFileSync(sheet, 'utf8').replace(/\r\n/g, '\n') === art) console.log('아이콘 그대로');
 else if (process.argv.includes('--check')) { console.error('icons/all.svg가 tests/icons.js와 다릅니다: bun tests/readme.js 로 고치십시오'); process.exitCode = 1; }
 else { fs.writeFileSync(sheet, art); console.log('아이콘 고침'); }
+if (zstd(art) > 2048) { console.error(`아이콘 묶음이 ${zstd(art)}바이트입니다 (2,048까지): bun tests/pack.js 로 차례를 다시 찾으십시오`); process.exitCode = 1; }
 fill('README.md', '<!-- 퍼즐 표: tests/readme.js가 js/catalog.js와 각 퍼즐의 diffs에서 만든다. 손으로 고치지 말 것 -->', '<!-- /퍼즐 표 -->', table,
   (s) => s.replace(/(\d+)종/g, `${PZ.catalog.length}종`)); // "퍼즐 21종", "21종 모두"
 fill('index.html', '<!-- 퍼즐 카드: tests/readme.js가 js/catalog.js에서 만든다. 손으로 고치지 말 것 -->', '      <!-- /퍼즐 카드 -->', cards, (s) => {

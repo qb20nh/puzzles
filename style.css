@@ -255,9 +255,10 @@ dialog[open] + .shade { display: block; }
 .themenote { grid-row: 2; color: var(--muted); }
 .themestate { grid-area: 1 / 2 / span 2; align-self: center; font-weight: 700; }
 .themeopt[aria-pressed="true"] { outline: 2.5px solid var(--accent); outline-offset: -2.5px; border-color: transparent; }
-/* 받는 중인 테마: 움직이는 네모와, 끝난 몫만큼 차는 막대(--done, js/app/theme.js) */
+/* 받는 중인 테마: 움직이는 네모와, 끝난 몫만큼 차는 막대(--done, js/app/theme.js).
+   막대는 transform이 아니라 폭으로 늘린다: transform으로 움직이면 크롬이 막대를 따로 합성할 준비를 하느라 그래픽 쪽이 0.2초 막히고, 마침 화면이 WebGL을 열면 그만큼 멈춘다 */
 .themeopt[aria-busy] { position: relative; overflow: clip; }
-.themeopt[aria-busy]::after, .themewait::before { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: var(--accent); transform: scaleX(var(--done, 0)); transform-origin: 0 0; transition: transform .4s ease-out; }
+.themeopt[aria-busy]::after, .themewait::before { content: ""; position: absolute; inset: auto 0 0; height: 4px; width: calc(100% * var(--done, 0)); background: var(--accent); transition: width .4s ease-out; }
 .waits { display: flex; align-items: center; }
 .waits::before { content: ""; width: .5em; height: .5em; margin-right: 1.7em; background: var(--accent); }
 .themeopt:focus-visible, .tone:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

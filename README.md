@@ -75,7 +75,7 @@ bun run monkey                # 크롬에서 마구 조작하며 오류와 메�
 bun run monkey pipes 300 7    # 한 퍼즐만 300번, 씨앗 7로
 THEME=glass bun run monkey    # 테마를 켠 채 (glass, material, winui, c64, crayon, aero)
 bun run race                  # 드물게만 겹치는 일을 일부러 겹쳐 봄: 두 탭, 끊긴 연결, 막힌 저장소 등 (1분쯤)
-bun run stall                 # 느린 휴대폰처럼 늦춰 모든 화면을 열며 0.1초 넘게 멈추는 곳을 찾음 (3분쯤, 개발 서버를 띄운 채)
+bun run stall                 # 느린 휴대폰처럼 늦춰 모든 화면을 열며 0.1초 넘게 멈추는 곳을 찾고, 새 브라우저에서 테마를 골라 켜 봄 (10분쯤, 개발 서버를 띄운 채)
 bun run stall c64 hashi       # 한 테마와 한 퍼즐만 (-는 기본 화면)
 bun run glow                  # 어두운 화면이 밝은 화면보다 어둡고, 내는 빛이 상한을 넘지 않는지 (1분쯤)
 ```

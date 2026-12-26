@@ -49,6 +49,11 @@ export const GLSL = '#version 300 es\nprecision highp float;\n#define texture(s,
 const VERT = GLSL + `
 uniform vec4 box; uniform vec2 view; uniform float up; out vec2 at; // box: 그릴 자리(화소, 위에서부터)
 void main() { at = box.xy + box.zw * vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(at.x / view.x * 2. - 1., (1. - at.y / view.y * 2.) * up, 0, 1); }`;
+/** Skin의 frag에 print로 넣으면 창과 알림을 제 크기로 한 장에 그려 두고(from), 커지고 옮겨지는 동안에는 그 그림을 늘려 얹는다. 크기마다 다시 그리면 종이 결과 찢긴 가장자리, 획이 장면마다 달라진다. rest: 제 크기의 네모, rect: 지금의 네모 */
+export const PRINT = GLSL + `in vec2 at; out vec4 o; uniform vec2 view; uniform vec4 rest, rect; uniform float on; uniform sampler2D from;
+void main() { vec2 q = rest.xy + (at - rect.xy) * rest.zw / rect.zw; if (q.x < 0. || q.y < 0. || q.x > view.x || q.y > view.y) discard; q.y = view.y - q.y;
+  vec2 c = floor(q - .5) + .5, f = q - c, w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (1.5 * f - 2.5), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (.5 * f - .5), m = w1 + w2, a = (c - 1.) / view, b = (c + w2 / m) / view, d = (c + 2.) / view; // 두 점만 섞으면 움직이는 동안 흐려지므로 둘레 열여섯 점을 아홉 번에 읽는다 (캣멀롬)
+  o = max((texture(from, a) * w0.x + texture(from, vec2(b.x, a.y)) * m.x + texture(from, vec2(d.x, a.y)) * w3.x) * w0.y + (texture(from, vec2(a.x, b.y)) * w0.x + texture(from, b) * m.x + texture(from, vec2(d.x, b.y)) * w3.x) * m.y + (texture(from, vec2(a.x, d.y)) * w0.x + texture(from, vec2(b.x, d.y)) * m.x + texture(from, d) * w3.x) * w3.y, 0.); o.rgb = min(o.rgb, vec3(o.a)); o = min(o, 1.) * on; }`;
 /** 화면이 바뀌는 동안의 내용: 앞 화면(prev)과 새 화면(page)이 함께 있다. 셰이더마다 이것을 셈하면 번역이 갑절로 걸리므로(유리는 0.8초), 'flat'만 이것을 한 번 그리고 나머지는 그 그림(seen)을 읽는다 */
 const change = (turn) => GLSL + `
 in vec2 at; out vec4 o;
@@ -120,9 +125,11 @@ export const breath = () => new Promise((r) => { const go = () => setTimeout(r);
 /** 지금 화면의 글을 새 글꼴로 보이지 않게 한 조각씩 배치해 본다. 처음 쓰는 글자는 배치가 느려서, 한꺼번에 바꾸면 0.2초쯤 멈춘다 @param {string} name */
 export const rehearse = async (name) => {
   const host = document.createElement('div'); host.className = 'themeread ' + name; host.inert = true; host.setAttribute('aria-hidden', 'true');
-  document.body.append(host); host.textContent = '가'; void host.offsetHeight; await document.fonts.ready; // 여기서 글꼴을 받기 시작한다
+  document.body.append(host);
+  for (const text of ['', 'a', '가']) { host.textContent = text; void host.offsetHeight; await breath(); } // 새 글꼴을 담은 스타일이 붙으면 화면 전체를 한 번 다시 배치한다('' 때). 그것과 영문·한글 글꼴의 첫 글자를 다른 장면으로 나눈다
+  await document.fonts.ready; // 위에서 글꼴을 받기 시작했다
   let from = performance.now(), share = 8; // 한 장면에 일할 시간(ms)
-  for (const el of document.querySelectorAll('.brand, main p, main h1, .card, .cards ~ *, .playhead, .actions, #pad, .foot')) {
+  for (const el of document.querySelectorAll('.brand, main p, main h1, .card, .cards ~ *, .playhead, .actions, #pad, .foot, dialog[open] > *')) { // 열려 있는 창은 테마 창이다: 빠뜨리면 켜는 순간에 그 글을 처음 배치한다
     if (!el.checkVisibility()) continue;
     const copy = /** @type {HTMLElement} */ (el.cloneNode(true));
     for (const e of [copy, ...copy.querySelectorAll('[id]')]) e.removeAttribute('id');
@@ -759,6 +766,22 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // 반투명한 점은 알파를 곱하지 않은 채로 온다: 곱해 두지 않으면 그림자와 글자 둘레가 하얗게 뜬다
     gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, world, { sx: 0, sy: scrolled, swidth: W / dpr, sheight: H / dpr, width: W, height: H });
   };
+  /** 창이나 알림을 그려 둔 한 장(PRINT)을 지금 자리에 얹는다. 내용이 달라졌을 때만 다시 그린다. 그려 둘 수 없으면 거짓 */
+  const prints = /** @type {any[]} */ ([]); // 쓰지 않는 장: 다음 창이 이어 쓴다
+  const print = (p, lay) => {
+    if (!prog.print || !hand || p.slide || boxed(p)) return false; // 크기가 정말로 바뀌는 중이면(slide) 종이도 새로 찢는다
+    const el = p.els[0], rest = p.box, r = Math.max(1, Math.min(p.r, rest[3] / 2, rest[2] / 2)), key = () => { const m = hand.mark(el); return m && [m, rest.map((v) => Math.round(v * 2)), r, W, H, dpr, dark.matches, p.ink, p.tint, p.wash, colors.paper].join(); };
+    let s = p.print; if (!s) s = p.print = prints.pop() || { to: target(), key: '' };
+    if (!s.key || (p.want ? s.key !== key() : s.to.w !== W || s.to.h !== H)) { // 닫히는 창은 있던 그대로 물러난다
+      room(s.to, W, H, true); const back = whole; whole = s.to; gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, s.to.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      lay(p, { on: 1 / p.on, shape: { ...shape(p), box: rest, r } });
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(rest[0] * dpr, H - (rest[1] + rest[3]) * dpr, rest[2] * dpr, rest[3] * dpr); hand.over(el, { W, H, dpr, box: rest, on: 1 }); gl.disable(gl.SCISSOR_TEST); // 창 안에서 굴러 나간 것은 창 밖에 그리지 않는다
+      whole = back; s.key = key();
+    }
+    let [x, y, w, h] = shape(p).box; if (p.rise) { y = Math.max(y, rest[1]); h = rest[3]; } // 아래에서 올라오는 창은 옮기기만 한다
+    const box = (k, m) => [(x - m * k) * dpr, (y - m * k) * dpr, (w + 2 * m * k) * dpr, (h + 2 * m * k) * dpr];
+    pass('print', whole, box(w / rest[2], 40), { from: s.to.t, rest: rest.map((v) => v * dpr), rect: box(1, 0), on: smooth(0, 1, p.on) }); return true;
+  };
   let laid = 0; // 자리를 처음 재었는지 (1: 재었다, 2: 마지막으로 펼친 것을 옮길 차례, 3: 그려도 된다)
   const draw = (e) => {
     if (!W) return; // 아직 크기를 정하기 전
@@ -837,8 +860,10 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
     for (const p of panes) if (!p.deep && !p.over && !rides(p)) lay(p);
     if (hand) bars.forEach((b, i) => { const on = smooth(0, 1, shown[i].on); if (on > 0) hand.over(b, { W, H, dpr, on }); });
     if (dim > 0) pass('dark', whole, [0, 0, W, H], { dim: dim * skin.dim(dark.matches) });
+    for (const p of panes) if (p.print && p.on <= 0) { p.print.key = ''; room(p.print.to, 1, 1); prints.push(p.print); p.print = null; } // 닫혀 있는 동안 큰 그림을 쥐고 있지 않는다
     for (const p of sheets) {
       if (p.on <= 0) continue;
+      if (print(p, lay)) continue;
       const bx0 = boxed(p) ? boxNow() : null, seen1 = bx0 ? bx0.see : 1, low1 = bx0 ? bx0.b[1] + bx0.b[3] : full;
       if (bx0) { gl.enable(gl.SCISSOR_TEST); gl.scissor(bx0.b[0] * dpr, H - low1 * dpr, bx0.b[2] * dpr, bx0.b[3] * dpr); } lay(p, { on: seen1 });
       const q = shape(p), s = p.put ? p.put.s : 1, [bx, by] = p.put ? [p.put.x, p.put.y] : [0, 0], [tx, ty] = p.put ? [p.put.x + p.put.dx, p.put.y + p.put.dy] : [0, 0], text = p.src && !calm.matches ? reveal(p) : 1;
@@ -847,7 +872,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
       for (const b of panes) if (b.over === p.css[0]) { const z = shape(b); if (p.clip && p.inner.contains(b.els[0])) gl.scissor(...mid); else gl.scissor(...all); lay(b, { on: text * p.on * seen1, shape: { ...z, box: [tx + (z.box[0] - bx) * s, ty + (z.box[1] - by) * s, z.box[2] * s, z.box[3] * s], r: z.r * s } }); }
       gl.disable(gl.SCISSOR_TEST);
     }
-    for (const p of panes) if (p.deep && p.deep !== 1) { lay(p); if (hand && p.on > 0) hand.over(p.els[0], { W, H, dpr, box: shape(p).box, on: smooth(0, 1, p.on) }); }
+    for (const p of panes) if (p.deep && p.deep !== 1 && !(p.on > .003 && print(p, lay))) { lay(p); if (hand && p.on > 0) hand.over(p.els[0], { W, H, dpr, box: shape(p).box, on: smooth(0, 1, p.on) }); }
     if (hand) { hand.again = hand.busy(); if (hand.again) wake(0); }
     for (const name of ['last', 'last2']) if (prog[name]) { room(bent, W, H, true); gl.disable(gl.BLEND); pass(name, bent, [0, 0, W, H], { from: whole.t, dim: dim * skin.dim(dark.matches), edge: hold.map((v) => v * dpr), fade }); [whole, bent] = [bent, whole]; }
     gl.disable(gl.BLEND); pass('show', null, [0, 0, W, H], { from: whole.t, noise: grain, beat: draws }); show.drawImage(canvas, 0, 0); drawBar(); lower(); drawn(); // 노이즈는 그릴 때마다 다음 장으로. 멈춘 화면은 다시 그리지 않으므로 마지막 장 그대로다

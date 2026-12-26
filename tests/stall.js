@@ -7,6 +7,7 @@ const { open, wait } = require('./browser.js');
 const SLOW = 3.4; // 이 PC보다 몇 배 느린 휴대폰으로 볼지 (저사양 휴대폰 기준)
 const LIMIT = 100; // 한 번에 멈춰도 되는 시간(ms)
 const FIRST = 150; // 테마를 켠 채 처음 열 때만: 글꼴을 처음 쓰는 글 한 마디, 화면에서 그래픽 장치 열기는 브라우저의 호출 하나라 나눌 수 없다
+const FRESH = 5; // 새 브라우저에서 테마를 골라 켜 보는 번수. 그래픽 쪽과 때가 겹칠 때만 멈추므로 여러 번 본다
 const NAMES = ['-', 'glass', 'material', 'winui', 'c64', 'crayon', 'aero'];
 const [which = 'all', puzzle = 'queens'] = process.argv.slice(2), HOME = process.env.HOME_URL || 'http://localhost:8093/';
 const names = which === 'all' ? NAMES : which.split(',');
@@ -32,10 +33,36 @@ const STEPS = [
     let over = await once(name), again = over.length ? await once(name) : []; // 한 번은 PC의 다른 일 때문일 수 있다: 두 번 다 넘은 것만 문제로 친다
     over = over.filter(([step]) => again.some(([s]) => s === step));
     for (const [step, ms] of over) problems.push(`${name === '-' ? '기본' : name} ${step}: ${ms}ms`);
+    if (name !== '-') { const ms = await pick(name); if (ms > LIMIT) problems.push(`${name} 골라서 켜기: ${ms}ms`); }
   }
   console.log(problems.length ? `\n오래 멈춤 ${problems.length}곳\n  ` + problems.join('\n  ') : '\n문제 없음');
   process.exit(problems.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
+
+/** 새 브라우저의 테마 창에서 골라 켤 때 가장 오래 멈춘 시간. 화면이 WebGL을 열며 그래픽 쪽의 일이 끝나기를 기다리는 것을 본다: 그래픽 쪽은 늦출 수 없으므로 이 PC의 빠르기 그대로 재고, 드물게 겹치므로 한 번이라도 넘으면 문제로 친다 @param {string} name */
+async function pick(name) {
+  const all = [];
+  for (let k = 0; k < FRESH; k++) {
+    const b = await open(), { send, run } = b;
+    try {
+      await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] });
+      await send('Page.navigate', { url: HOME });
+      await wait(1500);
+      await run("window.long = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) long.push([e.startTime, e.duration]); }).observe({ type: 'longtask' }); document.getElementById('btheme').click()");
+      await wait(400);
+      all.push(await run(`(async () => {
+        const b = document.querySelector('.themeopt[data-name=${name}]'), from = performance.now(); b.click();
+        while (b.querySelector('.themestate').textContent !== '켜짐') { if (performance.now() - from > 15000) throw new Error('켜지지 않음: ${name}'); await new Promise((r) => setTimeout(r, 20)); }
+        await new Promise((r) => setTimeout(r, 300));
+        return Math.round(Math.max(0, ...long.filter(([at]) => at >= from).map(([, ms]) => ms)));
+      })()`));
+    } finally { await b.close(); }
+  }
+  const most = Math.max(...all);
+  console.log(`${most > LIMIT ? '✗' : '✓'} 새 브라우저에서 골라서 켜기 ${FRESH}번  ${all.map((ms) => ms || '50 아래').join(' · ')}ms`);
+  return most;
+}
 
 /** 처음부터 끝까지 한 번. 넘은 것을 [동작, ms]로 돌려준다 @param {string} name */
 async function once(name) {

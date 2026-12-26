@@ -1,7 +1,7 @@
 // 크레용 테마: 도화지에 크레용으로 그린 모양. 사용자가 받겠다고 할 때만 받는다 (js/app/theme.js). 화면을 옮기고 움직이는 일은 공통 엔진(theme.js)이 맡는다.
 // 브라우저가 그린 화면을 거르는 것이 아니다. 상자, 도형, 글자를 하나하나 크레용 획으로 바꾸어 도화지에 긋는다 (crayon-draw.js). 도화지는 일꾼이 만든다 (crayon-paper.js).
 // 여기에는 띄울 것, 도화지의 바탕, 창의 종이와 그림자, 빈 곳에 그린 그림을 둔다. 화면을 바꿀 때는 지우개로 지우고 다시 그린다 (turn)
-import { SHAPE, breath, smooth, ready as prepare, shadersOf, start as run } from './theme.js';
+import { PRINT, SHAPE, breath, smooth, ready as prepare, shadersOf, start as run } from './theme.js';
 import { artist, strokes } from './crayon-draw.js';
 
 const panes = [
@@ -70,6 +70,7 @@ const frag = (SCENE) => ({
       }
       o = s * on;
     }`,
+  print: PRINT,
   ...strokes,
 });
 

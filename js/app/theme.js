@@ -137,7 +137,7 @@ let warm = /** @type {{ awake: Promise<any>, quiet: (wanted: () => boolean) => P
 const wakeGL = () => {
   if (warm) return warm;
   let w = /** @type {Worker | null} */ (null);
-  let answered = (_) => {}, parts = (_) => {}, dead = () => {}, all = () => {}, compiled = false, last = /** @type {Promise<any>} */ (Promise.resolve());
+  let answered = (_) => {}, parts = (_) => {}, dead = () => {}, all = () => {}, last = /** @type {Promise<any>} */ (Promise.resolve());
   const awake = new Promise((resolve) => {
     const hang = setTimeout(() => { w?.terminate(); w = null; resolve(0); dead(); all(); }, 4000); // 일꾼의 파일이 매달렸다: 기다리지 않고 화면이 스스로 한다
     answered = (v) => { clearTimeout(hang); resolve(v); };
@@ -153,15 +153,17 @@ const wakeGL = () => {
     if (!w) { all(); resolve(rest); return; }
     const late = setTimeout(() => resolve(rest), 8000);
     dead = () => { clearTimeout(late); resolve(rest); };
-    parts = (part) => { tell(part); if (part === 1) { compiled = true; dead(); } };
+    parts = (part) => { tell(part); if (part === 1) dead(); };
     w.postMessage(shaders);
   });
   /** 그래픽 쪽이 한가해질 때까지 기다린다. 브라우저를 막 열면 화면을 처음 그릴 셰이더를 준비하느라 1~2초 동안 0.2~0.7초짜리 일이 줄줄이 이어진다.
-      그 틈에 화면에서 WebGL을 열면 줄이 끝날 때까지 멈춘다. 한 번의 대답은 일과 일 사이에 끼었을 수 있으므로 두 번 이어 바로 대답해야 한가한 것으로 본다 (셰이더 번역을 막 마쳤으면 그것을 한 번으로 친다) */
+      그 틈에 화면에서 WebGL을 열면 줄이 끝날 때까지 멈춘다. 한 번의 대답은 일과 일 사이에 끼었을 수 있으므로 두 번 이어 바로 대답해야 한가한 것으로 본다.
+      묻기 전에 장면을 셋 보낸다: 방금 고친 화면(진행 막대 등)은 한두 장면 뒤에야 그래픽 쪽에 닿고, 처음 보는 그림이면 준비에 0.2초가 든다. 그보다 먼저 물으면 한가하다는 대답을 받고 WebGL을 열다가 그 준비가 끝날 때까지 멈춘다 */
   const quiet = async (wanted) => {
     const until = performance.now() + 4000;
-    for (let ok = compiled ? 1 : 0; ok < 2 && (await awake, w) && wanted() && performance.now() < until;) {
-      await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 50); }); // 그사이 화면이 그린 것도 줄에 들어가게
+    const frame = () => new Promise((r) => { if (document.hidden) setTimeout(r, 50); else { requestAnimationFrame(r); setTimeout(r, 500); } }); // 바쁠수록 장면이 늦게 온다. 짧게 끊으면 정작 바쁠 때 기다리지 않는다
+    for (let ok = 0; ok < 2 && (await awake, w) && wanted() && performance.now() < until;) {
+      for (let i = 0; i < 3; i++) await frame();
       const t = performance.now();
       await new Promise((r) => { setTimeout(r, 1000); if (w) { answered = r; w.postMessage(0); } });
       ok = performance.now() - t < 30 ? ok + 1 : 0;

@@ -409,8 +409,8 @@ export const artist = ({ gl, prog, wax, deep, land, worn, letters, icons, world,
   const sketch = (c, q, k = 1, scroll = 0) => {
     const from = performance.now(), redo = c.redo && !calm.matches; if (redo && !c.begun) kit.touch(c.el, true); c.begun = true; pad.open(redo ? new Map() : c.keys, calm.matches || c.fresh && !redo ? -1 : redo ? later() : now); if (redo) pad.redo = stuck ? 520 : 240; // 화면이 바뀌었으면 지우개가 지나간 뒤에 저마다 조금씩 다른 때 긋는다
     const whole = kit.walk(pad, c.el, { x: q.left, y: q.top - scroll, k, alone: c.alone, skip: c.skip, icon, ms: left, hold: c.hold ||= new Map() }); left -= performance.now() - from; if (!whole) { busy = Infinity; return; }
-    c.hold = null; c.begun = false; c.redo = !!stuck; c.keys = pad.keys; c.end = pad.end; c.fresh = c.dirty = false; if (pad.n && !c.page) c.page = page(); c.page?.load(); if (c.page) c.page.n = pad.n; };
-  let view = /** @type {any} */ (null);
+    c.made = ++made; c.hold = null; c.begun = false; c.redo = !!stuck; c.keys = pad.keys; c.end = pad.end; c.fresh = c.dirty = false; if (pad.n && !c.page) c.page = page(); c.page?.load(); if (c.page) c.page.n = pad.n; };
+  let view = /** @type {any} */ (null), made = 0; // made: 지금까지 만든 조각의 수
   // 두 층. 저마다 색(K/S)과 묻은 정도를 담는다. 그림을 둘씩 두면 크롬이 처음 그릴 때 셰이더를 다시 번역하느라 0.7초 멈춘다
   const layer = () => ({ f: gl.createFramebuffer(), t: (() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; })() });
   const low = layer(), top = layer(); let sized = '', queue = /** @type {any[]} */ ([]);
@@ -474,6 +474,11 @@ export const artist = ({ gl, prog, wax, deep, land, worn, letters, icons, world,
       lay(); left += spare; rest = false;
       for (const [el, c] of parts) if (el instanceof Element && !el.isConnected) { c.page?.drop(); parts.delete(el); }
     },
+    /** 지금 그린 모습의 이름. 같으면 다시 그려도 같은 그림이다. 아직 긋는 중이면 빈 글 @param {any} el */
+    mark(el) {
+      const inner = el.tagName === 'DIALOG' ? el.querySelector('.sheetbody') : null, one = (node) => { const c = parts.get(node); return !c || c.dirty || c.live > now || c.end > now ? '' : [c.made, node.offsetWidth, node.scrollHeight, node.scrollTop].join(); };
+      const a = one(el), b = inner ? one(inner) : '-'; return a && b && a + '/' + b;
+    },
     /** 떠 있는 것 (막대, 창, 알림). box: 지금 그릴 자리와 크기, on: 보이는 정도 */
     over(el, { W, H, dpr, box, on }) {
       const q = el.getBoundingClientRect(), width = el.offsetWidth; if (!q.width || !width) return; view = { W, H, dpr, up: 1 };
@@ -488,7 +493,7 @@ export const artist = ({ gl, prog, wax, deep, land, worn, letters, icons, world,
         }
         return q;
       };
-      const put = (c, node, tall, scroll) => { const n = piece(c, node, tall, scroll); if (!n) return null; const x = bx + (n.left - q.left) * bw / q.width, y = by + (n.top - q.top) * bw / q.width; draw(c, [x, y - scroll * zoom], [n.left, n.top - scroll], zoom); return [x, y, n.width * bw / q.width, n.height * bw / q.width]; };
+      const put = (c, node, tall, scroll) => { const n = piece(c, node, tall, scroll); if (!n) return null; const x = bx + (n.left - q.left) * bw / q.width, y = by + (n.top - q.top) * bw / q.width; draw(c, [x, y - scroll * zoom], [x, y - scroll * zoom], zoom); return [x, y, n.width * bw / q.width, n.height * bw / q.width]; };
       put(partOf(el, false, inner), el, el.scrollHeight, el.scrollTop); lay([bx - 12, by - 12, bw + 24, bh + 24], on);
       const at = inner && put(partOf(inner), inner, inner.scrollHeight, inner.scrollTop); if (!at) return;
       const cut = gl.isEnabled(gl.SCISSOR_TEST), was = cut && gl.getParameter(gl.SCISSOR_BOX), y0 = Math.max(at[1], by), y1 = Math.min(at[1] + at[3], by + bh); // 창 밖으로 굴러 나간 것은 그리지 않는다

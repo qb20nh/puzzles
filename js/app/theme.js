@@ -23,6 +23,12 @@ const forced = matchMedia('(forced-colors: active)'), solid = matchMedia('(prefe
 /** 켜져 있는 테마. open: 덮은 막이 걷히기 시작할 때, close: 끄기 전에 하는 연출 (브라운관을 켜고 끄는 c64) @type {{ name: string, off(): void, set(options: any): void, open?: () => Promise<any>, close?: () => Promise<any> } | null} */
 let live = null;
 let busy = '';
+/** 받는 중인 테마의 차례. 다른 것을 고르면 바뀌어, 먼저 고른 것은 다 받아도 켜지지 않는다. 0이면 받는 중이 아니다 (켜고 끄는 도중에는 그만둘 수 없다) */
+let fetching = 0, turns = 0, waiting = 0; // waiting: 아직 끝나지 않은 받기의 수 (그만둔 것까지)
+/** 켜고 끄는 도중에 고른 것. 끝나면 이어서 한다 @type {string | null} */
+let next = null;
+/** 받던 것을 그만둔다 @returns {boolean} 그만둘 것이 있었는지 */
+const giveUp = () => { if (!fetching) return false; fetching = 0; busy = ''; return true; };
 const windows = /** @type {any} */ (navigator).userAgentData?.platform === 'Windows';
 
 const supported = () => {
@@ -95,7 +101,7 @@ const ahead = (name) => {
     document.head.append(link);
   }
 };
-let warm = /** @type {{ awake: Promise<any>, quiet: () => Promise<void>, rest: () => void } | null} */ (null);
+let warm = /** @type {{ awake: Promise<any>, quiet: (wanted: () => boolean) => Promise<void>, rest: () => void } | null} */ (null);
 /** 그래픽 장치를 뒤에서 깨운다 (까닭은 js/warm.js에). 테마 창을 열 때 시작해, 고를 때는 끝나 있게 한다. 깨우지 못해도 화면에서 여는 것이 느릴 뿐이므로 알리지 않는다 */
 const wakeGL = () => {
   if (warm) return warm;
@@ -106,9 +112,9 @@ const wakeGL = () => {
   });
   /** 그래픽 쪽이 한가해질 때까지 기다린다. 브라우저를 막 열면 화면을 처음 그릴 셰이더를 준비하느라 1~2초 동안 0.2~0.7초짜리 일이 줄줄이 이어진다.
       그 틈에 화면에서 WebGL을 열면 줄이 끝날 때까지 멈춘다. 한 번의 대답은 일과 일 사이에 끼었을 수 있으므로 두 번 이어 바로 대답해야 한가한 것으로 본다 */
-  const quiet = async () => {
+  const quiet = async (wanted) => {
     const until = performance.now() + 4000;
-    for (let ok = 0; ok < 2 && (await awake, w) && performance.now() < until;) {
+    for (let ok = 0; ok < 2 && (await awake, w) && wanted() && performance.now() < until;) {
       await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 50); }); // 그사이 화면이 그린 것도 줄에 들어가게
       const t = performance.now();
       await new Promise((r) => { setTimeout(r, 1000); if (w) { w.onmessage = r; w.postMessage(0); } });
@@ -139,15 +145,16 @@ const load = async (name) => {
 };
 const PATIENCE = 40000; // 받기와 준비가 이만큼(ms) 걸리면 매달린 것으로 본다
 const letGL = (made) => made?.gl.getExtension('WEBGL_lose_context')?.loseContext(); // 쓰지 않게 된 그래픽 연결을 놓는다: 크롬은 열여섯 개가 넘으면 앞의 것을 끊는다
-/** 받아서 켤 준비까지. 파일 하나가 매달리면 '받는 중'에서 헤어나지 못해 다른 테마도 고를 수 없으므로, 오래 걸리면 그만두고 다음에는 사본에서 받는다 */
-const fetchTheme = (name) => new Promise((resolve, reject) => {
+/** 받아서 켤 준비까지. 파일 하나가 매달리면 '받는 중'에서 헤어나지 못해 다른 테마도 고를 수 없으므로, 오래 걸리면 그만두고 다음에는 사본에서 받는다 @param {string} name @param {() => boolean} wanted 아직 이 테마를 켜려는지 */
+const fetchTheme = (name, wanted) => new Promise((resolve, reject) => {
   let late = false;
+  waiting++;
   const timer = setTimeout(() => { late = true; useSpare(); for (const key of coming) delete files[key]; coming.clear(); reject(new Error('오래 걸림')); }, PATIENCE);
   if (!files[name]) ahead(name);
   const jobs = (THEMES[name].jobs || []).map(([file, what]) => { const got = work(file, what); got.catch(() => {}); return /** @type {const} */ ([file + ' ' + what, got]); }); // 잘못되면 ready가 알린다
   const gpu = live ? null : wakeGL(); // 켜 둔 테마가 있으면 이미 깨어 있다
-  load(name).then(async (m) => { await gpu?.quiet(); const made = await m.ready(work); if (late) letGL(made); else resolve({ m, made }); })
-    .catch(reject).finally(() => { clearTimeout(timer); warm?.rest(); for (const [key, got] of jobs) if (files[key] === got) delete files[key]; }); // 만든 것은 그래픽 장치로 넘어갔다. 쥐고 있으면 테마를 꺼도 8MB가 남는다
+  load(name).then(async (m) => { await gpu?.quiet(wanted); if (!wanted()) throw new Error('stopped'); const made = await m.ready(work); if (late) letGL(made); else resolve({ m, made }); })
+    .catch(reject).finally(() => { clearTimeout(timer); if (!--waiting) warm?.rest(); for (const [key, got] of jobs) if (files[key] === got) delete files[key]; }); // 만든 것은 그래픽 장치로 넘어갔다. 쥐고 있으면 테마를 꺼도 8MB가 남는다
 });
 
 // ---------- 켜고 끄기 ----------
@@ -187,14 +194,19 @@ const hold = () => {
 const turnOff = () => { if (live) { const keep = hold(); live.off(); keep(); } live = null; show(); };
 /** @param {boolean} [boot] 사이트를 열며 저절로 켜는 것인지. 저장해 둔 자리가 이미 이 테마의 것이라 픽셀 그대로 둔다 */
 async function turnOn(name, boot = false) {
-  if (busy || live?.name === name || forced.matches) return;
+  if (busy === name || (busy && !fetching) || forced.matches) return;
+  giveUp();
+  if (live?.name === name) { show(); return; } // 다른 테마를 받다가 켜 둔 것을 다시 골랐다
+  const me = fetching = ++turns, wanted = () => fetching === me;
   busy = name;
   show();
-  let made = /** @type {any} */ (null);
+  let made = /** @type {any} */ (null), sure = false; // sure: 받기를 마치고 켜기 시작했다
   try {
-    const got = await fetchTheme(name), { m } = got;
+    const got = await fetchTheme(name, wanted), { m } = got;
     made = got.made;
     await letGo();
+    if (!wanted()) { letGL(made); return; }
+    fetching = 0; sure = true;
     if (forced.matches) throw new Error('forced-colors');
     await live?.close?.();
     await blend(async () => {
@@ -205,18 +217,22 @@ async function turnOn(name, boot = false) {
     setTheme(name);
     addTheme(name);
   } catch (e) {
-    console.error(e);
     letGL(made);
+    if (!sure && !wanted()) return; // 그만둔 것이라 알릴 것이 없다
+    fetching = 0;
+    console.error(e);
     toast('테마를 켜지 못했습니다. 인터넷 연결을 확인하십시오.');
   }
-  busy = '';
-  show();
+  finish();
 }
+const finish = () => { const name = next; next = null; busy = ''; show(); if (name !== null) choose(name); };
 const choose = async (name) => {
+  if (busy && !fetching) { next = name === busy ? null : name; return undefined; }
   if (name) return turnOn(name);
-  if (!live || busy) return undefined;
+  if (giveUp() && !live) { setTheme('off'); show(); }
+  if (!live) return undefined;
   busy = 'off'; setTheme('off');
-  try { await live.close?.(); await blend(turnOff); } finally { busy = ''; show(); }
+  try { await live.close?.(); await blend(turnOff); } finally { finish(); }
   return undefined;
 };
 
@@ -225,9 +241,9 @@ export const themeOn = () => !!live || !!busy;
 
 export function startTheme() {
   if (!supported()) return;
-  const allow = () => { button.hidden = forced.matches; if (forced.matches) { sheet.close(); turnOff(); } }; // 색을 직접 정한 화면(고대비)에서는 쓰지 않는다
+  const allow = () => { button.hidden = forced.matches; if (forced.matches) { sheet.close(); giveUp(); turnOff(); } }; // 색을 직접 정한 화면(고대비)에서는 쓰지 않는다
   button.addEventListener('click', () => { if (!redo.length) build(); show(); openTop(sheet); if (!live && !busy) wakeGL(); });
-  sheet.addEventListener('close', () => { if (!busy) warm?.rest(); });
+  sheet.addEventListener('close', () => { if (!waiting) warm?.rest(); });
   forced.addEventListener('change', allow);
   solid.addEventListener('change', () => { live?.set(options()); show(); });
   sharp.addEventListener('change', show);

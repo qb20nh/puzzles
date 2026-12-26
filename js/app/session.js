@@ -348,7 +348,7 @@ export async function show(p, q, mode) {
   hist = []; future = [];
   initial = last = snap();
   let saved = keyOf() && readSave(keyOf());
-  // 지문이 다르면 다른 판의 저장이다. 지문 없는 옛 저장은 예전처럼 얹어 보되, 지문을 적기 전에 판이 거의 다 바뀐 단계면 버린다
+  // 지문이 다르거나 없으면(지문을 적기 전의 옛 저장) 다른 판의 저장이다
   if (saved && saved.b !== boardId) { writeSave(keyOf(), null); saved = null; }
   stored = saved ? saved.s : null;
   const resumed = !!saved && saved.s !== initial && !!ctrl.load && resume(saved);

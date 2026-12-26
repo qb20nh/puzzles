@@ -25,14 +25,17 @@ export function buildCards() {
 
 // 목록에 돌아올 때마다 카드 위 테두리에 짧은 꼬리표를 새로 붙인다: 푼 문제 수(✓ 12)와 풀던 판(▶ 보통 7). 화면 읽기 프로그램에는 온전한 말로 알린다.
 // 글 자리를 쓰지 않아 표시가 생겨도 카드 크기가 그대로다 (style.css의 .cardmarks). 풀던 판이 있으면 카드가 그 판을 연다
+/** 카드마다 지금 보이는 것. 그대로면 건드리지 않는다: 테마가 카드를 다시 그리지 않게 @type {Map<string, string>} */
+const marked = new Map();
 export function refreshCards() {
   const saves = savedKeys();
   for (const a of cards.querySelectorAll('.card')) {
     const id = a.getAttribute('href').slice(1).split('/')[0];
+    const open = saves.find((k) => k.startsWith(id + '/') && readSave(k)?.done === false), n = solvedCount(id), now = `${n} ${open || ''}`;
+    if (marked.get(id) === now) continue;
+    marked.set(id, now);
     for (const el of a.querySelectorAll('.cardmarks')) el.remove();
-    const open = saves.find((k) => k.startsWith(id + '/') && readSave(k)?.done === false);
     a.setAttribute('href', '#' + (open || id + '/normal'));
-    const n = solvedCount(id);
     if (!n && !open) continue;
     const box = PZ.el('span', { class: 'cardmarks' }, a);
     const mark = (cls, seen, said) => {

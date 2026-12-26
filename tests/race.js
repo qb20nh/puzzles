@@ -1,10 +1,10 @@
 // 때가 어긋날 때: 드물게만 겹치는 일을 일부러 겹쳐 본다. 아무렇게나 누르는 것(tests/monkey.js)으로는 좀처럼 나오지 않는 것들이다
-//   bun tests/race.js [이름의 일부]     예: bun tests/race.js 테마
+//   bun tests/race.js [이름의 일부 …]     예: bun tests/race.js 테마 저장
 // 하나하나가 실제로 있었거나 고치기 전에 일어나는 것을 확인한 문제다. 새 문제를 찾으면 고치기 전에 여기에 먼저 적어 일어나는지 본다
 const { open, wait } = require('./browser.js');
 const server = require('./serve.js');
 
-const only = process.argv[2] || '';
+const only = process.argv.slice(2); // 여럿이면 그 가운데 하나라도 든 것
 
 // 화면이 뜨기 전에 넣는 것: 오류 모으기, 퍼즐 손잡이(Controller)와 changed 붙잡기
 const INJECT = `(() => {
@@ -37,10 +37,12 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
   const bad = [];
   /** 바꿔 보낼 파일: 주소의 끝 → 내용. null이면 받지 못한 것으로, undefined면 매달린 것으로 @type {Record<string, string | null | undefined>} */
   let swap = {};
+  /** 매달아 둔 요청들 @type {string[]} */
+  let hung = [];
   b.on.set('Fetch.requestPaused', (p) => {
     const hit = Object.keys(swap).find((k) => p.request.url.split('?')[0].endsWith(k));
     if (hit === undefined) send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
-    else if (swap[hit] === undefined) return; // 대답하지 않는다
+    else if (swap[hit] === undefined) hung.push(p.requestId); // 대답하지 않는다
     else if (swap[hit] === null) send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'Failed' }).catch(() => {});
     else send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }], body: Buffer.from(/** @type {string} */ (swap[hit])).toString('base64') }).catch(() => {});
   });
@@ -287,6 +289,30 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       if (!now) return '지금 판이 적히지 않음';
       if (kept[0] !== 'queens/easy/1' || !kept.includes('pipes/easy/1')) return '목록이 틀림: ' + kept;
     }],
+    ['판을 적고 나니 목록을 적을 자리가 없다: 지금 판이 목록에서 빠지지 않는다', async () => {
+      await load('');
+      await run(`(() => {
+        const keys = [];
+        for (let i = 1; i <= 12; i++) { keys.push('pipes/easy/' + i); localStorage.setItem('pz-save-pipes/easy/' + i, JSON.stringify({ s: '[0]', t: 1, done: false, b: 'x' })); }
+        localStorage.setItem('pz-saves', JSON.stringify(keys));
+        const f = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (k, v) { if (k === 'pz-saves' && JSON.parse(v).length > 10) throw new DOMException('꽉 참', 'QuotaExceededError'); return f.call(this, k, v); };
+      })()`);
+      await run("location.hash = 'queens/easy/1'");
+      await until("!T.busy() && document.querySelector('#board > svg')");
+      await mouse('mousePressed', await cell(0, 0, 6)); await mouse('mouseReleased', await cell(0, 0, 6)); await wait(100);
+      const [kept, all] = await run("[JSON.parse(localStorage.getItem('pz-saves')), Object.keys(localStorage).filter((k) => k.startsWith('pz-save-')).length]");
+      if (kept[0] !== 'queens/easy/1') return '지금 판이 목록에 없음: ' + kept[0];
+      if (all !== kept.length) return `목록은 ${kept.length}판인데 저장은 ${all}판`;
+    }],
+    ['목록을 띄워 둔 채 다른 탭에서 풀었다: 돌아오면 카드에 보인다', async () => {
+      await load('');
+      await wait(300);
+      await run(`T.hide(true); localStorage.setItem('pz-stage-queens-easy', '3'); localStorage.setItem('pz-saves', '["queens/easy/4"]'); localStorage.setItem('pz-save-queens/easy/4', '{"s":"[]","t":1,"done":false}'); T.hide(false)`);
+      await wait(300);
+      const seen = await run("(() => { const a = document.querySelector('.card[href^=\"#queens/\"]'); return a.getAttribute('href') + ' ' + [...a.querySelectorAll('.cardmarks [aria-hidden]')].map((e) => e.textContent).join(); })()");
+      if (seen !== '#queens/easy/4 ✓ 3,쉬움 4') return '카드에 ' + seen;
+    }],
     ['저장된 기록이 망가졌다: 목록에 엉뚱한 글자가 나오지 않는다', async () => {
       await run(`localStorage.setItem('pz-saves', '["pipes/foo/3", 7, null, "pipes/easy/x"]'); localStorage.setItem('pz-stage-pipes-easy', 'abc'); for (const k of ['foo/3', 'easy/x']) localStorage.setItem('pz-save-pipes/' + k, '{"s":"[]","t":1,"done":false}')`);
       await load('');
@@ -506,6 +532,38 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
       if (!(await until("!/받는 중/.test(document.getElementById('themes').textContent)", 2000))) return '계속 받는 중이라고 함';
       swap = {};
     }],
+    ...[['기본을', '', 'off'], ['다른 테마를', 'winui', 'winui']].map(([what, to, kept]) => /** @type {[string, () => Promise<string | void>]} */ ([`테마를 받는 동안 마음을 바꿔 ${what} 골랐다: 나중에 고른 것이 된다`, async () => {
+      await load('');
+      swap = { 'js/theme/c64.js': undefined };
+      try {
+        await run("document.getElementById('btheme').click(); document.querySelector('[data-name=c64]').click()");
+        await wait(300);
+        const state = (name) => run(`document.querySelector('[data-name="${name}"] .themestate').textContent`);
+        if ((await state('c64')) !== '받는 중…') return '(시험이 걸리지 않음)';
+        await run(`document.querySelector('[data-name="${to}"]').click()`);
+        if ((await state('c64')) === '받는 중…') return '그만둔 테마를 계속 받는 중이라고 함';
+        if (to && !(await until(`document.documentElement.classList.contains('${to}')`, 9000))) return '나중에 고른 테마가 켜지지 않음';
+        await until("!/받는 중/.test(document.getElementById('themes').textContent)");
+        // 매달렸던 것이 뒤늦게 온다
+        swap = {};
+        for (const requestId of hung.splice(0)) await send('Fetch.continueRequest', { requestId }).catch(() => {});
+        await wait(1500);
+        if (await run("document.documentElement.classList.contains('c64')")) return '그만둔 테마가 켜짐';
+        if ((await run("localStorage.getItem('pz-theme')")) !== kept) return '적어 둔 테마가 다름';
+        if (await run("document.getElementById('toast').matches(':popover-open')")) return '그만둔 것을 실패라고 알림';
+      } finally { swap = {}; await run("localStorage.removeItem('pz-theme')"); }
+    }])),
+    ...[['켜지는', ''], ['꺼지는', "document.querySelector('[data-name=\"\"]').click()"]].map(([when, act]) => /** @type {[string, () => Promise<string | void>]} */ ([`레트로가 ${when} 도중에 다른 테마를 골랐다: 이어서 그것이 된다`, async () => {
+      const covered = "[...document.body.children].some((e) => e.style.zIndex === '99')", on = (name) => `document.querySelector('[data-name=${name}] .themestate').textContent === '켜짐' && !${covered}`;
+      await load('');
+      try {
+        await run("document.getElementById('btheme').click(); document.querySelector('[data-name=c64]').click()");
+        if (when === '꺼지는') { if (!(await until(on('c64'), 9000))) return '(레트로가 켜지지 않음)'; await run(act); }
+        if (!(await until(covered, 9000))) return '(시험이 걸리지 않음)';
+        await run("document.querySelector('[data-name=winui]').click()");
+        if (!(await until(on('winui'), 9000))) return '고른 것이 버려짐';
+      } finally { await run("localStorage.removeItem('pz-theme')"); }
+    }])),
     // 휴대폰은 굴릴 때 주소창과 아래 막대가 접히고 펴지며 창의 높이가 바뀐다. 두 높이(100svh, 100lvh)는 흉내로는 창의 높이와 함께 흔들리므로 767px과 823px로 못박는다
     ...['glass', 'material', 'winui', 'crayon', 'aero', 'c64'].map((name) => /** @type {[string, () => Promise<string | void>]} */ ([`테마(${name})에서 휴대폰의 막대가 접히고 펴짐: 화면을 비우지 않고, 창과 판의 크기가 그대로고, ${name === 'c64' ? '손가락으로 굴려도 막대가 움직이지 않는다' : '단추 줄이 막대와 함께 움직인다'}`, async () => {
       const LOW = 767, TALL = 823, high = (h) => send('Emulation.setDeviceMetricsOverride', { width: 412, height: h, deviceScaleFactor: 1.75, mobile: true }).then(() => send('Emulation.setSmallViewportHeightDifferenceOverride', { difference: h - LOW }));
@@ -564,7 +622,7 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
   ];
 
   for (const [name, f] of CASES) {
-    if (!name.includes(only)) continue;
+    if (only.length && !only.some((s) => name.includes(s))) continue;
     await clear();
     let said;
     try { said = await f(); } catch (e) { said = '검사 오류: ' + e.message; }

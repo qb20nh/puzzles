@@ -22,20 +22,20 @@ export function readSave(k) {
 export function writeSave(k, save) {
   try {
     const list = savedKeys().filter((x) => x !== k);
+    for (const old of list.splice(save ? SAVE_MAX - 1 : SAVE_MAX)) localStorage.removeItem('pz-save-' + old);
     if (!save) localStorage.removeItem('pz-save-' + k);
-    else {
-      // 저장소가 꽉 찼으면 가장 오래된 판부터 지워 자리를 만든다 (지금 푸는 판이 먼저다)
-      for (;;) {
-        try { localStorage.setItem('pz-save-' + k, JSON.stringify(save)); break; } catch (e) {
-          const old = list.pop();
-          if (!old) throw e;
-          localStorage.removeItem('pz-save-' + old);
-        }
+    // 저장소가 꽉 찼으면 가장 오래된 판부터 지워 자리를 만든다 (지금 푸는 판이 먼저다). 목록까지 적혀야 다 적은 것이다: 목록에 없는 판은 이어 풀 수도 지울 수도 없다
+    for (;;) {
+      try {
+        if (save) localStorage.setItem('pz-save-' + k, JSON.stringify(save));
+        localStorage.setItem(LIST, JSON.stringify(save ? [k, ...list] : list));
+        break;
+      } catch (e) {
+        const old = list.pop();
+        if (!old) throw e;
+        localStorage.removeItem('pz-save-' + old);
       }
-      list.unshift(k);
     }
-    for (const old of list.splice(SAVE_MAX)) localStorage.removeItem('pz-save-' + old);
-    localStorage.setItem(LIST, JSON.stringify(list));
   } catch (e) { /* 저장 못 해도 푸는 데는 지장 없다 */ }
 }
 

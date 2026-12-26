@@ -40,6 +40,7 @@ history.scrollRestoration = 'manual';
 let listShown = false; // 첫 길찾기 전에는 목록이 보여도 아직 자리를 되돌리기 전이다
 const keepListY = () => { if (listShown) tabSet(LIST_Y, String(Math.round(window.scrollY))); };
 window.addEventListener('pagehide', keepListY);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && listShown) refreshCards(); }); // 다른 탭에서 푼 것을 돌아왔을 때 보인다
 
 /** 화면 하나만 보인다. 어느 화면인지 html의 class로도 알린다 (style.css) @param {HTMLElement} view */
 function only(view) {

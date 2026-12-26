@@ -276,7 +276,7 @@ export const start = undoable(async ({ stop, undo }, skin, { made, options, lost
   const move = (to, el, before = null) => (to.moveBefore ? to.moveBefore(el, before) : to.insertBefore(el, before));
   // 내용은 접어 두었다가 다 옮긴 다음에 몇 개씩 펼친다: 배치와 처음 그리는 글자가 많아 한꺼번에 하면 0.3초 멈춘다. 초점이 있는 것은 접으면 초점을 잃으므로 그대로 둔다.
   // 높이는 옮기기 전에 잰다: 옮긴 뒤에 재면 배치를 한 번 더 한다. 화면 가운데에서 가까운 것부터 펼친다
-  const at0 = scrollY, wide0 = root.clientWidth, high0 = innerHeight, folds = /** @type {HTMLElement[]} */ ([...main.querySelectorAll('.cards > li, .cards ~ *, #pad'), foots]).filter((el) => el.checkVisibility() && !el.contains(doc.activeElement))
+  const at0 = scrollY, wide0 = root.clientWidth, high0 = innerHeight, folds = /** @type {HTMLElement[]} */ ([...main.querySelectorAll('.cards > li, .cards ~ *, #pad'), foots, ...doc.querySelectorAll('.themeopt')]).filter((el) => el.checkVisibility() && !el.contains(doc.activeElement))
     .map((el) => { const q = el.getBoundingClientRect(); return { el, h: q.height, far: Math.abs(q.top + q.height / 2 - innerHeight / 2) }; }).sort((a, b) => a.far - b.far);
   main.before(canvas); canvas.append(world); canvas.before(cbar); canvas.after(glass, floor, tall, probe, thumb, lid, rule); floor.append(foot);
   move(world, main); move(world, foots); move(doc.body, head, canvas); move(foot, acts); if (!skin.loose) move(cbar, cback);

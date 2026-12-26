@@ -2,7 +2,7 @@
 // 브라우저가 그린 화면을 거르는 것이 아니다. 상자, 도형, 글자를 하나하나 크레용 획으로 바꾸어 도화지에 긋는다 (crayon-draw.js). 도화지는 일꾼이 만든다 (crayon-paper.js).
 // 여기에는 띄울 것, 도화지의 바탕, 창의 종이와 그림자, 빈 곳에 그린 그림을 둔다. 화면을 바꿀 때는 지우개로 지우고 다시 그린다 (turn)
 import { PRINT, SHAPE, breath, smooth, ready as prepare, shadersOf, start as run } from './theme.js';
-import { artist, strokes } from './crayon-draw.js';
+import { artist, strokes, unpack } from './crayon-draw.js';
 
 const panes = [
   { css: ['.playhead .back'] }, { css: ['#brules'] },
@@ -154,7 +154,7 @@ const skin = {
     own.line = (y, on, now) => line(y, on, of('--line'), now); own.forget(); return own;
   },
 };
-let letters = /** @type {Uint8Array} */ (/** @type {any} */ (null)), art = /** @type {any} */ (null), shades = /** @type {Record<string, string>[]} */ ([]);
+let letters = /** @type {ReturnType<typeof unpack>} */ (/** @type {any} */ (null)), art = /** @type {any} */ (null), shades = /** @type {Record<string, string>[]} */ ([]);
 /** SVG 글을 요소로 만든다. 문서로 읽으면(XMLHttpRequest, DOMParser) 파일 안의 <style>이 보안 정책에 걸려 불러올 때마다 위반이 남는다 */
 const shapes = (text) => {
   let at = /** @type {any} */ (null), top = at;
@@ -167,7 +167,7 @@ const shapes = (text) => {
 };
 /** 글자의 획(tests/strokes.js)과 아이콘의 도형을 받는다. 아이콘 파일 안의 <style>에서는 색(변수)만 읽어 둔다 */
 const gather = async () => {
-  if (!letters) { const r = await fetch(new URL('crayon.bin', import.meta.url)); if (!r.ok) throw new Error('crayon.bin'); letters = new Uint8Array(await r.arrayBuffer()); }
+  if (!letters) { const r = await fetch(new URL('crayon.bin', import.meta.url)); if (!r.ok) throw new Error('crayon.bin'); letters = unpack(new Uint8Array(await new Response(/** @type {ReadableStream} */ (r.body).pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())); }
   if (!art) {
     const src = /** @type {HTMLImageElement} */ (document.querySelector('.cardicon img, img.cardicon, .card img')).src.split('#')[0];
     const r = await fetch(src); if (!r.ok) throw new Error('all.svg'); const text = await r.text(), css = /<style>([^<]*)<\/style>/.exec(text)?.[1] || '';

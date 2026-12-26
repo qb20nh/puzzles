@@ -178,10 +178,18 @@ const dashed = (pts, on, off) => { const out = []; let left = on, draw = true, p
 const SHEET = '.sheet, .done, .toast', BUTTON = '.playhead :is(.back, .rulesbtn, .stagestep, .stagenow), .credits .back, .themefoot .btn, dialog .btn, dialog .chip, ' + SHEET;
 /** 글꼴에 없는 기호 */
 export const MARKS = { '`': [[[.16, .4], [.28, .5]]], 'ü': [[[.12, .6], [.12, .82], [.22, .95], [.34, .92], [.43, .8]], [[.44, .6], [.45, .96]], [[.17, .43], [.19, .44]], [[.37, .42], [.39, .43]]], '‹': [[[.4, .5], [.16, .72], [.4, .95]]], '›': [[[.14, .5], [.38, .72], [.14, .95]]], '–': [[[.08, .74], [.62, .73]]], '↑': [[[.4, .98], [.4, .42]], [[.18, .64], [.4, .42], [.62, .64]]], '↓': [[[.4, .42], [.4, .98]], [[.18, .76], [.4, .98], [.62, .76]]], '°': [[[.2, .32], [.32, .4], [.22, .5], [.1, .42], [.2, .32]]], '○': [[[.42, .44], [.68, .56], [.66, .86], [.4, .98], [.14, .84], [.14, .56], [.42, .44]]], '©': [[[.42, .4], [.72, .54], [.7, .88], [.4, 1], [.1, .86], [.1, .54], [.42, .4]], [[.54, .6], [.34, .58], [.3, .78], [.54, .82]]], '✕': [[[.12, .42], [.7, .98]], [[.7, .44], [.14, .96]]], '×': [[[.14, .55], [.5, .92]], [[.5, .56], [.15, .9]]], '−': [[[.1, .74], [.52, .73]]], '✓': [[[.1, .7], [.3, .95], [.72, .4]]], '·': [[[.13, .7], [.16, .72]]], '…': [[[.12, .93], [.15, .95]], [[.4, .93], [.43, .95]], [[.68, .93], [.71, .95]]], '←': [[[.75, .7], [.12, .7]], [[.36, .48], [.12, .7], [.36, .93]]], '→': [[[.12, .7], [.75, .7]], [[.5, .48], [.75, .7], [.5, .93]]], '’': [[[.16, .3], [.12, .45]]], '‘': [[[.12, .3], [.16, .45]]] };
-/** @param {{ letters: Uint8Array, rgb: (css: string) => number[] }} from rgb: CSS 색 → [빨강, 초록, 파랑, 알파] (0~1) */
+/** 글자의 획(crayon.bin을 푼 것)을 읽는다: 글자 → 획들. 점은 글자 크기를 1로 볼 때의 [x, y]이고, 한글에는 섞을 세 글꼴이 네 글꼴의 평균에서 벗어난 만큼이 여섯 수로 더 붙는다. 적는 꼴은 tests/strokes.js에 있다 @param {Uint8Array} b @returns {Map<string, number[][][]>} */
+export const unpack = (b) => {
+  const two = (i) => b[i] | b[i + 1] << 8, plain = two(0), all = plain + two(2), heads = Array.from({ length: all }, (_, i) => [two(4 + 3 * i), b[6 + 3 * i], i < plain ? 0 : 1]), counts = 4 + 3 * all, points = counts + heads.reduce((s, h) => s + h[1], 0);
+  let count = 0; for (let i = counts; i < points; i++) count += b[i]; let from = counts, p = 0, q = 0; const more = (b.length - points - 2 * count) / 6, tail = points + 2 * count;
+  return new Map(heads.map(([c, k, mixed]) => [String.fromCharCode(c), Array.from({ length: k }, () => {
+    let x = 80, y = 80; const off = [0, 0, 0, 0, 0, 0]; // 앞 점과의 차이로 적혀 있다
+    return Array.from({ length: b[from++] }, () => { x += b[points + p] << 24 >> 24; y += b[points + count + p++] << 24 >> 24; const at = [x / 160, y / 160]; if (mixed) { for (let f = 0; f < 6; f++) at.push((off[f] += b[tail + f * more + q] << 24 >> 24) / 80); q++; } return at; });
+  })]));
+};
+/** @param {{ letters: Map<string, number[][][]>, rgb: (css: string) => number[] }} from rgb: CSS 색 → [빨강, 초록, 파랑, 알파] (0~1) */
 export const sketcher = ({ letters, rgb }) => {
-  const glyphs = new Map(); for (let i = 2, n = letters[0] | letters[1] << 8; n--;) { const c = letters[i] | letters[i + 1] << 8, k = letters[i + 2], all = []; i += 3; for (let j = 0; j < k; j++) { const m = letters[i++], pts = []; for (let q = 0; q < m; q++) { pts.push([(letters[i] - 20) / 160, letters[i + 1] / 160]); i += 2; } all.push(pts); } glyphs.set(String.fromCharCode(c), all); }
-  for (const [c, all] of Object.entries(MARKS)) if (!glyphs.has(c)) glyphs.set(c, all);
+  const glyphs = new Map(letters); for (const [c, all] of Object.entries(MARKS)) if (!glyphs.has(c)) glyphs.set(c, all);
   let texts = new WeakMap(), kept = new WeakMap(), paper = [1, 1, 1], shift = '', drawn = /** @type {any[] | null} */ (null), moving = new Set(); // kept: 바뀌지 않은 SVG 요소의 획. shift: 그 판의 자리와 배율
   const range = document.createRange();
   const far = (c) => Math.hypot(c[0] - paper[0], c[1] - paper[1], c[2] - paper[2]);
@@ -191,6 +199,8 @@ export const sketcher = ({ letters, rgb }) => {
   const scraped = (c, alpha = 1) => c[3] * alpha > .6 && far(c) < .3;
   /** 글 마디에서 끌어 고른 자리 [처음, 끝] */
   const picked = (node) => { const sel = getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return [0, 0]; const r = sel.getRangeAt(0); if (!r.intersectsNode(node)) return [0, 0]; return [node === r.startContainer ? r.startOffset : 0, node === r.endContainer ? r.endOffset : node.data.length]; };
+  /** 글자를 쓸 때마다 네 글꼴을 다른 비율로 섞는다. 하나에 치우치지 않게 저마다 10~50%다. 비율의 합이 1이라 넷째 글꼴의 몫은 나머지 셋에 담긴다 */
+  const blend = (all, id) => { if (all[0][0].length < 3) return all; const part = [14, 15, 16, 17].map((i) => .5 + rnd(id, i)), sum = part[0] + part[1] + part[2] + part[3], [a, b, c] = part.map((v) => (v - part[3]) / sum); return all.map((l) => l.map((p) => [p[0] + a * p[2] + b * p[4] + c * p[6], p[1] + a * p[3] + b * p[5] + c * p[7]])); };
   /** 글: 글자마다 자리를 재서(한 번만) 필순대로 긋는다. 글꼴의 높이가 곧 글자의 크기다 (위 .76, 아래 .24) */
   const write = (pad, node, el, s, fade) => {
     const text = node.data; if (!text.trim()) return; const host = el.getBoundingClientRect(), svg = el instanceof SVGElement; let own = texts.get(node); const key = text + '|' + (host.width * this_.k).toFixed(1) + '|' + s.fontSize;
@@ -201,8 +211,8 @@ export const sketcher = ({ letters, rgb }) => {
       pad.item(node, 'h' + i, mark + em.toFixed(1) + (end - x).toFixed(), [x, y - em / 2, end, y + em / 2], mark); for (const v of [-.24, .02, .27]) pad.stroke([[x - 1, y + em * v], [end + 1, y + em * v]], em * .36, 1.3, body); pad.wash(start);
     } }
     for (let k = 0; k < own.at.length; k++) {
-      const [c, dx, dy, em, , i] = own.at[k], { css, ink, raw } = inks[i >= from && i < to ? 1 : 0], load = Math.max(ink.load, .8), etch = scraped(raw, fade), all = glyphs.get(c); if (!all) { missing.add(c); continue; } const x = ox + dx, y = oy + dy - em * .19, w = Math.max(1.9, em * .098) * (etch ? 1.4 : 1); // 긁어 쓴 글은 둘레의 결이 파고들어 가늘어 보인다
-      pad.item(node, k, c + css + fade + em.toFixed(1), [x, y, x + em, y + em], css, c + em.toFixed(1)); const id = pad.seed, turn = (rnd(id, 11) - .5) * .09, big = 1 + (rnd(id, 12) - .5) * .09, cx = x + em * .42, cy = y + em * .6;
+      const [c, dx, dy, em, , i] = own.at[k], { css, ink, raw } = inks[i >= from && i < to ? 1 : 0], load = Math.max(ink.load, .8), etch = scraped(raw, fade), form = glyphs.get(c); if (!form) { missing.add(c); continue; } const x = ox + dx, y = oy + dy - em * .19, w = Math.max(1.9, em * .098) * (etch ? 1.4 : 1); // 긁어 쓴 글은 둘레의 결이 파고들어 가늘어 보인다
+      pad.item(node, k, c + css + fade + em.toFixed(1), [x, y, x + em, y + em], css, c + em.toFixed(1)); const id = pad.seed, all = blend(form, id), turn = (rnd(id, 11) - .5) * .09, big = 1 + (rnd(id, 12) - .5) * .09, cx = x + em * .42, cy = y + em * .6;
       for (let j = 0; j < all.length; j++) pad.stroke(all[j].map(([u, v], i) => { const a = (x + u * em - cx) * big + (rnd(id + i, j) - .5) * em * .022, b = (y + v * em - cy) * big + (rnd(id + i, j + 9) - .5) * em * .022; return [cx + a - b * turn, cy + b + a * turn]; }), w * mix(.94, 1.12, rnd(id, j)), load * mix(1.5, 1, Math.min(1, w / 5)), etch ? raw.slice(0, 3) : ink.body, etch ? 2 : 1);
     }
   };
@@ -373,7 +383,7 @@ void main() {
   o = vec4(clamp(k + clamp(dot(tilt, vec2(.7)) * .045, -.06, .06), 0., 1.), 1) * c.a * on;
 }`];
 /** 크레용을 쥔 손: 요소들을 조각(카드 하나, 판 하나…)으로 나눠 획을 만들어 두고, 달라진 조각만 다시 만들어 긋는다. land: 종이의 결, icons: 아이콘 파일의 도형들, wake: 다음 장면을 부탁한다
- * @param {{ gl: any, prog: any, wax: any, deep: boolean, land: any, worn: any, letters: Uint8Array, icons: SVGSVGElement, world: HTMLElement, others: HTMLElement[], wake: () => void, scenery: (tools: any) => void }} from */
+ * @param {{ gl: any, prog: any, wax: any, deep: boolean, land: any, worn: any, letters: Map<string, number[][][]>, icons: SVGSVGElement, world: HTMLElement, others: HTMLElement[], wake: () => void, scenery: (tools: any) => void }} from */
 export const artist = ({ gl, prog, wax, deep, land, worn, letters, icons, world, others, wake, scenery }) => {
   const { p: program, at } = prog, root = document.documentElement, dot = /** @type {any} */ (new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })), read = new Map();
   /** CSS 색 → [빨강, 초록, 파랑, 알파] */

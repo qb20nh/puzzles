@@ -10,7 +10,7 @@ const THEMES = {
   material: { title: '추상', note: '둥글고 말랑한 도형과 부드러운 색', bits: true, parts: ['material.woff2', 'material-latin.woff2'], kb: 96 },
   winui: { title: '모던', note: '반듯한 네모와 은은한 색', font: 81, bits: true, parts: [], kb: 11 },
   c64: { title: '레트로', note: '사무실에 놓인 브라운관 모니터', parts: ['c64.woff2', 'c64-small.woff2'], kb: 40 },
-  crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', parts: ['crayon-draw.js', 'crayon.bin', 'crayon.woff2'], jobs: [['crayon-paper.js', 0], ['crayon-paper.js', 1]], kb: 62 },
+  crayon: { title: '크레용', note: '도화지에 크레용으로 그린 그림', parts: ['crayon-draw.js', 'crayon.bin', 'crayon.woff2'], jobs: [['crayon-paper.js', 0], ['crayon-paper.js', 1]], kb: 85 },
   aero: { title: '맑음', note: '맑은 하늘과 물방울, 반들거리는 단추', font: 81, parts: [], kb: 29 },
 };
 const BITS = 10; // 판의 조각을 그리는 파일(js/theme/pieces.js)의 크기(KB). bits가 있는 테마들이 함께 쓴다

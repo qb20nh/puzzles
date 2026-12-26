@@ -129,6 +129,7 @@ bun tests/seeds.js time hashi                # 모든 스테이지가 0.1초 안
 | 투명, 모던과 맑음(윈도우 밖) | [Pretendard](https://github.com/orioncactus/pretendard) v1.3.9 |
 | 추상 | [Google Sans Flex](https://github.com/google/fonts/tree/main/ofl/googlesansflex), [Noto Sans KR](https://github.com/google/fonts/tree/main/ofl/notosanskr) |
 | 레트로 | [Neo둥근모](https://github.com/neodgm/neodgm) v1.601 |
-| 크레용 | [Gaegu](https://github.com/google/fonts/tree/main/ofl/gaegu) |
+| 크레용의 한글 (넷을 섞음) | [학교안심 돌담](https://www.sandollcloud.com/free-font/18148/Hakgyoansim-Doldam), [학교안심 나들이](https://www.sandollcloud.com/free-font/21057/Hakgyoansim-Nadeuri), [KCC도담도담체](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13209184&menuNo=200023), [Gamja Flower](https://github.com/google/fonts/tree/main/ofl/gamjaflower) |
+| 크레용의 숫자와 기호 | [Gaegu](https://github.com/google/fonts/tree/main/ofl/gaegu) |
 
-Google Sans Flex는 Google LLC의 상표입니다.
+Google Sans Flex는 Google LLC, 학교안심체는 KERIS, KCC도담도담체는 한국저작권위원회의 상표입니다.

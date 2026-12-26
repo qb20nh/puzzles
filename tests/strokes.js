@@ -1,6 +1,9 @@
 // 크레용 테마의 글자를 긋는 획(js/theme/crayon.bin)을 만든다: bun tests/strokes.js <원본 글꼴 폴더>
-// 글꼴(Gaegu-Bold.ttf, SIL OFL 1.1. tests/font.js)은 글자의 테두리만 담고 있다. 글자를 칠해 놓고 한 점 굵기가 될 때까지 깎아 가운데 획을 찾고, 이어지는 방향대로 이어 손으로 긋는 차례로 적는다.
-// 적는 꼴: 글자 수(2바이트), 글자마다 [글자(2), 획 수(1), 획마다 점 수(1)와 점들 (x, y 한 바이트씩, 글자 크기의 1/160. x에는 20을 더해 적고, y는 위에서 0이고 밑줄이 152)]
+// 숫자와 기호는 Gaegu-Bold.ttf, 한글은 손글씨 글꼴 넷을 섞을 재료(tests/hand.js의 FONTS)다. 모두 SIL OFL 1.1 (받는 곳은 tests/font.js). Gaegu-Bold.ttf가 폴더에 없으면 숫자와 기호는 지금 파일의 것을 그대로 쓴다.
+// 글꼴은 글자의 테두리만 담고 있다. 글자를 칠해 놓고 한 점 굵기가 될 때까지 깎아 가운데 획을 찾고, 이어지는 방향대로 이어 손으로 긋는 차례로 적는다.
+// 적는 꼴 (읽는 곳은 crayon-draw.js의 unpack): deflate로 압축해 둔다. 배포 서버는 .bin을 압축하지 않고 보낸다. 압축이 잘되게 같은 종류끼리 모아 적는다. 점은 글자 크기의 1/160이 눈금이고, 획마다 (80, 80)에서 시작해 앞 점과의 차이로 적는다. y는 위에서 0이고 밑줄이 152다
+//   숫자와 기호의 수(2바이트), 한글의 수(2) / 글자마다 [글자(2), 획 수(1)] / 획마다 점 수 / 모든 점의 x / 모든 점의 y / 한글의 점마다 섞을 것 여섯 줄
+//   한글의 점은 네 글꼴의 평균이다. 여섯 줄은 앞의 세 글꼴이 평균에서 벗어난 만큼(x, y. 눈금 1/80)이고, 넷째 글꼴은 셋의 합을 뒤집은 것이다
 const fs = require('fs'), path = require('path');
 const E = 128, S = 160; // 칠해 볼 크기, 적는 단위
 
@@ -78,9 +81,19 @@ const strokesOf = (font, c) => {
   // 깎인 끝은 원래보다 짧다: 굵기의 반쯤 늘인다
   void whole; return all.map((s) => less(s.length < 2 ? [s[0], [s[0][0] + 2, s[0][1] + 1]] : s, 1.1).map(([x, y]) => [(x - 16) / E * S, y / E * S]));
 };
-module.exports = { open, strokesOf, S };
-if (require.main === module) {
-  const font = open(fs.readFileSync(path.join(process.argv[2], 'Gaegu-Bold.ttf'))), out = [], letters = require('./font.js').letters().filter((c) => c !== ' ' && c.length === 1), byte = (v) => Math.max(0, Math.min(255, Math.round(v)));
-  let count = 0; for (const c of letters) { const s = strokesOf(font, c); if (!s.length) continue; count++; out.push(c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8, s.length); for (const q of s) { out.push(q.length); for (const [x, y] of q) out.push(byte(x + 20), byte(y)); } }
-  const file = Buffer.from([count & 255, count >> 8, ...out]); fs.writeFileSync(path.join(__dirname, '../js/theme/crayon.bin'), file); console.log(`crayon.bin: 글자 ${count}개, ${file.length}바이트, 압축 ${require('zlib').brotliCompressSync(file).length}`);
-}
+/** 획 파일을 읽는다 @param {Buffer} file */
+const parts = (file) => require('../js/theme/crayon-draw.js').unpack(require('zlib').inflateRawSync(file));
+/** 획 파일을 적는다. 글자마다 획들: 획은 점들이고 점은 [x, y]나 [x, y, 벗어난 만큼 여섯] (눈금의 정수) */
+const pack = (plain, hangul) => {
+  const rows = /** @type {number[][]} */ (Array.from({ length: 10 }, () => [])), all = [...plain, ...hangul], two = (v) => [v & 255, v >> 8], small = (v) => { if (Math.abs(v) > 127) throw Error('한 바이트에 담기지 않는 차이'); return v & 255; };
+  for (const [c, strokes] of all) { rows[0].push(...two(c.charCodeAt(0)), strokes.length); for (const l of strokes) { rows[1].push(l.length); let was = [80, 80, 0, 0, 0, 0, 0, 0]; for (const p of l) { p.forEach((v, d) => rows[2 + d].push(small(v - was[d]))); was = p; } } }
+  return require('zlib').deflateRawSync(Buffer.from([...two(plain.length), ...two(hangul.length), ...rows.flat()]), { level: 9, memLevel: 9 });
+};
+module.exports = { open, strokesOf, parts, S };
+if (require.main === module) (async () => {
+  const { blend, isHangul } = require('./hand.js'), dir = process.argv[2], file = path.join(__dirname, '../js/theme/crayon.bin'), letters = require('./font.js').letters().filter((c) => c !== ' ' && c.length === 1), source = path.join(dir, 'Gaegu-Bold.ttf'), plain = [];
+  if (fs.existsSync(source)) { const font = open(fs.readFileSync(source)); for (const c of letters) if (!isHangul(c)) { const s = strokesOf(font, c); if (s.length) plain.push([c, s.map((l) => l.map((p) => p.map(Math.round)))]); } }
+  else for (const [c, s] of parts(fs.readFileSync(file))) if (!isHangul(c) && letters.includes(c)) plain.push([c, s.map((l) => l.map((p) => p.map((v) => Math.round(v * S))))]);
+  const hangul = Object.entries(await blend(dir, letters)).map(([c, all]) => [c, all.map((set) => set[0].map((_, i) => { const mid = [0, 1].map((d) => Math.round(set.reduce((s, l) => s + l[i][d], 0) / set.length * S)); return [...mid, ...set.slice(0, 3).flatMap((l) => l[i].map((v, d) => Math.round((v * S - mid[d]) / 2)))]; }))]);
+  const out = pack(plain, hangul); fs.writeFileSync(file, out); console.log(`crayon.bin: 숫자와 기호 ${plain.length}개, 한글 ${hangul.length}개, ${out.length}바이트`);
+})();

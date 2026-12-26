@@ -6,6 +6,10 @@
 //   GoogleSansFlex.ttf        머티리얼의 로마자와 숫자 → Simsim Sans Flex   https://github.com/google/fonts/tree/main/ofl/googlesansflex
 //   NotoSansKR.ttf            머티리얼의 한글과 기호                       https://github.com/google/fonts/tree/main/ofl/notosanskr
 //   Gaegu-Bold.ttf            크레용: Gaegu → Simsim Hand (폭만 남긴다. 모양은 tests/strokes.js)  https://github.com/google/fonts/tree/main/ofl/gaegu
+//   HakgyoansimDoldam.ttf     크레용의 한글: 학교안심 돌담 (KERIS)            https://www.sandollcloud.com/free-font/18148/Hakgyoansim-Doldam
+//   HakgyoansimNadeuri.ttf    크레용의 한글: 학교안심 나들이 (KERIS)          https://www.sandollcloud.com/free-font/21057/Hakgyoansim-Nadeuri
+//   KCCDodamdodam.ttf         크레용의 한글: KCC도담도담체                   https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13209184&menuNo=200023
+//   GamjaFlower.ttf           크레용의 한글: Gamja Flower                 https://github.com/google/fonts/tree/main/ofl/gamjaflower
 //   neodgm.ttf                코모도어 64: Neo둥근모 v1.601 → Simsim Pixel   https://github.com/neodgm/neodgm
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
@@ -34,7 +38,7 @@ const mapOf = (b) => {
 /** 완성된 파일에 정말 들어 있는 글자. 만들 때 달라고 한 글자가 아니라 파일을 읽는다: 원본 글꼴에 없는 글자는 조용히 빠진다 @returns {Set<string>} */
 exports.inside = (file) => {
   const b = fs.readFileSync(path.join(root, 'js/theme', file));
-  if (file.endsWith('.bin')) { const all = new Set(); let p = 2; for (let n = b.readUInt16LE(0); n--;) { all.add(String.fromCharCode(b.readUInt16LE(p))); let k = b[p + 2]; p += 3; while (k--) p += 1 + 2 * b[p]; } return all; }
+  if (file.endsWith('.bin')) return new Set(require('./strokes.js').parts(b).keys());
   let p = 48, off = 0, from = -1, size = 0; const long = () => { let v = 0, c; do { c = b[p++]; v = v * 128 + (c & 127); } while (c & 128); return v; }; // woff2의 표 목록 (https://www.w3.org/TR/WOFF2/)
   for (let i = b.readUInt16BE(12); i--;) { const f = b[p++], tag = f & 63, kind = f >> 6; if (tag === 63) p += 4; let n = long(); if (tag === 10 || tag === 11 ? kind !== 3 : kind) n = long(); if (tag === 0) { from = off; size = n; } off += n; } // 10: glyf, 11: loca
   const all = require('zlib').brotliDecompressSync(b.subarray(p, p + b.readUInt32BE(20)));
@@ -90,10 +94,11 @@ const rename = (font, from, to) => {
 };
 
 /** 크레용: 글자는 획(tests/strokes.js)으로 긋고 글꼴은 줄을 나누고 자리를 잴 때만 쓴다. 그래서 글자의 폭만 남기고 모양은 비운다 */
-const hollow = (font) => {
+const hollow = (font, widths = {}) => {
   const table = split(font), count = table.maxp.readUInt16BE(4), wides = table.hhea.readUInt16BE(34); // 빈 표는 브라우저가 받지 않으므로 첫 글자(없는 글자)에만 점 셋을 둔다
   const one = Buffer.from([0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0]); table.glyf = one; table.loca = Buffer.alloc(4 * (count + 1)); for (let i = 1; i <= count; i++) table.loca.writeUInt32BE(one.length, 4 * i); table.head.writeInt16BE(1, 50);
   for (let g = 0; g < count; g++) table.hmtx.writeInt16BE(0, g < wides ? 4 * g + 2 : 4 * wides + 2 * (g - wides));
+  const map = mapOf(table.cmap); for (const [c, w] of Object.entries(widths)) table.hmtx.writeUInt16BE(Math.round(w * table.head.readUInt16BE(18)), 4 * /** @type {number} */ (map.get(c.charCodeAt(0)))); // 한글의 폭은 섞은 네 글꼴의 것 (tests/hand.js)
   for (const k of Object.keys(table)) if (!['OS/2', 'cmap', 'glyf', 'head', 'hhea', 'hmtx', 'loca', 'maxp', 'name', 'post'].includes(k)) delete table[k];
   return join(table, font.readUInt32BE(0));
 };
@@ -144,7 +149,7 @@ if (require.main === module) (async () => {
     for (const [x, y] of names) rename(cut, x, y);
     const em = split(cut).head.readUInt16BE(18);
     const wide = Object.fromEntries(Object.entries(require('../js/theme/crayon-draw.js').MARKS).map(([c, all]) => [c, { wide: Math.round((Math.max(...all.flat().map((p) => p[0])) + .12) * em), boxes: [] }])); // 획으로 긋는 기호의 폭: 오른쪽 끝에서 글자 사이만큼 더
-    const full = to === 'crayon.woff2' ? hollow(grow(cut, wide)) : to === 'c64.woff2' ? grow(cut, pixels()) : to === 'glass.woff2' || to === 'material.woff2' ? grow(cut, { '✕': '×' }) : cut; // 닫기 표는 곱하기 표의 모양을 빌린다
+    const full = to === 'crayon.woff2' ? hollow(grow(cut, wide), require('./hand.js').widths(src, letters)) : to === 'c64.woff2' ? grow(cut, pixels()) : to === 'glass.woff2' || to === 'material.woff2' ? grow(cut, { '✕': '×' }) : cut; // 닫기 표는 곱하기 표의 모양을 빌린다
     const out = await need('fontverter').convert(full, 'woff2');
     fs.writeFileSync(path.join(root, 'js/theme', to), out);
     console.log(`${to}: 글자 ${text.length}개, ${out.length}바이트`);

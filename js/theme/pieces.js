@@ -19,8 +19,8 @@ void main() {
   float form = mod(b.y, 8.), role = floor(b.y / 8.), age = clock - b.z, s = 1.; vec4 q = vec4(a.xy * mat.x + mat.yz, a.zw * mat.x);
   C = c; E = vec4(e.rgb, e.a * mat.x); F = f; K = vec4(b.x * mat.x, role, form, age);
   float m = shade1 > .5 ? px * 26. : form == 1. ? 0. : role == SLAB ? px * 44. : 1.5 * px; vec2 lo, hi;
-  if (form == 2.) { // 선: 양 끝과 이웃한 점
-    R = vec4(a.xy * mat.x + mat.yz, a.zw * mat.x + mat.yz); F = f * mat.x + mat.yzyz; lo = min(R.xy, R.zw) - K.x; hi = max(R.xy, R.zw) + K.x;
+  if (form == 2.) { // 선: 양 끝
+    R = vec4(a.xy * mat.x + mat.yz, a.zw * mat.x + mat.yz); lo = min(R.xy, R.zw) - K.x; hi = max(R.xy, R.zw) + K.x;
   } else {
     if (role > 1. && role != PICK) s = calm1 > .5 ? 1. : pop(age);
     if (b.w >= 0.) { float k = clamp((clock - b.w) / 150., 0., 1.); s *= 1. - k * k * .5; C.a *= 1. - k; E.a *= 1. - k; }
@@ -30,11 +30,11 @@ void main() {
   at = mix(lo - m, hi + m, vec2(gl_VertexID & 1, gl_VertexID >> 1)); gl_Position = vec4(at.x / view.x * 2. - 1., (1. - at.y / view.y * 2.) * up, 0, 1);
 }`;
 const FRAGMENT = (SCENE, look) => SCENE + `${DEFS}
-flat in vec4 R, C, E, F, K; uniform float shade1, clock, halo, hotOn, night; uniform vec2 mouse; uniform int taps; uniform vec3 card, ink, focus, drop, grid;
+flat in vec4 R, C, E, F, K; uniform float shade1, clock, halo, hotOn, night; uniform vec2 mouse; uniform vec3 card, ink, focus, drop, grid;
 float seg(vec2 p, vec2 a, vec2 b) { vec2 v = b - a, w = p - a; return length(w - v * clamp(dot(w, v) / max(dot(v, v), 1e-4), 0., 1.)); }
 bool has(float bit) { return mod(floor(F.x / bit + .001), 2.) > .5; }
 float corner(vec2 q, float r) { q += r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
-float ends = 1.; // 0이면 관의 잘린 끝을 없는 셈 친다: 이웃한 칸의 관과 빛이 이어진다
+float plain(vec2 p) { return corner(abs(p) - R.zw, min(K.x, min(R.z, R.w))); }
 /** 가장자리까지의 거리(화소). 안쪽이 0보다 작다 */
 float geo(vec2 p0) {
   if (K.z == 2.) return seg(p0, R.xy, R.zw) - K.x;
@@ -47,15 +47,15 @@ float geo(vec2 p0) {
   }
   if (K.z == 3.) { // 관: 가운데에서 뻗은 팔들 (F.x: 어느 쪽인지, F.y: 돌아간 각도, F.z: 반굵기)
     float s = sin(-F.y), c = cos(F.y), d = 1e5; p = mat2(c, s, -s, c) * p;
-    for (int i = 0; i < 4; i++) if (has(exp2(float(i)))) { vec2 g = i == 0 ? vec2(0, -1) : i == 1 ? vec2(1, 0) : i == 2 ? vec2(0, 1) : vec2(-1, 0); d = min(d, max(seg(p, vec2(0), g * R.z * (2. - ends)) - F.z, (dot(p, g) - R.z) * ends - (1. - ends) * 1e4)); }
+    for (int i = 0; i < 4; i++) if (has(exp2(float(i)))) { vec2 g = i == 0 ? vec2(0, -1) : i == 1 ? vec2(1, 0) : i == 2 ? vec2(0, 1) : vec2(-1, 0); d = min(d, max(seg(p, vec2(0), g * R.z) - F.z, dot(p, g) - R.z)); }
     return d;
   }
   if (K.z == 4.) { // 물결진 동그라미 (F.x: 골의 수, F.y: 깊이, F.z: 돌아간 각도)
     float l = length(p), t = atan(p.x, -p.y) * F.x + F.z, r = R.z * (1. - F.y + F.y * cos(t)), k = R.z * F.y * F.x * sin(t) / max(l, 1.); return (l - r) / sqrt(1. + k * k);
   }
-  return corner(abs(p) - R.zw, min(K.x, min(R.z, R.w)));
+  return plain(p);
 }
-vec2 N = vec2(0); float D2 = 0.; // N: 가장 가까운 가장자리 쪽, D2: look의 fall()만큼 옮긴 자리의 거리 (그림자)
+float D2 = 0.; // look의 fall()만큼 옮긴 자리의 거리 (그림자)
 /** 같은 무리의 칸 사이 이음매: 1이면 선 위 */
 float seam(float wide) { if (K.z != 1.) return 0.; vec2 q = at - R.xy, k = R.zw - abs(q); return max(has(q.x > 0. ? 2. : 8.) ? clamp(wide + .5 - k.x, 0., 1.) : 0., has(q.y > 0. ? 4. : 1.) ? clamp(wide + .5 - k.y, 0., 1.) : 0.); }
 /** 칠한 칸의 이음매. 몇 칸인지 셀 수 있게 또렷하다 (CSS의 .gline.on과 같은 색) */
@@ -66,22 +66,16 @@ vec3 fence(vec3 c, float d) { return mix(c, grid, night * clamp(d + px + .5, 0.,
 float rim(float d) { return E.a > 0. ? clamp(d + E.a + .5, 0., 1.) : 0.; }
 ${look}
 void main() {
-  // geo는 여기서만 부른다: 부르는 자리마다 통째로 펼쳐지고 상수 횟수의 반복도 펼쳐져 번역이 몇 초씩 걸린다. 그래서 횟수(taps, 늘 6)를 밖에서 받는다
-  float d = 0., mean = 0.;
-  for (int i = shade1 > .5 ? 5 : 0; i < taps; i++) {
-    ends = i == 0 || i == 5 ? 1. : 0.; vec2 s = i == 1 ? vec2(.75, 0) : i == 2 ? vec2(-.75, 0) : i == 3 ? vec2(0, .75) : i == 4 ? vec2(0, -.75) : vec2(0);
-    float v = geo(at + (i == 5 ? -fall() : s)); if (i == 0) d = v; else if (i == 5) D2 = v; else { N += s * v; mean += v * .25; }
-  }
-  if (shade1 > .5) { o = shadow(); return; }
-  N = normalize(N + 1e-5); float cover = clamp(.5 - d, 0., 1.);
+  float d = geo(shade1 > .5 ? at - fall() : at); // geo는 여기서만 부른다: 부르는 자리마다 통째로 펼쳐져 번역이 몇 초씩 걸린다
+  if (shade1 > .5) { D2 = d; o = shadow(); return; }
+  if (K.y == SLAB) D2 = plain(at - fall() - R.xy);
+  float cover = clamp(.5 - d, 0., 1.);
   if (cover <= 0.) { if (K.y == SLAB) { o = outer(d); return; } discard; }
-  if (K.z == 2.) { float s = d + K.x; if ((E.x != 0. && seg(at, F.xy, R.xy) < s + E.x) || (E.y != 0. && seg(at, R.zw, F.zw) < s + E.y)) discard; } // 꺾인 자리는 가까운 토막이 그린다. 똑같이 가까우면 E가 정한 한쪽만 그린다 (둘 다 안 그리면 빗금이 남는다). 이웃이 없으면 E가 0이다. F와 R이 같은지로 보면 안 된다: 따로 셈한 값이라 휴대폰에서는 끝자리가 달라 선의 둥근 끝이 잘린다
-  if (K.z == 3.) d = mean;
   vec4 c = paint(d); o = c * cover; if (K.y == SLAB) { vec4 u = outer(d); o += u * (1. - o.a); }
 }`;
 
 /** @param {{ pop: string, look: string, ring: number, r: Record<string, number>, gap: Record<string, number>, forms?: Record<string, number[]>, round: number, puck?: number, values?: () => any }} look
- *  pop: 놓일 때의 크기 (GLSL, t는 밀리초), look: vec2 fall() (그림자가 떨어지는 거리), vec4 paint(float d), vec4 shadow(), vec4 outer(float d)를 적은 GLSL. geo는 부르지 말고 N과 D2를 쓴다, ring: 판 둘레의 너비(px), round: 판의 둥글기(px),
+ *  pop: 놓일 때의 크기 (GLSL, t는 밀리초), look: vec2 fall() (그림자가 떨어지는 거리), vec4 paint(float d), vec4 shadow(), vec4 outer(float d)를 적은 GLSL. geo는 부르지 말고 D2를 쓴다, ring: 판 둘레의 너비(px), round: 판의 둥글기(px),
  *  r·gap: 쓰임이나 클래스마다의 둥글기와 칸 가장자리에서 들여 그리는 너비(판의 단위), forms: 물결진 모양으로 그릴 클래스 [골의 수, 깊이] */
 export const pieces = (look) => ({
   frag: (SCENE) => ({ bit: [VERTEX(look.pop), FRAGMENT(SCENE, look.look)] }),
@@ -124,11 +118,9 @@ export const pieces = (look) => ({
       };
       const joined = (role, what) => { const s = styleOf(el, cls); put({ role, form: FORM.JOINED, at: box(), r: bend(what, role), tint: s.fill, edge: s.stroke[3] ? [...s.stroke.slice(0, 3), s.wide] : none, more: [0, inset(what, role), 0, what === 'kblack' ? 2 : what === 'ncell' || what === 'tpcell' || what === 'lcell' ? 1 : 0], group: what + s.fill.join(), name: what }); };
       const round = (role, what) => { const s0 = styleOf(el, cls), dotted = first === 'island' && has('err'), s = dotted ? { ...s0, stroke: none } : s0, r = num(el, 'r') + (s.stroke[3] ? s.wide / 2 : 0), form = dotted ? null : look.forms?.[what]; /* 틀린 섬의 점선 테두리는 브라우저가 그린다 */ put({ role, form: form ? FORM.COOKIE : FORM.BOX, at: [num(el, 'cx') - r, num(el, 'cy') - r, 2 * r, 2 * r], r, tint: s.fill, edge: s.stroke[3] ? [...s.stroke.slice(0, 3), s.wide] : none, more: [...(form ? [form[0], form[1], form[2] || 0] : [0, 0, 0]), what.startsWith('pearl') ? 1 : 0] /* 1: 위에 글자가 없다 */, name: what }); };
-      const line = (role, what, runs) => { // 이어진 선: 토막마다 앞뒤 점을 알려 주어 꺾인 자리가 매끈하다
-        const s = styleOf(el, cls), segs = runs.flatMap((pt) => pt.slice(1).map((p, i) => [pt[i], p])), ends = new Map(), id = (p) => p[0].toFixed(2) + ',' + p[1].toFixed(2);
-        segs.forEach((g2, i) => g2.forEach((p, k) => { const l = ends.get(id(p)); if (l) l.push([i, k]); else ends.set(id(p), [[i, k]]); }));
-        const other = (i, k) => { const p = segs[i][k], n = (ends.get(id(p)) || []).find(([j]) => j !== i); return n ? [segs[n[0]][1 - n[1]], n[0] < i ? .02 : -.02] : [p, 0]; };
-        segs.forEach(([p, q], i) => { const [a, ta] = other(i, 0), [b, tb] = other(i, 1); put({ role, form: FORM.TUBE, at: [...p, ...q], r: s.wide / 2, tint: s.stroke, edge: [ta, tb, 0, 0], more: [...a, ...b], name: what }); });
+      const line = (role, what, runs) => { // 이어진 선: 양 끝이 둥근 토막을 겹쳐 그린다
+        const s = styleOf(el, cls);
+        for (const pt of runs) pt.slice(1).forEach((p, i) => put({ role, form: FORM.TUBE, at: [...pt[i], ...p], r: s.wide / 2, tint: s.stroke, edge: none, more: none, name: what }));
       };
       const pathOf = () => { // M, L, H, V만 쓰는 선
         const runs = /** @type {number[][][]} */ ([]);
@@ -182,7 +174,8 @@ export const pieces = (look) => ({
       for (const p of all) {
         if (p.group) { const x = Math.round(p.at[0] / CELL * 2), y = Math.round(p.at[1] / CELL * 2); let mask = 0; for (const [dx, dy, bit] of AROUND) { const g = cells.get((x + 2 * dx) + ',' + (y + 2 * dy)); if (g === p.group || (g === '*' && p.role === REGION)) mask |= bit; } p.more[0] = mask; }
         if (p.role === WELL || p.role === REGION) { write(p.role === WELL ? wells : tops, p, late, -1); continue; }
-        if (p.role === TUBE || p.role === PIPE || p.role === FLAT || p.role === MOVER) { write(tops, p, late, -1); continue; }
+        if (p.form === FORM.TUBE) { const [r, g, b, a] = p.tint, tint = a > 0 && a < 1 ? [...[r, g, b].map((v, i) => opts.card[i] + (v - opts.card[i]) * a), 1] : p.tint; write(tops, { ...p, tint }, late, -1); continue; } // 토막이 겹친 곳만 짙어지지 않게, 비치는 색은 판 색과 미리 섞는다
+        if (p.role === PIPE || p.role === FLAT || p.role === MOVER) { write(tops, p, late, -1); continue; }
         const key = p.role + p.name + p.at.map((v) => v.toFixed(1)), tone = (p.tint || []).join(), old = alive.get(key), born = old && old[0] === tone ? old[1] : fresh ? late : now;
         next.set(key, [tone, born, p]); write(tops, p, born, -1);
       }
@@ -221,7 +214,7 @@ export const pieces = (look) => ({
         const { dpr } = opts; opts.box = svg.getBoundingClientRect(); if (!opts.box.width) return false;
         if (dirty || (moving && clock() < until) || dead.length) collect(opts);
         const m = svg.getScreenCTM(); if (!m || !counts[2] && !counts[1]) return false;
-        const values = { mat: [m.a * dpr, m.e * dpr, m.f * dpr], clock: clock(), calm1: calm() ? 1 : 0, mouse: mouse.map((v) => v * dpr), hotOn: hot, taps: 6, grid: opts.grid, halo: svg.matches(':focus-visible') ? 1 : 0, ...look.values?.() };
+        const values = { mat: [m.a * dpr, m.e * dpr, m.f * dpr], clock: clock(), calm1: calm() ? 1 : 0, mouse: mouse.map((v) => v * dpr), hotOn: hot, grid: opts.grid, halo: svg.matches(':focus-visible') ? 1 : 0, ...look.values?.() };
         const many = (first, n, shade1) => { if (!n) return; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); for (let i = 0; i < 5; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, SIZE * 4, first * SIZE * 4 + i * 16); draw('bit', { ...values, shade1 }, [4, n]); gl.bindVertexArray(null); };
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.blendEquation(gl.MAX); many(1 + counts[1], counts[2], 1); // 그림자는 겹쳐도 더 짙어지지 않는다
         gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE); many(1, counts[1], 0); many(0, 1, 0); // 그림자 밑에 칸, 그 밑에 판

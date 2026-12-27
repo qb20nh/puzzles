@@ -547,10 +547,7 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
         if (off) return off;
       } finally { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 823, deviceScaleFactor: 1.75, mobile: true }); }
     }],
-    ['그래픽 칩의 셈이 끝자리에서 다르다: 셈 길의 토막이 둥근 끝까지 그려진다', async () => {
-      const file = require('fs').readFileSync(require('path').join(__dirname, '../js/theme/pieces.js'), 'utf8'), sum = 'F = f * mat.x + mat.yzyz;';
-      if (!file.includes(sum)) return '(셰이더의 식이 바뀌어 시험할 수 없음)';
-      swap = { 'js/theme/pieces.js': file.replace(sum, 'F = f * mat.x + mat.yzyz + vec4(1.2e-4, -1.2e-4, 1.2e-4, 1.2e-4);') }; // 휴대폰의 반올림을 흉내 낸다
+    ['모던에서 셈 길을 그었다: 토막이 둥근 끝까지 그려진다', async () => {
       await load('#sumpath/normal/1', "localStorage.setItem('pz-theme', 'winui');");
       if (!(await until("document.documentElement.classList.contains('winui') && ![...document.body.children].some((e) => e.style.zIndex === '99')", 9000))) return '(테마가 켜지지 않음)';
       await ready();
@@ -566,6 +563,22 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
         let lost = 0;
         for (const [a, b] of runs.slice(1, 3)) { const body = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); for (const [p, out] of [[a, -1], [b, 1]]) for (const side of [-.7, .7]) { const q = at(p[0] + side, p[1] + out * .6); if (q.some((v, n) => Math.abs(v - body[n]) > 24)) lost++; } }
         return lost ? '둥근 끝이 잘린 곳 ' + lost + '개' : '';
+      })()`);
+    }],
+    ['추상에서 비치는 선이 꺾이고 칸 사이를 지난다: 선 전체가 한 가지 색이다', async () => {
+      await load('#numbrix/easy/1', "localStorage.setItem('pz-theme', 'material');");
+      if (!(await until("document.documentElement.classList.contains('material') && ![...document.body.children].some((e) => e.style.zIndex === '99')", 9000))) return '(테마가 켜지지 않음)';
+      await ready();
+      await run("{ const s = document.querySelector('#board > svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', 'link'); p.setAttribute('d', 'M5,5L25,5L25,15L15,15L15,35L45,35L45,45L5,45L5,25'); s.append(p); for (const e of s.querySelectorAll('text')) e.style.visibility = 'hidden'; } 0");
+      await wait(700);
+      const shot = (await send('Page.captureScreenshot', { format: 'png' })).data;
+      return run(`(async () => {
+        const i = new Image(); i.src = 'data:image/png;base64,${shot}'; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+        const path = document.querySelector('#board .link'), m = path.getScreenCTM(), k = i.width / innerWidth, long = path.getTotalLength(), at = (x, y) => [...g.getImageData(Math.round((m.a * x + m.e) * k), Math.round((m.d * y + m.f) * k), 1, 1).data], body = at(10, 5), away = at(5, 15);
+        if (body.every((v, n) => Math.abs(v - away[n]) < 12)) return '(선이 그려지지 않음)';
+        let odd = 0;
+        for (let s = 0; s <= long; s += .15) { const p = path.getPointAtLength(s); for (const [x, y] of [[0, 0], [.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) if (at(p.x + x, p.y + y).some((v, n) => Math.abs(v - body[n]) > 8)) odd++; }
+        return odd ? '선 안에서 색이 다른 곳 ' + odd + '개' : '';
       })()`);
     }],
     ['테마를 켠 채 열린 창 위에 알림이 떴다: 알림에 제 바탕이 있다', async () => {

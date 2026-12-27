@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#faf8f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#18181a" media="(prefers-color-scheme: dark)">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types pz">
+  <title>그리고 찢기 - 심심풀이 퍼즐</title>
+  <meta name="description" content="종이에 크레용으로 그리고, 종이를 손으로 찢습니다.">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../js/draw/draw.css">
+  <script src="../js/draw/main.js" type="module"></script>
+</head>
+<body class="drawing">
+  <header id="head">
+    <a class="back" href="../"><span aria-hidden="true">‹</span>목록</a>
+    <h1>그리고 찢기</h1>
+    <p id="hint">종이 위에서 끌면 그려집니다.</p>
+  </header>
+  <main>
+    <canvas id="desk" tabindex="0" role="application" aria-label="종이가 놓인 책상" aria-describedby="keys"></canvas>
+    <div id="aim" hidden></div>
+    <p id="wait">종이를 준비하고 있습니다…</p>
+    <p id="keys" class="visually-hidden">화살표로 손을 옮기고 스페이스로 종이에 대거나 뗍니다. 시프트를 누르면 조금씩 움직입니다. 옮길 때는 대괄호로 돌립니다.</p>
+    <p id="said" class="visually-hidden" role="status"></p>
+  </main>
+  <form id="tools" autocomplete="off">
+    <fieldset id="crayons"><legend class="visually-hidden">크레용 색</legend></fieldset>
+    <fieldset class="seg"><legend class="visually-hidden">도구</legend>
+      <label><input type="radio" name="tool" value="draw" checked><span>그리기</span></label>
+      <label><input type="radio" name="tool" value="rub"><span>긁기</span></label>
+      <label><input type="radio" name="tool" value="tear"><span>찢기</span></label>
+      <label><input type="radio" name="tool" value="move"><span>옮기기</span></label>
+    </fieldset>
+    <fieldset class="seg sizes"><legend class="visually-hidden">굵기</legend>
+      <label><input type="radio" name="size" value="5"><span><i></i><b class="visually-hidden">가늘게</b></span></label>
+      <label><input type="radio" name="size" value="9" checked><span><i></i><b class="visually-hidden">보통</b></span></label>
+      <label><input type="radio" name="size" value="20"><span><i></i><b class="visually-hidden">굵게</b></span></label>
+    </fieldset>
+    <div class="acts">
+      <button type="button" id="undo" disabled>되돌리기</button>
+      <button type="button" id="clear">새 종이</button>
+      <button type="button" id="photo">저장</button>
+      <label class="check"><input type="checkbox" id="black"><span>검은 종이</span></label>
+    </div>
+  </form>
+</body>
+</html>

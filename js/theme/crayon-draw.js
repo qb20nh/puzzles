@@ -10,7 +10,7 @@ const SIZE = 20; // 토막 하나에 드는 수
 const rnd = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
 const mix = (a, b, k) => a + (b - a) * k;
 /** 손의 힘(닿은 칸마다 눌리는 평균 깊이) → 크레용이 내려가는 높이. 결의 높낮이가 고르게 퍼져 있으면(표준편차 1) 눌린 깊이의 합 φ(z) - z(1 - Φ(z))가 힘과 같아지는 z다 */
-const sink = (() => {
+export const sink = (() => {
   const phi = (z) => Math.exp(-z * z / 2) / 2.5066, tail = (z) => { const t = 1 / (1 + .2316419 * Math.abs(z)), p = phi(z) * t * (.31938 + t * (-.35656 + t * (1.78148 + t * (-1.82126 + t * 1.33027)))); return z > 0 ? p : 1 - p; };
   const table = Array.from({ length: 201 }, (_, i) => { let a = -5, b = 4; for (let k = 0; k < 24; k++) { const z = (a + b) / 2; if (phi(z) - z * tail(z) > i / 50) a = z; else b = z; } return a; });
   return (f) => { const k = Math.min(199.99, Math.max(0, f * 50)), i = k | 0; return mix(table[i], table[i + 1], k - i); };
@@ -333,7 +333,7 @@ void main() { vec2 k = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., dir = 
   a = seg; b = cut; c = pen; d = tint; e = when; vec2 q = (p * zoom + off) * px / view * 2. - 1.; gl_Position = vec4(q.x, -q.y * up, 0, 1); }`;
 // 왁스는 두 층에 쌓는다: 아래(칠한 곳)와 위(그 뒤의 선과 글자). 위층의 획은 아래층을 읽어, 채워진 골 위를 미끄러지고 지나온 자리의 색을 묻혀 간다.
 // 층에는 색 대신 쿠벨카-뭉크의 K/S(빛을 먹는 정도 / 흩는 정도)를 적는다. 섞인 안료의 K/S는 양에 따른 평균이라 파랑 위의 노랑이 풀빛이 된다. WAX가 그것을 다시 색으로 바꾼다
-const KM = `
+export const KM = `
 float bulk(float a) { return -log(max(1. - a, 6e-4)) / 3.5; } // 묻은 정도를 1 - exp(-두께)로 쌓으므로, 여러 번 겹친 뒤에도 두께의 합을 그대로 되돌려 셈할 수 있다
 vec3 ks(vec3 c) { vec3 r = clamp(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), .01, 1.); return (1. - r) * (1. - r) / (2. * r); }
 vec3 seen(vec3 k) { vec3 r = 1. + k - sqrt(k * k + 2. * k); return mix(r * 12.92, 1.055 * pow(max(r, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, r)); }`;

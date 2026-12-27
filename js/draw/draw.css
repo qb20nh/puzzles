@@ -1,0 +1,57 @@
+/* 그리고 찢는 화면 (draw/index.html). 색과 글꼴은 style.css의 것을 쓴다 */
+@layer page {
+.drawing { --desk: color-mix(in oklab, color-mix(in oklab, var(--bad) 38%, var(--sel)) 46%, var(--muted)); margin: 0; height: 100dvh; overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+#desk { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: color-mix(in oklab, var(--desk) 99.9%, var(--ink)); cursor: crosshair; }
+#desk:not(.ready) { visibility: hidden; }
+#desk[data-tool="move"] { cursor: grab; }
+#desk[data-tool="move"]:active { cursor: grabbing; }
+#desk:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+#aim { position: fixed; left: -13px; top: -13px; width: 26px; height: 26px; box-sizing: border-box; border: 3px solid var(--accent); outline: 2px solid var(--card); border-radius: 50%; pointer-events: none; }
+#aim[hidden] { display: none; }
+#wait { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; text-align: center; color: var(--ink); pointer-events: none; }
+#wait[hidden] { display: none; }
+
+#head { position: fixed; z-index: 1; inset: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px max(12px, env(safe-area-inset-left)); pointer-events: none; }
+#head > * { pointer-events: auto; }
+#head h1 { margin: 0; font-size: var(--fs-ml); }
+#head h1, #hint { padding: 4px 10px; border-radius: var(--r-m); background: var(--paper); color: var(--ink); pointer-events: none; }
+#hint { margin: 0 0 0 auto; font-size: var(--fs-s); }
+
+#tools { position: fixed; z-index: 1; inset: auto 0 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 14px; margin: 0; padding: 0 12px max(10px, env(safe-area-inset-bottom)); background: var(--paper); border-top: 1.5px solid var(--ink); }
+#tools fieldset { display: flex; min-width: 0; margin: 0; padding: 0; border: 0; }
+#tools input[type="radio"] { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
+#tools label { position: relative; }
+/* 상자에 꽂힌 크레용: 고른 것이 솟는다 */
+#crayons { flex: 1 0 100%; justify-content: center; height: 54px; overflow: clip; border-bottom: 1.5px solid var(--ink) !important; }
+.crayon { flex: 0 1 44px; min-width: 24px; height: 54px; }
+.stick { position: absolute; left: 50%; bottom: -14px; width: min(24px, 82%); height: 54px; translate: -50% 0; background: var(--c); border: 1.5px solid var(--ink); border-bottom: 0; border-radius: 3px 3px 0 0; box-sizing: border-box; }
+.stick::before { content: ""; position: absolute; left: 50%; top: -9px; width: 46%; height: 9px; translate: -50% 0; background: inherit; border: 1.5px solid var(--ink); border-bottom: 0; border-radius: 5px 5px 0 0; box-sizing: border-box; }
+.stick::after { content: ""; position: absolute; inset: 9px 0 auto; height: 10px; border-block: 1.5px solid var(--ink); background: color-mix(in oklab, var(--c) 72%, var(--card)); }
+.crayon input:checked + .stick { bottom: -3px; }
+.crayon input:not(:checked):hover + .stick { bottom: -10px; }
+.crayon input:focus-visible + .stick { outline: 3px solid var(--accent); outline-offset: 2px; }
+#tools[data-tool]:not([data-tool="draw"]) .crayon .stick { bottom: -14px; }
+.seg label > span { display: grid; place-content: center; min-width: 44px; min-height: 44px; box-sizing: border-box; padding: 0 11px; margin-left: -1.5px; font-weight: 700; white-space: nowrap; color: var(--ink); background: var(--card); border: 1.5px solid var(--ink); }
+.seg label:first-of-type > span { margin-left: 0; border-radius: var(--r-m) 0 0 var(--r-m); }
+.seg label:last-of-type > span { border-radius: 0 var(--r-m) var(--r-m) 0; }
+.seg input:checked + span { color: var(--on-ink); background: var(--ink); }
+.seg input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; z-index: 1; position: relative; }
+.sizes i { display: block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.sizes label:nth-of-type(2) i { width: 10px; height: 10px; }
+.sizes label:nth-of-type(3) i { width: 19px; height: 19px; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.acts button, .check { min-height: 44px; box-sizing: border-box; padding: 0 12px; font: inherit; font-weight: 700; color: var(--ink); background: var(--card); border: 1.5px solid var(--ink); border-radius: var(--r-m); cursor: pointer; }
+.acts button:disabled { opacity: .45; cursor: default; }
+.acts button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.check { display: flex; align-items: center; gap: 7px; }
+.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+/* 처음 보는 한글은 글자마다 배치 시간이 들어, 느린 휴대폰이 멈추지 않게 다음 장면들에 나눠 그린다 (style.css의 later). 자리는 미리 잡아 둔다 */
+#tools .seg { contain-intrinsic-size: 212px 44px; animation: later 1ms .05s backwards; }
+#tools .sizes { contain-intrinsic-size: 108px 44px; }
+.acts { contain-intrinsic-size: 330px 44px; animation: later 1ms .12s backwards; }
+#hint { contain-intrinsic-size: 160px 21px; animation: later 1ms .2s backwards; }
+@media (prefers-reduced-motion: no-preference) { .stick { transition: bottom .16s ease-out; } }
+@media (max-width: 560px) { #hint { flex: 1; } #head h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; } .seg label > span { padding: 0 6px; } .sizes label > span { min-width: 37px; } .acts button, .check { padding: 0 9px; font-size: var(--fs-s); } #tools { gap: 7px 8px; } }
+@media (max-height: 520px) { #tools { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; } #tools > * { flex: none; } .check { white-space: nowrap; } #crayons { flex: 0 0 auto; border-bottom: 0 !important; } .crayon { flex: none; width: 30px; } .acts { flex-wrap: nowrap; } #hint { display: none; } }
+@media (prefers-color-scheme: dark) { .drawing { --desk: color-mix(in oklab, var(--bad) 9%, var(--card)); } }
+}

@@ -16,7 +16,7 @@ const panes = [
   { css: ['#toast'], deep: .4 },
 ];
 
-const NOISE = `
+export const NOISE = `
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }`;
 
@@ -33,11 +33,19 @@ vec4 turn(vec4 b, vec4 a, vec2 p, float t) {
 };
 
 // 도화지: 솟은 결이 조금 밝고 파인 결이 조금 어둡다. 내용과 함께 굴러간다
-const field = `uniform sampler2D land, worn; uniform float roll;
+export const field = `uniform sampler2D land, worn; uniform float roll;
 vec3 sheetOf(vec2 q) { vec2 g = (texture(land, q / 512.).rg - .5) * 8., e = (texture(land, (q + vec2(1.1, 1.1)) / 512.).rg - .5) * 8.; vec2 m = q / 2048.; vec4 w = texture(worn, m); // 비탈은 빛과 그늘로, 얼룩은 누렇게, 터진 섬유는 거친 그림자와 보풀로, 손때는 잿빛으로
   float base = dot(paper, vec3(.3, .59, .11)), day = step(.5, base), up = g.x * .5 + .5; vec3 c = paper * (1. + clamp((g.x - e.x) * .012 + g.y * .007, -.065, .065) * mix(2., 1., day) + (w.r - .5) * 2. * mix(.3, .085, day)); c *= mix(vec3(1), mix(vec3(1.5, 1.42, 1.3), vec3(.85, .75, .57), day), w.g);
   c *= mix(vec3(1), mix(vec3(1.42), vec3(.77, .76, .75), day), w.a * clamp(.75 + g.x * .3, .2, 1.3)); return c + w.b * mix(.075 * clamp(up, 0., 1.4), -.055 * clamp(.9 - g.x * .8, -.35, 1.6), day); }
 vec3 field(vec2 p) { return sheetOf((p + vec2(0, roll)) / px); }`;
+// 찢긴 가장자리의 셈. 종이를 찢는 화면(js/draw/)도 쓴다
+export const TORN = `
+    uniform sampler2D grit; float grain(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(grit, (i + f * f * (3. - 2. * f) + .5) / 128., 0.).r; } // noise와 같은 것을 그림에서 읽는다: 여러 번 겹쳐 셈하면 셰이더를 준비하는 데 0.5초가 더 든다
+    float bundle(vec2 p) { float h = grain(p); return mix(h, smoothstep(.36, .64, h), .5) - .5; } // 섬유는 다발로 끊겨 계단이 진다
+    float front(vec2 q) { q.y *= .86; return 5.6 * (grain(q / 150.) - .5) + 4.2 * bundle(q / 71. + 9.) + 3. * bundle(q / 33. + 21.) + 2.1 * bundle(q / 15.3 + 40.) + 1.6 * bundle(q / 7.1 + 63.) + 1.3 * bundle(q / 3.3 + 80.); }
+    float bareOf(vec2 q) { float w = smoothstep(.12, .9, grain(q / 47. + 60.)); return max(.7, 1.9 + 8.5 * w * w + (1.6 + 5. * w) * bundle(q / 11. + 90.) + (1. + 1.6 * w) * bundle(q / 4.1 + 12.) + .9 * bundle(q / 1.9 + 33.)); } // 겉이 벗겨진 폭
+    float pulp(vec2 q) { float s = 0.; for (int i = 0; i < 3; i++) { s += grain(q * vec2(.16, 1.15)) * 1.2 - .6; q = mat2(.75, .66, -.66, .75) * q + 7.3; } return s; } // 엇갈린 섬유 결
+    float bristle(vec2 q, vec2 n) { vec2 p = q - n * dot(q, n) * .86 + grain(q / 6.) * 1.2; float a = grain(p / .85), b = grain(p / 1.9 + 31.); return 2.3 * a * a * b + .7 * b; } // 바깥으로 선 짧은 섬유`;
 const frag = (SCENE) => ({
   page: SCENE + 'void main() { o = vec4(scene(at), 1); }',
   // 위아래 막대: 도화지를 한 장 덧댄 자리. 가장자리의 선은 크레용으로 긋는다
@@ -45,13 +53,7 @@ const frag = (SCENE) => ({
     void main() { float a = max(edge.x > 0. ? clamp(edge.x + .5 - at.y, 0., 1.) * fade.x : 0., edge.y > 0. ? clamp(at.y - sill + edge.y + .5, 0., 1.) * fade.y : 0.); if (a <= 0.) discard; o = vec4(sheetOf(at / px), 1) * a; }`,
   // 창과 알림의 종이. 손으로 찢은 도화지라 가장자리가 들쭉날쭉하고, 겉이 벗겨진 자리로 밝은 속살과 보풀이 보인다. tape: 창을 붙인 종이테이프. 글은 크레용으로 긋는다
   // 찢긴 끝의 거칠기와 섬유는 실제 종이 사진을 재서 맞췄다: 굽이는 클수록 크고, 짧은 섬유가 바깥으로 빽빽이 서며, 끝은 0.2~0.3mm쯤 흐려진다 (docs/테마.md)
-  sheet: SCENE + SHAPE + NOISE + `uniform vec4 rect; uniform vec3 body, wash; uniform float r, on, lift, tape;
-    uniform sampler2D grit; float grain(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(grit, (i + f * f * (3. - 2. * f) + .5) / 128., 0.).r; } // noise와 같은 것을 그림에서 읽는다: 여러 번 겹쳐 셈하면 셰이더를 준비하는 데 0.5초가 더 든다
-    float bundle(vec2 p) { float h = grain(p); return mix(h, smoothstep(.36, .64, h), .5) - .5; } // 섬유는 다발로 끊겨 계단이 진다
-    float front(vec2 q) { q.y *= .86; return 5.6 * (grain(q / 150.) - .5) + 4.2 * bundle(q / 71. + 9.) + 3. * bundle(q / 33. + 21.) + 2.1 * bundle(q / 15.3 + 40.) + 1.6 * bundle(q / 7.1 + 63.) + 1.3 * bundle(q / 3.3 + 80.); }
-    float bareOf(vec2 q) { float w = smoothstep(.12, .9, grain(q / 47. + 60.)); return max(.7, 1.9 + 8.5 * w * w + (1.6 + 5. * w) * bundle(q / 11. + 90.) + (1. + 1.6 * w) * bundle(q / 4.1 + 12.) + .9 * bundle(q / 1.9 + 33.)); } // 겉이 벗겨진 폭
-    float pulp(vec2 q) { float s = 0.; for (int i = 0; i < 3; i++) { s += grain(q * vec2(.16, 1.15)) * 1.2 - .6; q = mat2(.75, .66, -.66, .75) * q + 7.3; } return s; } // 엇갈린 섬유 결
-    float bristle(vec2 q, vec2 n) { vec2 p = q - n * dot(q, n) * .86 + grain(q / 6.) * 1.2; float a = grain(p / .85), b = grain(p / 1.9 + 31.); return 2.3 * a * a * b + .7 * b; } // 바깥으로 선 짧은 섬유
+  sheet: SCENE + SHAPE + NOISE + `uniform vec4 rect; uniform vec3 body, wash; uniform float r, on, lift, tape;${TORN}
     float far(vec2 by) { return box1(at - by * px, rect, r, 0.) / px; }
     void main() {
       vec2 q = (at - rect.xy) / px; float b = far(vec2(0)), much = mix(.5, 1., tape), f = b > -28. ? front(q) * much + 1.9 : 0.; vec4 s = vec4(0); // much: 알림은 작아서 덜 찢는다
@@ -151,8 +153,22 @@ const skin = {
     const root = document.documentElement, icons = art, of = (k) => getComputedStyle(root).getPropertyValue(k).trim(), dark = matchMedia('(prefers-color-scheme: dark)'); document.body.append(icons);
     const own = artist({ gl, prog: made.prog.stroke, wax: made.prog.wax, deep: made.deepColor, land: made.tiles.land, worn: made.tiles.worn, letters, icons, world, others, wake, scenery: (tools) => scenery({ ...tools, night: dark.matches, of }) }), { forget, line } = own;
     own.forget = () => { for (const [k, v] of Object.entries(dark.matches ? { ...shades[0], ...shades[1] } : shades[0])) icons.style.setProperty(k, v); own.paper(of('--paper')); forget(); };
-    own.line = (y, on, now) => line(y, on, of('--line'), now); own.forget(); return own;
+    own.line = (y, on, now) => line(y, on, of('--line'), now); own.forget();
+    const { off } = own, hush = hidden(); own.off = () => { hush(); off(); }; return own;
   },
+};
+/** 숨은 화면: 사이트 아이콘이나 퍼즐 아이콘을 5초 누르고 있으면 그리고 찢는 화면(draw/)이 열린다. 글쇠로는 그 링크에서 스페이스를 누르고 있는다. 돌려주는 것은 그만두기 */
+const hidden = () => {
+  const stop = new AbortController(), on = (/** @type {string} */ type, /** @type {(e: any) => void} */ f) => addEventListener(type, f, { signal: stop.signal, capture: true });
+  let timer = 0, held = /** @type {number[] | null} */ (null), opened = false; const free = () => { clearTimeout(timer); held = null; };
+  const hold = (/** @type {number} */ x, /** @type {number} */ y) => { free(); held = [x, y]; timer = setTimeout(() => { opened = true; location.assign(new URL('draw/', location.href.split('#')[0])); }, 5000); };
+  on('pointerdown', (e) => { opened = false; if (e.isPrimary && !e.button && e.target.closest?.('.mark, .cardicon')) hold(e.clientX, e.clientY); else free(); });
+  on('pointermove', (e) => { if (held && Math.hypot(e.clientX - held[0], e.clientY - held[1]) > 12) free(); });
+  for (const type of ['pointerup', 'pointercancel', 'keyup', 'blur', 'scroll']) on(type, free);
+  for (const type of ['contextmenu', 'dragstart']) on(type, (e) => { if (held) e.preventDefault(); }); // 길게 누를 때 나오는 메뉴와 끌기가 누르기를 끊지 않게
+  on('click', (e) => { if (opened) { e.preventDefault(); e.stopImmediatePropagation(); } }); // 여는 중에 손을 떼어 퍼즐이 열리지 않게
+  on('keydown', (e) => { if (e.key !== ' ' || !e.target.closest?.('.brand, .card')) return; e.preventDefault(); if (!e.repeat) { opened = false; hold(0, 0); } });
+  return () => { free(); stop.abort(); };
 };
 let letters = /** @type {ReturnType<typeof unpack>} */ (/** @type {any} */ (null)), art = /** @type {any} */ (null), shades = /** @type {Record<string, string>[]} */ ([]);
 /** SVG 글을 요소로 만든다. 문서로 읽으면(XMLHttpRequest, DOMParser) 파일 안의 <style>이 보안 정책에 걸려 불러올 때마다 위반이 남는다 */
@@ -177,7 +193,7 @@ const gather = async () => {
 };
 /** 도화지는 일꾼이 고른 순간부터 만들고 있다 (js/app/theme.js의 jobs) @param {(file: string, what: any) => Promise<any>} work */
 /** 찢긴 종이의 잡음이 읽는 그림. 늘 같은 모양이 나오게 씨앗을 정해 둔다 */
-const grit = () => { let s = 9; return Uint8Array.from({ length: 65536 }, () => (s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0) >>> 24); };
+export const grit = () => { let s = 9; return Uint8Array.from({ length: 65536 }, () => (s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0) >>> 24); };
 export const shaders = () => shadersOf(skin);
 export const ready = async (work, idle) => { const sheets = Promise.all([0, 1].map((which) => work('crayon-paper.js', which))).then(([land, worn]) => ({ land, worn, grit: { size: 128, data: grit() } })); sheets.catch(() => {}); await breath(); const [made] = await Promise.all([prepare(skin, sheets, idle), gather()]); return made; };
 export const start = (how) => run(skin, how);

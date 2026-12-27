@@ -50,6 +50,10 @@
 | 크레용 | 도화지에 크레파스로 그린 그림. 글자와 선을 한 획씩 긋습니다. |
 | 맑음 | 2000년대의 프루티거 에어로. 호수와 하늘이 움직이고, 어두운 화면에서는 밤이 됩니다. |
 
+## 그리고 찢기
+
+크레용 테마에서 사이트 아이콘이나 퍼즐 아이콘을 5초 동안 누르고 있으면(키보드는 그 링크에서 스페이스) 퍼즐과 따로 노는 숨은 화면(`draw/`)이 열립니다. 종이에 크레용으로 그리고, 긁어내고, 손으로 찢어 조각을 옮깁니다. 그린 것은 브라우저에 저장되며 그림 파일로도 내려받을 수 있습니다. WebGL 2가 있는 브라우저면 됩니다.
+
 ## 실행
 
 [Bun](https://bun.sh)이 필요합니다. 빌드 과정은 없습니다.
@@ -67,6 +71,7 @@ bun run dev                   # http://localhost:8093
 bun run check                 # 커밋 전에: 아래의 readme, typecheck, 스테이지 진행, 퍼즐, 대비 검사를 모두
 bun tests/stages.js           # 스테이지 고르기와 진행의 논리만 (브라우저 없이)
 bun tests/governor.js         # 테마의 해상도 조절을 여러 기기로 흉내 내어 봄 (브라우저 없이)
+bun tests/tear.js             # 종이 찢기의 셈: 마구 찢어도 조각이 성한지 (브라우저 없이)
 bun run readme                # README의 퍼즐 표, index.html의 카드와 첫 화면 CSS를 다시 만듦
 bun run typecheck             # 타입
 bun tests/check.js hashi 10   # 한 퍼즐만 10번 (all이면 모두)
@@ -77,10 +82,11 @@ THEME=material bun run monkey # 테마를 켠 채 (material, winui, c64, crayon,
 bun run race                  # 드물게만 겹치는 일을 일부러 겹쳐 봄: 두 탭, 끊긴 연결, 막힌 저장소 등 (1분쯤)
 bun run stall                 # 느린 휴대폰처럼 늦춰 모든 화면을 열며 0.1초 넘게 멈추는 곳을 찾고, 새 브라우저에서 테마를 골라 켜 봄 (10분쯤, 개발 서버를 띄운 채)
 bun run stall c64 hashi       # 한 테마와 한 퍼즐만 (-는 기본 화면)
+bun run draw                  # 그리고 찢는 화면을 느린 휴대폰처럼 늦춰 그리고, 찢고, 되돌리고, 마구 만지고, 숨은 문을 열어 봄 (2분쯤)
 bun run glow                  # 어두운 화면이 밝은 화면보다 어둡고, 내는 빛이 상한을 넘지 않는지 (1분쯤)
 ```
 
-CI는 `check`만 돌립니다. 화면 쪽(`js/app/`, `js/common.js`, `js/theme/`)을 고치면 `race`, `stall`, `monkey`를 직접 돌립니다. `LAG=1`을 주면 `monkey`도 느린 휴대폰처럼 늦춰 푸는 동안의 멈춤을 찾습니다.
+CI는 `check`만 돌립니다. 화면 쪽(`js/app/`, `js/common.js`, `js/theme/`)을 고치면 `race`, `stall`, `monkey`를 직접 돌립니다. `js/draw/`나 `js/theme/crayon*.js`를 고치면 `draw`도 돌립니다. `LAG=1`을 주면 `monkey`도 느린 휴대폰처럼 늦춰 푸는 동안의 멈춤을 찾습니다.
 
 ## 구조
 
@@ -95,6 +101,7 @@ CI는 `check`만 돌립니다. 화면 쪽(`js/app/`, `js/common.js`, `js/theme/`
 | `js/boot.js` | 앱이 오기 전에 빈 판과 "불러오는 중"을 먼저 보이는 스크립트. `index.html`에 들어갑니다 |
 | `js/app/` | 화면: 목록, 푸는 판, 스테이지 고르기, 저장 |
 | `js/theme/` | 테마. `theme.js`가 공통 엔진, `scale.js`가 해상도 조절이고 레트로(`c64.js`)만 따로 그립니다 |
+| `draw/`, `js/draw/` | 그리고 찢는 화면. `tear.js`가 찢는 셈, `desk.js`가 그리기, `main.js`가 조작입니다. 종이와 크레용의 셰이더는 크레용 테마의 것을 씁니다 |
 | `sw.js` | 오프라인용 서비스 워커 |
 | `icons/all.svg` | 목록 아이콘. `tests/icons.js`에서 만드므로 손으로 고치지 않습니다 |
 

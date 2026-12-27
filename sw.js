@@ -96,6 +96,12 @@ self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || !req.url.startsWith(SCOPE)) return;
   const at = url.origin + url.pathname, page = req.mode === 'navigate';
+  if (page && at === SCOPE + 'draw/') { // 그리고 찢는 화면: 서버의 것을 먼저 쓰고, 오프라인이면 저장해 둔 것을 쓴다. 저장한 것은 버전이 바뀌면 adopt가 지운다
+    e.respondWith(caches.open(CACHE).then(async (cache) => {
+      try { const r = await fetch(req); if (r.ok) e.waitUntil(cache.put(at, r.clone()).catch(() => {})); return r; } catch (err) { const hit = await cache.match(at); if (hit) return hit; throw err; }
+    }));
+    return;
+  }
   if (page && at !== SCOPE && at !== SCOPE + 'index.html') return; // 그림 따위를 바로 연 것: 첫 화면을 내주지 않는다
   const key = page ? SCOPE : at, inHome = HOME.test(key.slice(SCOPE.length));
   e.respondWith(caches.open(CACHE).then(async (cache) => {

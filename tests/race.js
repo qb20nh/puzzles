@@ -542,8 +542,8 @@ const SLOW = `if (window.scheduler) scheduler.yield = () => new Promise((r) => s
           if (!(await until(`document.documentElement.classList.contains('${name}') && ![...document.body.children].some((e) => e.style.zIndex === '99')`, 9000))) return '(테마가 켜지지 않음)';
           await wait(600);
         }
-        // 단추의 왼쪽 가운데에서 위아래로 재어, 창의 색과 다른 곳이 단추의 바탕이다
-        const off = await run("(() => { const c = document.querySelector('.themelid'), q = document.querySelector('#themedlg .sheetactions .btn').getBoundingClientRect(), k = c.width / c.clientWidth, x = Math.round((q.left + 40) * k), g = c.getContext('2d'), at = (y) => g.getImageData(x, Math.round(y * k), 1, 1).data.join(), body = at(q.top + q.height / 2), under = at(q.top - 8); return body === under ? '바탕이 없음' : at(q.top + 4) !== body || at(q.bottom - 4) !== body ? '바탕이 어긋남' : ''; })()");
+        // 단추의 왼쪽 가운데에서 위아래로 재어, 창의 색과 다른 곳이 단추의 바탕이다. 반올림으로 색이 한 단계쯤 다를 수 있다
+        const off = await run("(() => { const c = document.querySelector('.themelid'), q = document.querySelector('#themedlg .sheetactions .btn').getBoundingClientRect(), k = c.width / c.clientWidth, x = Math.round((q.left + 40) * k), g = c.getContext('2d'), at = (y) => g.getImageData(x, Math.round(y * k), 1, 1).data, same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 4), body = at(q.top + q.height / 2), under = at(q.top - 8); return same(body, under) ? '바탕이 없음' : !same(at(q.top + 4), body) || !same(at(q.bottom - 4), body) ? '바탕이 어긋남' : ''; })()");
         if (off) return off;
       } finally { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 823, deviceScaleFactor: 1.75, mobile: true }); }
     }],
